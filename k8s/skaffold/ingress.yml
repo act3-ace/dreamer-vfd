@@ -1,0 +1,35 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dreamer-vfd-dev-server
+  labels:
+    dashboard.act3-ace.io/enable: "true"
+  # namespace: 
+  annotations:
+    dashboard.act3-ace.io/name: "dreamer-vfd-dev-server"
+    dashboard.act3-ace.io/description: "Combining Value Function Decomposition with DreamerV3."
+    dashboard.act3-ace.io/maintainer: "John McCarroll"
+    dashboard.act3-ace.io/maintainer-email: "jtm5356@rit.edu"
+    dashboard.act3-ace.io/stability: "3"
+    dashboard.act3-ace.io/links: >
+        [
+            { "name": "Swagger API UI", "url": "https://dreamer-vfd-dev-server.lion.act3-ace.ai/docs" },
+            { "name": "ReDoc API documnetation site", "url": "https://dreamer-vfd-dev-server.lion.act3-ace.ai/redoc"},
+            { "name": "The cool application to test", "url": "https://dreamer-vfd-dev-server.lion.act3-ace.ai/predict" }
+        ]
+    nginx.ingress.kubernetes.io/proxy-body-size: 2m
+spec:
+  tls:
+  - hosts:
+    - 'dreamer-vfd-dev-server.lion.act3-ace.ai'
+  rules:
+  - host: 'dreamer-vfd-dev-server.lion.act3-ace.ai'
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: dreamer-vfd-dev-server
+            port:
+              name: http

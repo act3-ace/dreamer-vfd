@@ -1,0 +1,74 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: 'indexed-job'
+spec:
+  completions: 5 # this needs to match the number of items defined in the init container
+  parallelism: 5
+  completionMode: Indexed
+  template:
+    spec:
+      restartPolicy: Never
+      volumes:
+        - name: registry-auth-file
+          secret:
+            secretName: act3
+            optional: false
+            items:
+              - key: .dockerconfigjson
+                path: config.json
+        - name: models
+          # csi-driver utilizes ace-dt to makes volumes from data bottles. 
+          csi:
+            driver: bottle.csi.act3-ace.io
+            nodePublishSecretRef:
+              name: act3
+            volumeAttributes:
+              bottle: /bottles/pretrained_emnist:latest
+        - name: input
+          emptyDir: {}
+      initContainers:
+      - name: 'input'
+        image: 'index.docker.io/library/bash'
+        command:
+        - "bash"
+        - "-c"
+        - |
+          items=(0.0001 0.001 0.005 0.01 0.05)
+          echo ${items[$JOB_COMPLETION_INDEX]} > /input/data.txt
+        volumeMounts:
+        - mountPath: /input
+          name: input
+      containers:
+      - name: indexed-job
+        image: /python_job_container:latest
+        command: ["python",  "train-from-file.py", "/input/data.txt", "$(EXPERIMENT_ID)"]
+        env:
+        - name: REGISTRY_AUTH_FILE
+          value: /registry-auth-file/config.json
+        - name: MODEL_PATH
+          value: /models/model.h5
+        - name: BOTTLE_PATH
+          value: /models/
+        - name: ACE_DT_TELEMETRY_USERNAME
+          value: John McCarroll
+        - name: ACE_DT_TELEMETRY_URL
+          value: https://telemetry.lion.act3-ace.ai
+        - name: EXPERIMENT_ID
+          value: John McCarroll
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        - name: input
+          mountPath: /input
+        - name: registry-auth-file
+          mountPath: /registry-auth-file
+        resources:
+          requests:
+            memory: "4Gi"
+            cpu: "2"
+          limits:
+            memory: "32Gi"
+            cpu: "15"
+      imagePullSecrets:
+        - name: act3

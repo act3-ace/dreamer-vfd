@@ -1,0 +1,6 @@
+[MESSAGES CONTROL]
+# W0511 - TODO warning
+disable=W0511, W0123, E1121, R0801
+
+[FORMAT]
+max-line-length=130

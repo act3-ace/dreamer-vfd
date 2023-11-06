@@ -1,0 +1,30 @@
+site_name: Dreamer VFD
+site_author: ACT3
+repo_url: 'https://git.act3-ace.com/stalwart/dreamer-vfd'
+
+plugins:
+  - search
+  - macros
+  - inari:
+      module: '' # required
+
+markdown_extensions:
+  - codehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_div_format
+
+nav:
+  - "Getting Started": index.md
+  - "Dreamer VFD":
+    - /bottle.md
+    - /main.md
+    - /utils.md
+
+theme: readthedocs
+
+# Macros info: https://github.com/fralau/mkdocs_macros_plugin#how-to-use-the-macros-plugin
+extra:
+  foo: bar

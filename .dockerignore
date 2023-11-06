@@ -1,0 +1,13 @@
+# Ignore everything
+**
+
+# Allow these files and directories
+!//**
+!/docs/**
+!/config/**
+!/LICENSE.md
+!/setup.cfg
+!/README.md
+!/pyproject.toml
+!/poetry.lock
+!/jupyter_notebooks/**

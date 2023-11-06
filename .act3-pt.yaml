@@ -1,0 +1,60 @@
+# act3-pt Project Configuration
+# Information, configuration, and template generation rules for your project, used by ACT3 Project Tool
+# Run "act3-pt update" to apply changes
+# Comments modified by the user will not be preserved in this file
+
+kind: Project
+apiVersion: pt.act3-ace.io/v1alpha3
+
+# Information about your project
+project:
+    name: dreamer-vfd
+    title: Dreamer VFD
+    description: Combining Value Function Decomposition with DreamerV3.
+    gitRemoteURL: https://git.act3-ace.com/stalwart/dreamer-vfd.git
+
+# Information and configuration for your project's template
+template:
+    name: python-ml-api
+    version: v1.1.18 # Not user-editable, run "act3-pt update" to change version
+    url: https://git.act3-ace.com/devsecops/project-templates/python-ml-api.git # URL or local path to template repository
+    ignore: [] # List of paths to ignore in your template
+    #     - ignoredFile.txt
+
+    rename: [] # List of paths to rename in your template
+    #     - replace: oldFileName.txt
+    #       with: newFileName.txt
+
+# List of parameters used by your project's template
+parameters: # List of paths to ignore in your template
+    # Python package name (required)
+    packageName: ""
+    # Who (if any) should be the default assignee for new issues?
+    defaultAssignee: jsaurine
+    # The registry URL for {{.Name}}. Used for Docker image name and bottle name. (required)
+    registryURL: ""
+
+# Contact information for project authors
+# The first author listed is used as the primary author
+authors:
+    - name: John McCarroll
+      email: jtm5356@rit.edu
+    - name: Joseph Saurine
+      email: joseph.saurine@udri.udayton.edu
+
+# Information about your project's GitLab settings
+gitlab:
+    # Enable automatic image cleanup for non-release images older than two weeks
+    imageCleanup: false # true | false
+    # Configuration for your CI pipeline (used by the "ci" command group)
+    ci:
+        # Enable Semantic Release
+        semanticRelease: true # true | false
+        # Configuration for automatic dependency management
+        scan:
+            # Enable automatic dependency management
+            enabled: true # true | false
+            # Schedule a dependency scan
+            schedule: weekly # daily | weekly | monthly
+        # Schedule a build of your project
+        scheduleBuild: weekly # daily | weekly | monthly
