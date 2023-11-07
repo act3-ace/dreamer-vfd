@@ -32,3 +32,11 @@ python unit test:
 
 python test service:
   allow_failure: true
+
+pages:
+allow_failure: true
+
+semantic release:
+  variables:
+    DO_RELEASE: 'true'
+
