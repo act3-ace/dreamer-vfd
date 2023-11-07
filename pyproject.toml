@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Combining Value Function Decomposition with DreamerV3."
 authors = [
         "John McCarroll <jtm5356@rit.edu>",
+        "Joseph Saurine <joseph.saurine@udri.udayton.edu>"
 ]
 license = "Distribution C"
 readme = "README.md"
@@ -33,16 +34,17 @@ Pillow = "^9.3.0"
 Jinja2 = "^3.1.2"
 fastapi = "^0.92.0"
 httpx = "^0.25.0"
+sheeprl = {git = "https://github.com/Eclectic-Sheep/sheeprl.git", rev = "v0.4.4"}
+mo-gymnasium = "^1.0.1"
 
 
-[tool.poetry.group.jupyter.dependencies]
-jupyter = "^1.0.0"
-jupyterlab = "^3.5.2"
+[tool.poetry.group.lint]
+optional = true
 
 [tool.poetry.group.lint.dependencies]
 pylint = "2.15.4"
 flake8 = "3.9.2"
-yapf = "^0.40.0"
+# yapf = "^0.40.0"
 mypy = "0.991"
 isort = "5.12.0"
 bashate = "^2.1.0"
@@ -51,10 +53,18 @@ blacken-docs = "^1.12.1"
 detect-secrets = "1.1.0"
 toml = "^0.10.2"
 
+
+[tool.poetry.group.test]
+optional = true
+
 [tool.poetry.group.test.dependencies]
 pytest = "^7.1.2"
 pytest-cov = "4.0.0"
 pyinstrument = "^4.3.0"
+
+
+[tool.poetry.group.docs]
+optional = true
 
 [tool.poetry.group.docs.dependencies]
 mkdocs-git-revision-date-localized-plugin = "^1.1.0"
@@ -76,26 +86,18 @@ pymdown-extensions = "^9.5"
 inari = {version = "0.1.2", extras = ["mkdocs"]}
 
 
-[tool.poetry.group.server.dependencies]
-uvicorn = "^0.23.0"
-gunicorn = "^21.0.0"
-
+[tool.poetry.group.torch.dependencies]
+torch = ">=1.13.0"
 
 [tool.poetry.group.tensor.dependencies]
 tensorflow = "^2.11.0"
 tensorboard = "^2.11.0"
 
 
-[tool.poetry.group.job.dependencies]
-python-mnist = "^0.7"
 
-
-[tool.poetry.group.ace-hub.dependencies]
-jupyter = "^1.0.0"
-jupyterlab = "^3.5.2"
-ipykernel = "^6.19.2"
-jupyter-nbextensions-configurator = "^0.6.1"
-python-mnist = "^0.7"
+[tool.poetry.group.dev.dependencies]
+pre-commit = "^2.20.0"
+pre-commit-hooks = "^4.5.0"
 
 [build-system]
 requires = ["poetry-core"]
