@@ -35,7 +35,7 @@ Jinja2 = "^3.1.2"
 fastapi = "^0.92.0"
 httpx = "^0.25.0"
 mo-gymnasium = "^1.0.1"
-sheeprl = {git = "https://github.com/Eclectic-Sheep/sheeprl.git", rev = "v0.4.5"}
+sheeprl = {git = "https://github.com/Eclectic-Sheep/sheeprl.git", rev = "v0.4.4"}
 
 
 [tool.poetry.group.lint]

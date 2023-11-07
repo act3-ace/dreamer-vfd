@@ -4349,8 +4349,8 @@ test = ["pytest (==7.3.1)", "pytest-coverage", "pytest-timeout (==2.1.0)"]
 [package.source]
 type = "git"
 url = "https://github.com/Eclectic-Sheep/sheeprl.git"
-reference = "v0.4.5"
-resolved_reference = "7631ddf15e901380d95545b3db31975b75e8de94"
+reference = "v0.4.4"
+resolved_reference = "a64297d4119616c180daa97b8b7778c0b8bdbd85"
 
 [[package]]
 name = "six"
@@ -5444,4 +5444,4 @@ test = ["pytest"]
 [metadata]
 lock-version = "2.0"
 python-versions = ">=3.8.10,<3.11"
-content-hash = "cbc528405810d76dbc12b7e06b3f4b489531604ddec078e7b8122e56d84f7249"
+content-hash = "e0b2da39ac67e2c7224e4316ff52a99278871616ef0a090a6ca53fcadc912bba"
