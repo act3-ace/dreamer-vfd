@@ -1,0 +1,116 @@
+{
+	"folders": [],
+    "extensions": {
+        "recommendations": [
+            "alefragnani.project-manager",
+            "bierner.markdown-preview-github-styles",
+            "DavidAnson.vscode-markdownlint",
+            "donjayamanne.python-environment-manager",
+            "eamodio.gitlens",
+            "exiasr.hadolint",
+            "foxundermoon.shell-format",
+            "GitLab.gitlab-workflow",
+            "KevinRose.vsc-python-indent",
+            "mhutchie.git-graph",
+            "ms-python.black-formatter",
+            "ms-python.isort",
+            "ms-python.mypy-type-checker",
+            "ms-python.pylint",
+            "ms-python.python",
+            "ms-vscode.test-adapter-converter",
+            "njpwerner.autodocstring",
+            "redhat.vscode-yaml",
+            "shardulm94.trailing-spaces",
+            "shd101wyy.markdown-preview-enhanced",
+            "streetsidesoftware.code-spell-checker",
+            "tamasfe.even-better-toml",
+            "yzhang.markdown-all-in-one"
+        ]
+    },
+	"settings": {
+		"workbench.colorTheme": "Default Dark+",
+        // "security.workspace.trust.untrustedFiles": "open",
+		// "docwriter.style": "NumPy",
+		// "docwriter.progress.trackTypes": true,
+		// "docwriter.progress.trackClasses": true,
+		"terminal.integrated.gpuAcceleration": "canvas",
+        // "terminal.integrated.inheritEnv": false,
+        "terminal.integrated.tabs.title": "${process}${separator}${cwdFolder}",
+		"explorer.confirmDelete": false,
+		"explorer.confirmDragAndDrop": false,
+        "explorer.fileNesting.enabled": true,
+        "editor.formatOnSave": true,
+        "editor.formatOnType": true,
+        "editor.renderWhitespace": "trailing",
+        "editor.quickSuggestions": {
+            "strings": "inline"
+        },
+		"autoDocstring.includeExtendedSummary": true,
+		"autoDocstring.includeName": true,
+		"autoDocstring.startOnNewLine": true,
+        "diffEditor.codeLens": true,
+        "git.autoStash": true,
+        "git.branchRandomName.enable": true,
+		"git.confirmSync": false,
+        "git.enableSmartCommit": true,
+		"git.mergeEditor": true,
+		"git.showPushSuccessNotification": true,
+        "git.useCommitInputAsStashMessage": true,
+        "git.useIntegratedAskPass": false,
+		// "gitblame.ignoreWhitespace": true,
+        "gitlens.blame.ignoreWhitespace": true,
+		"gitlens.fileAnnotations.command": "heatmap",
+		"gitlens.showWelcomeOnInstall": false,
+		"merge-conflict.autoNavigateNextConflict.enabled": true,
+		"trailing-spaces.highlightCurrentLine": false,
+		"projectManager.groupList": true,
+        "projectManager.git.baseFolders": [
+            "/opt/project"
+        ],
+        "projectManager.vscode.baseFolders": [
+            "/opt/project"
+        ],
+		"debug.allowBreakpointsEverywhere": true,
+		"debug.showBreakpointsInOverviewRuler": true,
+		"yaml.format.enable": true,
+		"yaml.customTags": [
+			"!include",
+			"!include-direct",
+			"!include-extend",
+			"!function",
+			"tag:yaml.org,2002:python/tuple",
+			"!include_arr"
+		],
+        "files.insertFinalNewline": true,
+        "cSpell.allowCompoundWords": true,
+        "cSpell.diagnosticLevel": "Hint",
+        "markdownlint.run": "onSave",
+        "markdown-preview-enhanced.mermaidTheme": "dark",
+        "scm.repositories.sortOrder": "name",
+        // "python.analysis.autoImportCompletions": true,
+        // "python.analysis.addImport.exactMatchOnly": true,
+        // "python.analysis.autoImportUserSymbols": true,
+        "python.defaultInterpreterPath": "/opt/project/.venv/bins/python",
+        // "python.diagnostics.sourceMapsEnabled": true,
+        "python.testing.pytestEnabled": true,
+        "python.testing.unittestEnabled": true,
+        "python.testing.unittestArgs": [
+            "-v",
+            "-s",
+            ".",
+            "-p",
+            "*test*.py",
+            "test_*.py"
+        ],
+        "python.testing.pytestArgs": [
+            "./test",
+            "./ftest"
+        ],
+        "[python]": {
+            "editor.formatOnType": true,
+            "editor.renderWhitespace": "trailing",
+            "editor.defaultFormatter": "ms-python.python"
+        },
+		"pythonIndent.trimLinesWithOnlyWhitespace": true,
+    }
+}

@@ -8,6 +8,7 @@ variables:
   SRC_DIR: ''
 
 mkdocs:
+  allow_failure: true
   needs: [ "build image" ]
   image:
     name: $CI_REGISTRY_IMAGE/cicd:ci-$CI_PIPELINE_ID
@@ -21,17 +22,6 @@ build image:
 
 build tagged image: 
   variables: 
-    TARGET_STAGE: server
-    # DESTINATION_PATH: /releases
-
-ace-hub jupyter image:
-  extends: build tagged image
-  variables:
-    TARGET_STAGE: ace_hub_jupyter
-    DESTINATION_PATH: /hub
-
-python test service:
-  variables:
-    MODEL_PATH: /emnist/model.h5
-  before_script:
-    - ace-dt bottle pull us-central1-docker.pkg.dev/aw-df16163b-7044-4662-93fa-ec0/public-down-auth-up/emnist -d /emnist
+    # vscode develop
+    - TARGET_STAGE: code_dev
+      DESTINATION_PATH: /development/$TARGET_STAGE

@@ -13,7 +13,7 @@
      [
        "@semantic-release/git", 
        {
-         "assets": ["CHANGELOG.md","VERSION", "pyproject.toml", "poetry.lock", "requirements.dep.txt", "k8s/skaffold/deployment.yml", "k8s/server/deployment.yml"],
+         "assets": ["CHANGELOG.md","VERSION", "pyproject.toml", "poetry.lock", "requirements.dep.txt"],
          "message": "chore(release): ${nextRelease.version}  \n\n${nextRelease.notes}"
        }
      ]

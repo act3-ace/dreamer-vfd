@@ -1,8 +1,10 @@
 ARG PIP_INDEX_URL
-ARG POETRY_VERSION=1.3.0
+ARG POETRY_VERSION=1.6.1
 ARG TENSORFLOW_TAG=2.13.0
 ARG ACE_DT_VERSION=v1.3.8
+ARG ACE_VSCODE_TAG=v0.13.3
 
+FROM ${OCI_REGISTRY}/ace/hub/vscode-server:${ACE_VSCODE_TAG} AS vscode
 FROM reg.git.act3-ace.com/ace/data/tool/ace-dt:${ACE_DT_VERSION} as acedt
 FROM index.docker.io/tensorflow/tensorflow:${TENSORFLOW_TAG} as develop
 # FROM nvcr.io/nvidia/cuda:11.7.0-base-ubuntu20.04 as develop
@@ -17,8 +19,16 @@ FROM index.docker.io/tensorflow/tensorflow:${TENSORFLOW_TAG} as develop
 # ########################################################################################
 
 # Re-declare ARGs
-ARG PIP_INDEX_URL
-ENV DEBIAN_FRONTEND=noninteractive
+ARG PIP_INDEX_URL \
+    POETRY_VERSION
+ENV DEBIAN_FRONTEND=noninteractive \
+    PIP_NO_CACHE_DIR=off \
+    POETRY_HOME="/opt/poetry" \
+    POETRY_VIRTUALENVS_IN_PROJECT=true \
+    POETRY_NO_INTERACTION=1 \
+    PROJECT_DIR="/opt/project" \
+    VENV_PATH="/opt/project/.venv"
+
 # Run basic app installs here
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
@@ -42,7 +52,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install Poetry
 # TODO create method for installing in 620
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-RUN curl -sSL https://install.python-poetry.org | POETRY_HOME=/usr/local POETRY_VERSION=${POETRY_VERSION} /usr/bin/python - 
+RUN curl -sSL https://install.python-poetry.org | POETRY_HOME=${POETRY_HOME} POETRY_VERSION=${POETRY_VERSION} /usr/bin/python - 
+
+# Add poetry and venv to path
+ENV PATH="$POETRY_HOME/bin:$VENV_PATH/bin:$PATH"
 
 # Test that it is installed correctly
 RUN poetry --version
@@ -63,62 +76,91 @@ COPY pyproject.toml poetry.lock ./
 RUN poetry export -f requirements.txt -o requirements.main.txt --only main -vv && \
 pip install --no-cache-dir -r requirements.main.txt
 
-
 #########################################################################################
-# Stage to create jupyter notebook for training in ace hub
+# Create the core ace hub dev container image
 #########################################################################################
-FROM poetry_install as ace_hub_jupyter
-# TODO build off ace-hub image https://git.act3-ace.com/ace/hub/custom-jupyter, 
-# will need to install tensor packages if used. Will need to do for
-# functionality in 620
+FROM vscode as code_dev
 
-# RUN poetry install --only jupyter
-RUN poetry export -f requirements.txt -o requirements.ace-hub.txt --only ace-hub -vv && \
-pip install --no-cache-dir -r requirements.ace-hub.txt
+ARG POETRY_VERSION
 
-WORKDIR /opt/appuser
+ENV PIP_NO_CACHE_DIR=off \
+    POETRY_HOME="/opt/poetry" \
+    POETRY_VIRTUALENVS_IN_PROJECT=true \
+    POETRY_NO_INTERACTION=1 \
+    PROJECT_DIR="/opt/project" \
+    POETRY_VIRTUALENVS_PATH="/opt/project/.venv" \
+    GIT_ASKPASS=/ace/hub/envfile/GIT_ASKPASS
 
-# Install tini
-ENV TINI_VERSION v0.19.0
-ADD https://github.com/krallin/tini/releases/download/${TINI_VERSION}/tini /tini
-RUN chmod +x /tini
-ENTRYPOINT ["/tini", "-g", "--"]
+WORKDIR ${PROJECT_DIR}
 
-COPY jupyter_notebooks/config/jupyter_server_config.py /root/.jupyter/jupyter_server_config.py
-COPY jupyter_notebooks code/
-COPY  code/
+RUN apt-get update && \
+    apt-get install --no-install-recommends --yes \
+    wget \
+    bzip2 \
+    ca-certificates \
+    git \
+    tini \
+    bash-completion \
+    locales \
+    tmux \
+    unzip \
+    libgl1-mesa-dev \
+    libgl1-mesa-glx \
+    libglfw3 \
+    libglew-dev \
+    libosmesa6-dev \
+    software-properties-common \
+    net-tools \
+    patchelf \
+    swig \
+    pre-commit
 
-# add ace-dt to be able to use in jupyter terminal
-COPY --from=acedt /ko-app/ace-dt /usr/local/bin/ace-dt
+# Install Poetry
+# TODO create method for installing in 620
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN curl -sSL https://install.python-poetry.org | POETRY_HOME=${POETRY_HOME} POETRY_VERSION=${POETRY_VERSION} /usr/bin/python - 
 
+# Add poetry and venv to path
+ENV PATH="$POETRY_HOME/bin:$VENV_PATH/bin:$PATH"
 
-ENV ACE_INSTANCE_NAME $HOSTNAME
-CMD ["/bin/sh", "-c", "jupyter lab --ServerApp.base_url=/proxy/straight/${ACE_INSTANCE_NAME}-8888/"]
+COPY . .
 
-#########################################################################################
-# Stage to create production server
-#########################################################################################
-FROM poetry_install as server
+RUN poetry install --with lint,test,dev && \
+    code-server --force \
+    --install-extension alefragnani.project-manager \
+    --install-extension bierner.markdown-preview-github-styles \
+    --install-extension DavidAnson.vscode-markdownlint \
+    --install-extension donjayamanne.python-environment-manager \
+    --install-extension eamodio.gitlens \
+    --install-extension exiasr.hadolint \
+    --install-extension foxundermoon.shell-format \
+    --install-extension GitLab.gitlab-workflow \
+    --install-extension KevinRose.vsc-python-indent \
+    --install-extension mhutchie.git-graph \
+    --install-extension ms-python.black-formatter \
+    --install-extension ms-python.isort \
+    --install-extension ms-python.mypy-type-checker \
+    --install-extension ms-python.pylint \
+    --install-extension ms-python.python \
+    --install-extension ms-vscode.test-adapter-converter \
+    --install-extension njpwerner.autodocstring \
+    --install-extension redhat.vscode-yaml \
+    --install-extension shardulm94.trailing-spaces \
+    --install-extension shd101wyy.markdown-preview-enhanced \
+    --install-extension streetsidesoftware.code-spell-checker \
+    --install-extension tamasfe.even-better-toml \
+    --install-extension yzhang.markdown-all-in-one
 
-# pip install fastapi uvicorn pydantic
-RUN poetry export -f requirements.txt -o requirements.server.txt --only server -vv && \
-pip install --no-cache-dir -r requirements.server.txt
-COPY . . 
-RUN pip install --no-cache-dir -e .
+# launch code server
+CMD ["code-server", "/opt/project/.vscode/dev/dev-workspace.code-workspace", "--auth", "none", "--port", "8888", "--host", "0.0.0.0"]
 
-WORKDIR /opt/project/
-
-
-EXPOSE 8000
-ENV SHELL=/bin/bash
-ENTRYPOINT ["uvicorn", "main:app", "--host=0.0.0.0", "--port=8000"]
 
 #########################################################################################
 # the CI/CD pipeline uses the last stage by default so set your stage for CI/CD here with FROM your_ci_cd_stage as cicd
 # this image should be able to run and test your source code
 # python CI/CD jobs assume a python executable will be in the PATH to run all testing, documentation, etc.
 #########################################################################################
-FROM server as cicd
+FROM poetry_install as cicd
 
 COPY . . 
 
@@ -126,17 +168,4 @@ COPY . .
 COPY --from=acedt /ko-app/ace-dt /usr/local/bin/ace-dt
 
 RUN poetry export -f requirements.txt -o requirements.cicd.txt --only test,lint,docs -vv && \
-pip install --no-cache-dir -r requirements.cicd.txt
-
-#########################################################################################
-# Stage to create python job container image
-#########################################################################################
-FROM poetry_install as python_job_container
-
-RUN poetry export -f requirements.txt -o requirements.python_job_container.txt --only tensor,job -vv && \
-pip install --no-cache-dir -r requirements.python_job_container.txt
-
-# add ace-dt to be able to use in jupyter terminal
-COPY --from=acedt /ko-app/ace-dt /usr/local/bin/ace-dt
-
-COPY /k8s_scripts/ ./
+    pip install --no-cache-dir -r requirements.cicd.txt
