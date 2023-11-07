@@ -1,3 +1,10 @@
+## [1.0.1](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.0.0...v1.0.1) (2023-11-07)
+
+
+### Bug Fixes
+
+* **.gitlab-ci.yml:** update job images to new version and set some jobs to manual ([25bedef](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/25bedefa4352a11021b02ba8eb6824da4839c7c1))
+
 # 1.0.0 (2023-11-07)
 
 
