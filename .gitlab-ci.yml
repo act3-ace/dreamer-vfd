@@ -42,3 +42,23 @@ semantic release:
   variables:
     DO_RELEASE: 'true'
 
+get release notes:
+  image:
+    name: ${IMAGE_REPO_BASE}reg.git.act3-ace.com/devsecops/cicd/images/ci-utils:v1.0.17
+
+get version list:
+  image:
+    name: ${IMAGE_REPO_BASE}reg.git.act3-ace.com/devsecops/cicd/images/ci-utils-semantic:v1.0.17
+
+grype:
+  image:
+    name: ${IMAGE_REPO_BASE}reg.git.act3-ace.com/devsecops/cicd/images/ci-grype:v1.0.17
+
+python publish package (poetry):
+  when: manual
+
+publish packages:
+  when: manual
+
+create release:
+  when: manual
