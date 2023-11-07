@@ -73,8 +73,9 @@ WORKDIR /opt/project
 COPY pyproject.toml poetry.lock ./
 
 # export requirements.txt and then pip install - better for docker container
-RUN poetry export -f requirements.txt -o requirements.main.txt --only main -vv && \
-pip install --no-cache-dir -r requirements.main.txt
+# due to sheeprl installing with github packages, the hash can't be resolved and throws an error
+# so use poetry install instead
+RUN poetry install --only main -vv
 
 #########################################################################################
 # Create the core ace hub dev container image
@@ -167,5 +168,4 @@ COPY . .
 # add ace-dt
 COPY --from=acedt /ko-app/ace-dt /usr/local/bin/ace-dt
 
-RUN poetry export -f requirements.txt -o requirements.cicd.txt --only test,lint,docs -vv && \
-    pip install --no-cache-dir -r requirements.cicd.txt
+RUN poetry install --only test,lint,docs -vv
