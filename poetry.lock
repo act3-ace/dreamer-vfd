@@ -4318,8 +4318,9 @@ version = "0.4.5.dev0"
 description = "High-quality, single file and distributed implementation of Deep Reinforcement Learning algorithms with production-friendly features"
 optional = false
 python-versions = "<3.11,>=3.8"
-files = []
-develop = false
+files = [
+    {file = "v0.4.5.tar.gz", hash = "sha256:52b97592e0c939b80e6395f6595aafc3aa824ddc2eb411dd84172cd02d908954"},
+]
 
 [package.dependencies]
 gymnasium = {version = "==0.29.*", extras = ["box2d"]}
@@ -4347,10 +4348,8 @@ mujoco = ["gymnasium[mujoco] (==0.29.*)", "mujoco (>=2.3.3)"]
 test = ["pytest (==7.3.1)", "pytest-coverage", "pytest-timeout (==2.1.0)"]
 
 [package.source]
-type = "git"
-url = "https://github.com/Eclectic-Sheep/sheeprl.git"
-reference = "v0.4.4"
-resolved_reference = "a64297d4119616c180daa97b8b7778c0b8bdbd85"
+type = "url"
+url = "https://github.com/Eclectic-Sheep/sheeprl/archive/refs/tags/v0.4.5.tar.gz"
 
 [[package]]
 name = "six"
@@ -5444,4 +5443,4 @@ test = ["pytest"]
 [metadata]
 lock-version = "2.0"
 python-versions = ">=3.8.10,<3.11"
-content-hash = "e0b2da39ac67e2c7224e4316ff52a99278871616ef0a090a6ca53fcadc912bba"
+content-hash = "02b536abd1ca399ed3aadf382009d52eda19a9629a3582226a71e01467864fd5"

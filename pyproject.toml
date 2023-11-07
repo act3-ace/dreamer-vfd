@@ -18,7 +18,7 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 packages = [
-        {include = ""}
+        {include = "dreamer_vfd"}
     ]
 
 [tool.poetry.dependencies]
@@ -35,7 +35,7 @@ Jinja2 = "^3.1.2"
 fastapi = "^0.92.0"
 httpx = "^0.25.0"
 mo-gymnasium = "^1.0.1"
-sheeprl = {git = "https://github.com/Eclectic-Sheep/sheeprl.git", rev = "v0.4.4"}
+sheeprl = {url = "https://github.com/Eclectic-Sheep/sheeprl/archive/refs/tags/v0.4.5.tar.gz"}
 
 
 [tool.poetry.group.lint]
