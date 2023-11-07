@@ -21,7 +21,8 @@ build image:
     TARGET_STAGE: cicd
 
 build tagged image: 
-  variables: 
-    # vscode develop
-    - TARGET_STAGE: code_dev
-      DESTINATION_PATH: /development/$TARGET_STAGE
+  parallel:
+    matrix: 
+      # vscode develop
+      - TARGET_STAGE: code_dev
+        DESTINATION_PATH: /development/$TARGET_STAGE
