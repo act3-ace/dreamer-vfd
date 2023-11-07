@@ -4,7 +4,7 @@ ARG TENSORFLOW_TAG=2.13.0
 ARG ACE_DT_VERSION=v1.3.8
 ARG ACE_VSCODE_TAG=v0.13.3
 
-FROM ${OCI_REGISTRY}/ace/hub/vscode-server:${ACE_VSCODE_TAG} AS vscode
+FROM reg.git.act3-ace.com/ace/hub/vscode-server:${ACE_VSCODE_TAG} AS vscode
 FROM reg.git.act3-ace.com/ace/data/tool/ace-dt:${ACE_DT_VERSION} as acedt
 FROM index.docker.io/tensorflow/tensorflow:${TENSORFLOW_TAG} as develop
 # FROM nvcr.io/nvidia/cuda:11.7.0-base-ubuntu20.04 as develop
