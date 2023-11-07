@@ -37,6 +37,8 @@ pages:
   allow_failure: true
 
 semantic release:
+  image:
+    name: ${IMAGE_REPO_BASE}reg.git.act3-ace.com/devsecops/cicd/images/ci-utils-semantic:v1.0.17
   variables:
     DO_RELEASE: 'true'
 
