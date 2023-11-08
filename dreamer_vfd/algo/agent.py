@@ -1,5 +1,5 @@
 import copy
-from typing import Any, Dict, List, Callable, Optional, Sequence, Tuple, Union, no_type_check
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import gymnasium
 import hydra
@@ -14,14 +14,14 @@ from torch.distributions.utils import probs_to_logits
 
 from sheeprl.algos.dreamer_v2.agent import WorldModel
 from sheeprl.algos.dreamer_v2.utils import compute_stochastic_state
-from dreamer_vfd.algo.utils import init_weights, uniform_init_weights
+from sheeprl.algos.dreamer_v3.utils import init_weights, uniform_init_weights
 from sheeprl.models.models import CNN, MLP, DeCNN, LayerNormGRUCell, MultiDecoder, MultiEncoder
 from sheeprl.utils.distribution import (
     OneHotCategoricalStraightThroughValidateArgs,
     OneHotCategoricalValidateArgs,
     TruncatedNormal,
 )
-from sheeprl.utils.model import LayerNormChannelLast, ModuleType, cnn_forward, ArgsType
+from sheeprl.utils.model import LayerNormChannelLast, ModuleType, cnn_forward
 from sheeprl.utils.utils import symlog
 
 
@@ -557,49 +557,15 @@ class PlayerDV3(nn.Module):
             expl_actions = [self.actions]
         else:
             expl_actions = []
-            functional_action = actions[0].argmax(dim=-1)
-            for i, act in enumerate(actions):
-                logits = torch.zeros_like(act)
-                # Exploratory action must respect the constraints of the environment
-                if mask is not None:
-                    if i == 0:
-                        logits[torch.logical_not(mask["mask_action_type"].expand_as(logits))] = -torch.inf
-                    elif i == 1:
-                        mask["mask_craft_smelt"] = mask["mask_craft_smelt"].expand_as(logits)
-                        for t in range(functional_action.shape[0]):
-                            for b in range(functional_action.shape[1]):
-                                sampled_action = functional_action[t, b].item()
-                                if sampled_action == 15:  # Craft action
-                                    logits[t, b][torch.logical_not(mask["mask_craft_smelt"][t, b])] = -torch.inf
-                    elif i == 2:
-                        mask["mask_destroy"][t, b] = mask["mask_destroy"].expand_as(logits)
-                        mask["mask_equip_place"] = mask["mask_equip_place"].expand_as(logits)
-                        for t in range(functional_action.shape[0]):
-                            for b in range(functional_action.shape[1]):
-                                sampled_action = functional_action[t, b].item()
-                                if sampled_action in {16, 17}:  # Equip/Place action
-                                    logits[t, b][torch.logical_not(mask["mask_equip_place"][t, b])] = -torch.inf
-                                elif sampled_action == 18:  # Destroy action
-                                    logits[t, b][torch.logical_not(mask["mask_destroy"][t, b])] = -torch.inf
+            for act in actions:
                 sample = (
                     OneHotCategoricalValidateArgs(logits=torch.zeros_like(act), validate_args=False)
                     .sample()
                     .to(self.device)
                 )
-                expl_amount = self.expl_amount
-                # If the action[0] was changed, and now it is critical, then we force to change also the other 2 actions
-                # to satisfy the constraints of the environment
-                if (
-                    i in {1, 2}
-                    and actions[0].argmax() != expl_actions[0].argmax()
-                    and expl_actions[0].argmax().item() in {15, 16, 17, 18}
-                ):
-                    expl_amount = 2
                 expl_actions.append(
-                    torch.where(torch.rand(act.shape[:1], device=self.device) < expl_amount, sample, act)
+                    torch.where(torch.rand(act.shape[:1], device=self.device) < self.expl_amount, sample, act)
                 )
-                if mask is not None and i == 0:
-                    functional_action = expl_actions[0].argmax(dim=-1)
             self.actions = torch.cat(expl_actions, -1)
         return tuple(expl_actions)
 
@@ -791,10 +757,9 @@ class MinedojoActor(Actor):
         init_std: float = 0,
         min_std: float = 0.1,
         dense_units: int = 1024,
-        activation: nn.Module = nn.SiLU,
+        dense_act: nn.Module = nn.SiLU,
         mlp_layers: int = 5,
         layer_norm: bool = True,
-        unimix: float = 0.01,
     ) -> None:
         super().__init__(
             latent_state_size=latent_state_size,
@@ -804,10 +769,9 @@ class MinedojoActor(Actor):
             init_std=init_std,
             min_std=min_std,
             dense_units=dense_units,
-            activation=activation,
+            dense_act=dense_act,
             mlp_layers=mlp_layers,
             layer_norm=layer_norm,
-            unimix=unimix,
         )
 
     def forward(
@@ -825,7 +789,7 @@ class MinedojoActor(Actor):
             The distribution of the actions
         """
         out: Tensor = self.model(state)
-        actions_logits: List[Tensor] = [self._uniform_mix(head(out)) for head in self.mlp_heads]
+        actions_logits: List[Tensor] = [head(out) for head in self.mlp_heads]
         actions_dist: List[Distribution] = []
         actions: List[Tensor] = []
         functional_action = None
@@ -842,12 +806,12 @@ class MinedojoActor(Actor):
                                 logits[t, b][torch.logical_not(mask["mask_craft_smelt"][t, b])] = -torch.inf
                 elif i == 2:
                     mask["mask_destroy"][t, b] = mask["mask_destroy"].expand_as(logits)
-                    mask["mask_equip_place"] = mask["mask_equip_place"].expand_as(logits)
+                    mask["mask_equip/place"] = mask["mask_equip/place"].expand_as(logits)
                     for t in range(functional_action.shape[0]):
                         for b in range(functional_action.shape[1]):
                             sampled_action = functional_action[t, b].item()
                             if sampled_action in (16, 17):  # Equip/Place action
-                                logits[t, b][torch.logical_not(mask["mask_equip_place"][t, b])] = -torch.inf
+                                logits[t, b][torch.logical_not(mask["mask_equip/place"][t, b])] = -torch.inf
                             elif sampled_action == 18:  # Destroy action
                                 logits[t, b][torch.logical_not(mask["mask_destroy"][t, b])] = -torch.inf
             actions_dist.append(
@@ -863,110 +827,6 @@ class MinedojoActor(Actor):
                 functional_action = actions[0].argmax(dim=-1)  # [T, B]
         return tuple(actions), tuple(actions_dist)
 
-
-class DecomposedRewardModel(nn.Module):
-    """Reward model that provides step reward predictions for each component reward.
-
-    Can have a single MLP for each component for one MLP for all components based on the
-    reward_model_cfg.separate_mlps key, default is True. Can also create an MLP for the
-    scalar reward configured by reward_model_cfg.original_reward, defaualts to False.
-
-    Args:
-        input_dims (Union[int, Sequence[int]]): size of input latent state
-        reward_model_cfg (Dict[str, Any]): config for the high level and each component reward model
-        component_reward_cfg (Dict[str, Any): env config for component rewards
-    """
-    def __init__(
-        self,
-        input_dims: Union[int, Sequence[int]],
-        reward_model_cfg: Dict[str, Any],
-        component_reward_cfg: Dict[str, Any]
-    ) -> None:
-        super().__init__()
-
-        # get the component reward names
-        self.component_reward_names = [k for k in component_reward_cfg]
-        # are we using separate mlps for each component?
-        self.separate_mlps = reward_model_cfg.get('separate_mlps', True)
-        # init module names
-        self.module_names = self.component_reward_names if self.separate_mlps else ['components']
-        # add a reward module for the original reward if configured
-        if reward_model_cfg.get('original_rewards', False):
-            self.predicts_original_reward = True
-            self.module_names.append('original_rewards')
-        else:
-            self.predicts_original_reward = False
-
-        # store the number of bins we are using
-        self.num_bins = reward_model_cfg.bins
-
-        # add and build the reward models
-        for module_name in self.module_names:
-            output_dim = self.num_bins
-            # if combined mlp, output bins * num component rewards
-            output_dim *= len(self.component_reward_names) if 'components' == module_name else 1
-            self.add_module(
-                module_name,
-                MLP(
-                    input_dims=input_dims,
-                    output_dim=output_dim,
-                    hidden_sizes=[reward_model_cfg.dense_units] * reward_model_cfg.mlp_layers,
-                    activation=eval(reward_model_cfg.dense_act),
-                    layer_args={"bias": not reward_model_cfg.layer_norm},
-                    flatten_dim=None,
-                    norm_layer=[nn.LayerNorm for _ in range(reward_model_cfg.mlp_layers)]
-                    if reward_model_cfg.layer_norm
-                    else None,
-                    norm_args=[
-                        {"normalized_shape": reward_model_cfg.dense_units}
-                        for _ in range(reward_model_cfg.mlp_layers)
-                    ]
-                    if reward_model_cfg.layer_norm
-                    else None,
-                )
-            )
-
-    @no_type_check
-    def forward(self, obs: Tensor) -> Dict[str, Tensor]:
-        return self.predict_rewards(obs, True, self.predicts_original_reward)
-
-    @no_type_check
-    def predict_rewards(
-        self,
-        obs: Tensor,
-        components: bool = True,
-        original_reward: bool = True
-    ) -> Dict[str, Tensor]:
-        output_dict = dict()
-        for module_name in self.module_names:
-            # skip prediction of original reward
-            if 'original_rewards' == module_name and not original_reward:
-                continue
-            # skip prediction of components
-            if module_name in self.component_reward_names + ['components'] and not components:
-                continue
-            # raise an error if trying to predict the original reward without the model configured to do so
-            if original_reward and not self.predicts_original_reward:
-                raise RuntimeError('Trying to predict the orignal reward but the model was configured \
-                                   with reward_model_cfg.original_reward set to False.')
-            # perform forward pass on the module
-            output = self._modules[module_name](obs)
-            # split output if using combined mlps
-            if 'components' == module_name:
-                # split the component outputs
-                component_outputs = torch.split(output, self.num_bins, dim=-1)
-                # TODO do shape checking
-                # add each component reward bins to output
-                for i, reward_name in enumerate(self.component_reward_names):
-                    output_dict[reward_name] = component_outputs[i]
-                continue
-            # add output logits to the dictionary
-            output_dict[module_name] = output
-        return output_dict
-
-    def last_layer_weight_init(self, fn: Callable):
-        for module_name in self.module_names:
-            self._modules[module_name].model[-1].apply(fn)
 
 def build_models(
     fabric: Fabric,
@@ -1105,10 +965,22 @@ def build_models(
         else None
     )
     observation_model = MultiDecoder(cnn_decoder, mlp_decoder)
-    reward_model = DecomposedRewardModel(
+    reward_model = MLP(
         input_dims=latent_state_size,
-        reward_model_cfg=world_model_cfg.reward_model,
-        component_reward_cfg=cfg.env.component_reward_config
+        output_dim=world_model_cfg.reward_model.bins,
+        hidden_sizes=[world_model_cfg.reward_model.dense_units] * world_model_cfg.reward_model.mlp_layers,
+        activation=eval(world_model_cfg.reward_model.dense_act),
+        layer_args={"bias": not world_model_cfg.reward_model.layer_norm},
+        flatten_dim=None,
+        norm_layer=[nn.LayerNorm for _ in range(world_model_cfg.reward_model.mlp_layers)]
+        if world_model_cfg.reward_model.layer_norm
+        else None,
+        norm_args=[
+            {"normalized_shape": world_model_cfg.reward_model.dense_units}
+            for _ in range(world_model_cfg.reward_model.mlp_layers)
+        ]
+        if world_model_cfg.reward_model.layer_norm
+        else None,
     )
     continue_model = MLP(
         input_dims=latent_state_size,
@@ -1168,7 +1040,7 @@ def build_models(
         critic.model[-1].apply(uniform_init_weights(0.0))
         rssm.transition_model.model[-1].apply(uniform_init_weights(1.0))
         rssm.representation_model.model[-1].apply(uniform_init_weights(1.0))
-        world_model.reward_model.last_layer_weight_init(uniform_init_weights(0.0))
+        world_model.reward_model.model[-1].apply(uniform_init_weights(0.0))
         world_model.continue_model.model[-1].apply(uniform_init_weights(1.0))
         if mlp_decoder is not None:
             mlp_decoder.heads.apply(uniform_init_weights(1.0))

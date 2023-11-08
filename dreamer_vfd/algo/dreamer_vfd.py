@@ -4,7 +4,6 @@ Adapted from the original implementation from https://github.com/danijar/dreamer
 
 import copy
 import os
-import pathlib
 import warnings
 from functools import partial
 from typing import Any, Dict, Sequence
@@ -16,7 +15,6 @@ import torch
 import torch.nn.functional as F
 from lightning.fabric import Fabric
 from lightning.fabric.wrappers import _FabricModule
-from omegaconf import OmegaConf
 from tensordict import TensorDict
 from tensordict.tensordict import TensorDictBase
 from torch import Tensor
@@ -25,6 +23,9 @@ from torch.optim import Optimizer
 from torch.utils.data import BatchSampler
 from torchmetrics import SumMetric
 
+from sheeprl.algos.dreamer_v3.agent import PlayerDV3, WorldModel, build_models
+from sheeprl.algos.dreamer_v3.loss import reconstruction_loss
+from sheeprl.algos.dreamer_v3.utils import Moments, compute_lambda_values, test
 from sheeprl.data.buffers import AsyncReplayBuffer
 from sheeprl.envs.wrappers import RestartOnException
 from sheeprl.utils.distribution import (
@@ -33,20 +34,12 @@ from sheeprl.utils.distribution import (
     SymlogDistribution,
     TwoHotEncodingDistribution,
 )
+from sheeprl.utils.env import make_env
 from sheeprl.utils.logger import create_tensorboard_logger, get_log_dir
 from sheeprl.utils.metric import MetricAggregator
 from sheeprl.utils.registry import register_algorithm
 from sheeprl.utils.timer import timer
-from sheeprl.utils.utils import dotdict, polynomial_decay
-
-from dreamer_vfd.algo.agent import PlayerDV3, WorldModel, build_models
-from dreamer_vfd.algo.loss import reconstruction_loss
-from dreamer_vfd.algo.utils import Moments, compute_lambda_values, test
-from dreamer_vfd.algo.component_reward_utils import (
-    reconcile_final_infos,
-    add_component_rewards_metrics
-)
-from dreamer_vfd.utils.env import make_vfd_env
+from sheeprl.utils.utils import polynomial_decay
 
 # Decomment the following two lines if you cannot start an experiment with DMC environments
 # os.environ["PYOPENGL_PLATFORM"] = ""
@@ -148,12 +141,8 @@ def train(
         }
     )
 
-    # Compute the distribution over the component rewards
-    decomposed_logits = world_model.reward_model(latent_states)
-    decomposed_pr = {
-        k: TwoHotEncodingDistribution(v, dims=1) for k, v in decomposed_logits.items()
-    }
-    # pr = TwoHotEncodingDistribution(world_model.reward_model(latent_states), dims=1)
+    # Compute the distribution over the rewards
+    pr = TwoHotEncodingDistribution(world_model.reward_model(latent_states), dims=1)
 
     # Compute the distribution over the terminal steps, if required
     pc = Independent(
@@ -167,22 +156,13 @@ def train(
     priors_logits = priors_logits.view(*priors_logits.shape[:-1], stochastic_size, discrete_size)
     posteriors_logits = posteriors_logits.view(*posteriors_logits.shape[:-1], stochastic_size, discrete_size)
 
-    # gather and combine component rewards and original reward
-    reward_dict = {
-        "original_rewards": data["rewards"]
-    }
-    reward_dict.update({
-        k: data[k] for k in cfg.env.component_reward_config
-    })
-
     # World model optimization step. Eq. 4 in the paper
     world_optimizer.zero_grad(set_to_none=True)
-    rec_loss, kl, state_loss, reward_loss_dict, observation_loss, continue_loss = reconstruction_loss(
+    rec_loss, kl, state_loss, reward_loss, observation_loss, continue_loss = reconstruction_loss(
         po,
         batch_obs,
-        decomposed_pr,
-        reward_dict,
-        cfg.algo.world_model.reward_model.reward_loss_scale,
+        pr,
+        data["rewards"],
         priors_logits,
         posteriors_logits,
         cfg.algo.world_model.kl_dynamic,
@@ -207,10 +187,7 @@ def train(
         aggregator.update("Grads/world_model", world_model_grads.mean().detach())
         aggregator.update("Loss/world_model_loss", rec_loss.detach())
         aggregator.update("Loss/observation_loss", observation_loss.detach())
-        if "original_rewards" in reward_loss_dict:
-            aggregator.update("Loss/reward_loss", reward_loss_dict["original_rewards"].detach())
-        for component_reward in cfg.env.component_reward_config:
-            aggregator.update(f"Loss/{component_reward}_reward_loss", reward_loss_dict[component_reward].detach())
+        aggregator.update("Loss/reward_loss", reward_loss.detach())
         aggregator.update("Loss/state_loss", state_loss.detach())
         aggregator.update("Loss/continue_loss", continue_loss.detach())
         aggregator.update("State/kl", kl.mean().detach())
@@ -384,15 +361,8 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
     torch.backends.cudnn.deterministic = cfg.torch_deterministic
 
     if cfg.checkpoint.resume_from:
-        root_dir = cfg.root_dir
-        run_name = cfg.run_name
         state = fabric.load(cfg.checkpoint.resume_from)
-        ckpt_path = pathlib.Path(cfg.checkpoint.resume_from)
-        cfg = dotdict(OmegaConf.load(ckpt_path.parent.parent.parent / ".hydra" / "config.yaml"))
-        cfg.checkpoint.resume_from = str(ckpt_path)
         cfg.per_rank_batch_size = state["batch_size"] // fabric.world_size
-        cfg.root_dir = root_dir
-        cfg.run_name = run_name
 
     # These arguments cannot be changed
     cfg.env.frame_stack = -1
@@ -413,7 +383,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
         [
             partial(
                 RestartOnException,
-                make_vfd_env(
+                make_env(
                     cfg,
                     cfg.seed + rank * cfg.env.num_envs + i,
                     rank * cfg.env.num_envs,
@@ -511,7 +481,6 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
     # Metrics
     aggregator = None
     if not MetricAggregator.disabled:
-        add_component_rewards_metrics(cfg)
         aggregator: MetricAggregator = hydra.utils.instantiate(cfg.metric.aggregator).to(device)
 
     # Local data
@@ -584,8 +553,6 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
         obs[k] = torch_obs
     step_data["dones"] = torch.zeros(cfg.env.num_envs, 1).float()
     step_data["rewards"] = torch.zeros(cfg.env.num_envs, 1).float()
-    for k in cfg.env.component_reward_config:
-        step_data[k] = torch.zeros(cfg.env.num_envs, 1).float()
     step_data["is_first"] = torch.ones_like(step_data["dones"]).float()
     player.init_states()
 
@@ -654,8 +621,6 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
                     if aggregator and not aggregator.disabled:
                         aggregator.update("Rewards/rew_avg", ep_rew)
                         aggregator.update("Game/ep_len_avg", ep_len)
-                        for reward_name in cfg.env.component_reward_config:
-                            aggregator.update(f"Rewards/{reward_name}_rew_avg", agent_ep_info['episode'][f'{reward_name}_r'])
                     fabric.print(f"Rank-0: policy_step={policy_step}, reward_env_{i}={ep_rew[-1]}")
 
         # Save the real next observation
@@ -685,14 +650,6 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
         step_data["dones"] = dones
         step_data["rewards"] = clip_rewards_fn(rewards)
 
-        # reconcile component rewards from info dict if an episode completed
-        reward_info = reconcile_final_infos(infos, cfg.env)
-
-        # add the component rewards to step data
-        for k in cfg.env.component_reward_config:
-            comp_reward = torch.from_numpy(reward_info[k]).view(cfg.env.num_envs, -1).float()
-            step_data[k] = clip_rewards_fn(comp_reward)
-
         dones_idxes = dones.nonzero(as_tuple=True)[0].tolist()
         reset_envs = len(dones_idxes)
         if reset_envs > 0:
@@ -704,15 +661,11 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
             reset_data["dones"] = torch.ones(reset_envs, 1).float()
             reset_data["actions"] = torch.zeros(reset_envs, np.sum(actions_dim)).float()
             reset_data["rewards"] = step_data["rewards"][dones_idxes].float()
-            for k in cfg.env.component_reward_config:
-                reset_data[k] = step_data[k][dones_idxes].float()
             reset_data["is_first"] = torch.zeros_like(reset_data["dones"]).float()
             rb.add(reset_data[None, ...], dones_idxes)
 
             # Reset already inserted step data
             step_data["rewards"][dones_idxes] = torch.zeros_like(reset_data["rewards"]).float()
-            for k in cfg.env.component_reward_config:
-                step_data[k][dones_idxes] = torch.zeros_like(reset_data[k]).float()
             step_data["dones"][dones_idxes] = torch.zeros_like(step_data["dones"][dones_idxes]).float()
             step_data["is_first"][dones_idxes] = torch.ones_like(step_data["is_first"][dones_idxes]).float()
             player.init_states(dones_idxes)
