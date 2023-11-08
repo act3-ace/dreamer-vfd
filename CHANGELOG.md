@@ -1,3 +1,15 @@
+# [1.1.0](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.0.1...v1.1.0) (2023-11-08)
+
+
+### Bug Fixes
+
+* **dev-workspace.code-workspace:** add /opt/project folder and fix typo in interpreter path ([cb29c49](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/cb29c498a7de6ecdb2a2376123c8c94d59e94752))
+
+
+### Features
+
+* **Dockerfile, .pre-commit-config.yaml:** add pre-commit ([e75edc6](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/e75edc69fce720b40e56507e19bcb66ec6b85241))
+
 ## [1.0.1](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.0.0...v1.0.1) (2023-11-07)
 
 
