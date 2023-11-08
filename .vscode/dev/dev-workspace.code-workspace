@@ -1,5 +1,9 @@
 {
-	"folders": [],
+	"folders": [
+        {
+            "path": "/opt/project"
+        }
+    ],
     "extensions": {
         "recommendations": [
             "alefragnani.project-manager",
@@ -90,7 +94,7 @@
         // "python.analysis.autoImportCompletions": true,
         // "python.analysis.addImport.exactMatchOnly": true,
         // "python.analysis.autoImportUserSymbols": true,
-        "python.defaultInterpreterPath": "/opt/project/.venv/bins/python",
+        "python.defaultInterpreterPath": "/opt/project/.venv/bin/python",
         // "python.diagnostics.sourceMapsEnabled": true,
         "python.testing.pytestEnabled": true,
         "python.testing.unittestEnabled": true,
