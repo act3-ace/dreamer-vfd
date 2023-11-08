@@ -152,6 +152,9 @@ RUN poetry install --with lint,test,dev && \
     --install-extension tamasfe.even-better-toml \
     --install-extension yzhang.markdown-all-in-one
 
+# set up pre-commit
+RUN pre-commit install --install-hooks
+
 # launch code server
 CMD ["code-server", "/opt/project/.vscode/dev/dev-workspace.code-workspace", "--auth", "none", "--port", "8888", "--host", "0.0.0.0"]
 

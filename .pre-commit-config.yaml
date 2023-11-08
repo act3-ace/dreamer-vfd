@@ -1,0 +1,224 @@
+default_language_version:
+  python: python3.10
+repos:
+  # Start built-in hooks from pre-commit-hooks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 'v4.4.0'
+    hooks:
+      - id: check-added-large-files
+        name: Check for added large files
+        description: Prevent giant files from being committed
+        entry: check-added-large-files
+        language: python
+      - id: check-case-conflict
+        name: Check for case conflicts
+        description: Check for files that would conflict in case-insensitive filesystems
+        entry: check-case-conflict
+        language: python
+      - id: check-toml
+        name: Check TOML
+        description: Checks toml files for parseable syntax
+        entry: check-toml
+        language: python
+        types: [toml]
+      - id: check-json
+        name: Check JSON
+        description: This hook checks json files for parseable syntax.
+        entry: check-json
+        language: python
+        types: [json]
+        exclude: "(.devcontainer/devcontainer.json|.vscode/launch.json|.vscode/tasks.json)"
+      - id: pretty-format-json
+        name: Pretty format JSON
+        description: This hook sets a standard for formatting JSON files.
+        entry: pretty-format-json
+        language: python
+        types: [json]
+        exclude: "(.devcontainer/devcontainer.json|.devcontainer/10_nvidia.json|.vscode/.*|.*.ipynb)"
+        args: ["--no-sort-keys", "--indent", "4", "--autofix"]
+      - id: check-merge-conflict
+        name: Check for merge conflicts
+        description: Check for files that contain merge conflict strings.
+        entry: check-merge-conflict
+        language: python
+        types: [text]
+      - id: check-symlinks
+        name: Check for broken symlinks
+        description: Checks for symlinks which do not point to anything.
+        entry: check-symlinks
+        language: python
+        types: [symlink]
+      - id: check-yaml
+        name: Check Yaml
+        description: This hook checks yaml files for parseable syntax.
+        entry: check-yaml
+        language: python
+        types: [yaml]
+        exclude: "(^config.*|^test.*|^docs.*|mkdocs.yml$)"
+        args: ["--allow-multiple-documents"]
+      - id: trailing-whitespace
+        name: Trim Whitespace
+        description: Trims trailing whitespace
+        entry: trailing-whitespace-fixer
+        language: python
+        exclude_types:
+          - "markdown"
+      - id: debug-statements
+        name: Debug Statements (Python)
+        description: Check for debugger imports and py37+ `breakpoint()` calls in python source.
+        entry: debug-statement-hook
+        language: python
+        types: [python]
+      - id: detect-private-key
+        name: Detect Private Key
+        description: Detects the presence of private keys
+        entry: detect-private-key
+        language: python
+        types: [text]
+      - id: no-commit-to-branch
+        name: "Don't commit to branch"
+        entry: no-commit-to-branch
+        language: python
+        pass_filenames: false
+        always_run: true
+        args: ["--branch", "master", "--branch", "develop", "--branch", "main"]
+  # - repo: https://github.com/gitleaks/gitleaks
+  #   rev: 'v8.17.0'
+  #   hooks:
+  #     - id: gitleaks
+  #       name: Detect hardcoded secrets
+  #       description: Detect hardcoded secrets using Gitleaks
+  #       entry: gitleaks protect --verbose --redact --staged
+  #       language: golang
+  #       pass_filenames: false
+  # Start misc lint & formatters
+  - repo: https://github.com/adamchainz/blacken-docs
+    rev: '1.16.0'
+    hooks:
+      - id: blacken-docs
+        name: Blacken-docs
+        description: Run `black` on python code blocks in documentation files
+        entry: blacken-docs
+        language: python
+        language_version: python3
+        files: '\.(rst|md|markdown|py|tex)$'
+  - repo: https://github.com/Carreau/velin
+    rev: '0.0.12'
+    hooks:
+      - id: velin
+        name: Velin
+        description: This hook attempts to reformat docstrings using numpydoc format.
+        entry: velin
+        language: python
+        language_version: python3
+        minimum_pre_commit_version: 2.9.2
+        types: [text]
+        types_or: [python]
+        args: ["--write"]
+  - repo: https://github.com/openstack/bashate
+    rev: '2.1.1'
+    hooks:
+      - id: bashate
+        name: Bashate
+        description: This hook runs bashate for linting shell scripts
+        entry: bashate
+        language: python
+        minimum_pre_commit_version: 2.9.2
+        types: [shell]
+        args: ["--ignore=E003,E006,E040"]
+        verbose: false
+  - repo: https://github.com/hadolint/hadolint
+    rev: 'v2.12.1-beta'
+    hooks:
+      - id: hadolint
+        name: Lint Dockerfiles
+        description: Runs hadolint Docker image to lint Dockerfiles
+        language: system
+        minimum_pre_commit_version: 2.9.2
+        types: ["dockerfile"]
+        entry: hadolint
+        args: ["-c", ".hadolint.yaml"]
+        exclude: "^(.*docs/man.*)$"
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: v0.9.0
+    hooks:
+      - id: markdownlint-cli2-fix
+        name: Lint markdown
+        description: Runs markdownlint-cli2 to lint markdown
+        alias: markdownlint
+        entry: markdownlint-cli2-fix
+        language: system
+        exclude: "^(.*docs/man.*.md|CHANGELOG.md)$"
+  # Start local hooks
+  - repo: local
+    hooks:
+      - id: lint-project-template
+        name: Lint ACT3 project template
+        description: Lints the project against the project template.
+        entry: act3-pt lint
+        language: system
+        pass_filenames: false
+        stages: [ "manual" ]
+      - id: pylint  # (must be in local repo)
+        name: pylint
+        files: value_function_decomposition
+        stages: [commit]
+        language: system
+        entry: pylint
+        types: [python]
+  # Start python formatters
+  - repo: https://github.com/pycqa/isort
+    rev: 5.12.0
+    hooks:
+      - id: isort
+        name: isort
+        files: value_function_decomposition
+        description: "isort: import sorter"
+        entry: isort
+        language: python
+        types: [python]
+  - repo: https://github.com/psf/black
+    rev: 23.7.0
+    hooks:
+      - id: black
+        name: black
+        files: value_function_decomposition
+        description: "Black: The uncompromising code formatter"
+        entry: black
+        language: python
+        minimum_pre_commit_version: 2.9.2
+        types_or: [python, pyi]
+        args: ["--line-length", "140"]
+        require_serial: true
+  # Start python linters
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.5.1
+    hooks:
+      - id: mypy
+        files: value_function_decomposition
+        stages: [commit]
+        language: system
+        minimum_pre_commit_version: 2.9.2
+        entry: mypy
+        types_or: [python, pyi]
+        args: ["--ignore-missing-imports", "--scripts-are-modules"]
+        require_serial: true
+  - repo: https://github.com/pycqa/flake8
+    rev: '6.1.0'
+    hooks:
+      - id: flake8
+        description: "Flake8: Your Tool For Style Guide Enforcement"
+        name: flake8
+        files: value_function_decomposition
+        stages: [commit]
+        language: python
+        minimum_pre_commit_version: 2.9.2
+        entry: flake8
+        types_or: [python, pyi]
+        verbose: false
+  - repo: https://github.com/python-poetry/poetry
+    rev: '1.6.0'
+    hooks:
+      - id: poetry-check
+        language: system
+        minimum_pre_commit_version: 2.9.2
