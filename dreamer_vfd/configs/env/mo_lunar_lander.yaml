@@ -1,0 +1,27 @@
+defaults:
+  - default_mo_gym
+  - _self_
+
+# Override from default config
+id: mo-lunar-lander-continuous-v2
+
+# Wrapper to be instantiated
+wrapper:
+  _target_: sheeprl.envs.mo_gym.MOGymWrapper
+  id: ${env.id}
+  reward_config: ${env.component_reward_config}
+
+component_reward_config:
+  crashed_or_landed:
+    index: 0
+  shaping:
+    index: 1
+    scale_if_done: 0.0
+  main_engine_fuel:
+    index: 2
+    scale: 0.3 # from env step method
+    scale_if_done: 0.0
+  side_engine_fuel:
+    index: 3
+    scale: 0.03 # from env step method
+    scale_if_done: 0.0
