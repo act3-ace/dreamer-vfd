@@ -7,5 +7,5 @@ id: mo-lunar-lander-continuous-v2
 
 # Wrapper to be instantiated
 wrapper:
-  _target_: sheeprl.envs.mo_gym.ScalarMOGymWrapper
+  _target_: dreamer_vfd.envs.mo_gym.ScalarMOGymWrapper
   id: ${env.id}

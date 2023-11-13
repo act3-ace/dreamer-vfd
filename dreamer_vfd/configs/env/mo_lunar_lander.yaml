@@ -7,7 +7,7 @@ id: mo-lunar-lander-continuous-v2
 
 # Wrapper to be instantiated
 wrapper:
-  _target_: sheeprl.envs.mo_gym.MOGymWrapper
+  _target_: dreamer_vfd.envs.mo_gym.MOGymWrapper
   id: ${env.id}
   reward_config: ${env.component_reward_config}
 
