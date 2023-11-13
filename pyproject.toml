@@ -3,8 +3,8 @@ name = "dreamer-vfd"
 version = "1.1.0"
 description = "Combining Value Function Decomposition with DreamerV3."
 authors = [
-        "John McCarroll <jtm5356@rit.edu>",
-        "Joseph Saurine <joseph.saurine@udri.udayton.edu>"
+    "John McCarroll <jtm5356@rit.edu>",
+    "Joseph Saurine <joseph.saurine@udri.udayton.edu>",
 ]
 license = "Distribution C"
 readme = "README.md"
@@ -12,14 +12,12 @@ homepage = "https://git.act3-ace.com/stalwart/dreamer-vfd.git"
 repository = "https://git.act3-ace.com/stalwart/dreamer-vfd.git"
 documentation = 'https://git.act3-ace.com/stalwart/dreamer-vfd/docs'
 keywords = []
-include = ["docs/*","config/*"]
+include = ["docs/*", "config/*"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: OS Independent",
 ]
-packages = [
-        {include = "dreamer_vfd"}
-    ]
+packages = [{ include = "dreamer_vfd" }]
 
 [tool.poetry.dependencies]
 python = ">=3.8.10,<3.11"
@@ -35,7 +33,7 @@ Jinja2 = "^3.1.2"
 fastapi = "^0.92.0"
 httpx = "^0.25.0"
 mo-gymnasium = "^1.0.1"
-sheeprl = {url = "https://github.com/Eclectic-Sheep/sheeprl/archive/refs/tags/v0.4.5.tar.gz"}
+sheeprl = { url = "https://github.com/Eclectic-Sheep/sheeprl/archive/refs/tags/v0.4.5.tar.gz" }
 
 
 [tool.poetry.group.lint]
@@ -73,7 +71,7 @@ mkdocs-material = "^8.4.2"
 mkdocs-material-extensions = "^1.0.3"
 mkdocs-mermaid-plugin = "^0.1.1"
 mkdocs-pdf-export-plugin = "^0.5.10"
-mktheapidocs = {extras = ["plugin"], version = "^0.3.1"}
+mktheapidocs = { extras = ["plugin"], version = "^0.3.1" }
 mkdocstrings = "0.18.0"
 mkdocs-autorefs = "^0.5.0"
 mkdocs-coverage = "^0.2.5"
@@ -83,7 +81,7 @@ mkdocs-section-index = "^0.3.4"
 mkdocs-with-pdf = "^0.9.3"
 papermill = "^2.4.0"
 pymdown-extensions = "^9.5"
-inari = {version = "0.1.2", extras = ["mkdocs"]}
+inari = { version = "0.1.2", extras = ["mkdocs"] }
 
 
 [tool.poetry.group.torch.dependencies]
@@ -92,7 +90,6 @@ torch = ">=1.13.0"
 [tool.poetry.group.tensor.dependencies]
 tensorflow = "^2.11.0"
 tensorboard = "^2.11.0"
-
 
 
 [tool.poetry.group.dev.dependencies]
