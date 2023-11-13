@@ -19,6 +19,9 @@
             "cwd": "${workspaceFolder}",
             "request": "launch",
             "module": "dreamer_vfd",
+            "env": {
+                "MUJOCO_GL": "egl"
+            },
             "args": [
                 "exp=dreamer_v3_dmc_walker_walk",
                 "algo=dreamer_v3"
