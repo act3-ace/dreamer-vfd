@@ -51,7 +51,7 @@
             "request": "launch",
             "module": "dreamer_vfd",
             "args": [
-                "exp=dreamer_v3_lunar_lander",
+                "exp=dreamer_v3_scalar_mo_lunar_lander",
                 "algo=dreamer_v3"
             ],
             "console": "integratedTerminal",
