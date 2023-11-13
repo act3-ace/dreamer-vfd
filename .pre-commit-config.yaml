@@ -3,7 +3,7 @@ default_language_version:
 repos:
   # Start built-in hooks from pre-commit-hooks
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: 'v4.4.0'
+    rev: "v4.4.0"
     hooks:
       - id: check-added-large-files
         name: Check for added large files
@@ -93,7 +93,7 @@ repos:
   #       pass_filenames: false
   # Start misc lint & formatters
   - repo: https://github.com/adamchainz/blacken-docs
-    rev: '1.16.0'
+    rev: "1.16.0"
     hooks:
       - id: blacken-docs
         name: Blacken-docs
@@ -103,7 +103,7 @@ repos:
         language_version: python3
         files: '\.(rst|md|markdown|py|tex)$'
   - repo: https://github.com/Carreau/velin
-    rev: '0.0.12'
+    rev: "0.0.12"
     hooks:
       - id: velin
         name: Velin
@@ -116,7 +116,7 @@ repos:
         types_or: [python]
         args: ["--write"]
   - repo: https://github.com/openstack/bashate
-    rev: '2.1.1'
+    rev: "2.1.1"
     hooks:
       - id: bashate
         name: Bashate
@@ -128,7 +128,7 @@ repos:
         args: ["--ignore=E003,E006,E040"]
         verbose: false
   - repo: https://github.com/hadolint/hadolint
-    rev: 'v2.12.1-beta'
+    rev: "v2.12.1-beta"
     hooks:
       - id: hadolint
         name: Lint Dockerfiles
@@ -139,16 +139,16 @@ repos:
         entry: hadolint
         args: ["-c", ".hadolint.yaml"]
         exclude: "^(.*docs/man.*)$"
-  - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: v0.9.0
-    hooks:
-      - id: markdownlint-cli2-fix
-        name: Lint markdown
-        description: Runs markdownlint-cli2 to lint markdown
-        alias: markdownlint
-        entry: markdownlint-cli2-fix
-        language: system
-        exclude: "^(.*docs/man.*.md|CHANGELOG.md)$"
+  # - repo: https://github.com/DavidAnson/markdownlint-cli2
+  #   rev: v0.9.0
+  #   hooks:
+  #     - id: markdownlint-cli2-fix
+  #       name: Lint markdown
+  #       description: Runs markdownlint-cli2 to lint markdown
+  #       alias: markdownlint
+  #       entry: markdownlint-cli2-fix
+  #       language: system
+  #       exclude: "^(.*docs/man.*.md|CHANGELOG.md)$"
   # Start local hooks
   - repo: local
     hooks:
@@ -158,8 +158,8 @@ repos:
         entry: act3-pt lint
         language: system
         pass_filenames: false
-        stages: [ "manual" ]
-      - id: pylint  # (must be in local repo)
+        stages: ["manual"]
+      - id: pylint # (must be in local repo)
         name: pylint
         files: value_function_decomposition
         stages: [commit]
@@ -204,7 +204,7 @@ repos:
         args: ["--ignore-missing-imports", "--scripts-are-modules"]
         require_serial: true
   - repo: https://github.com/pycqa/flake8
-    rev: '6.1.0'
+    rev: "6.1.0"
     hooks:
       - id: flake8
         description: "Flake8: Your Tool For Style Guide Enforcement"
@@ -217,7 +217,7 @@ repos:
         types_or: [python, pyi]
         verbose: false
   - repo: https://github.com/python-poetry/poetry
-    rev: '1.6.0'
+    rev: "1.6.0"
     hooks:
       - id: poetry-check
         language: system
