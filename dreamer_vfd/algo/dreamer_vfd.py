@@ -21,7 +21,7 @@ from torch import Tensor
 from torch.distributions import Bernoulli, Distribution, Independent
 from torch.optim import Optimizer
 from torch.utils.data import BatchSampler
-from torchmetrics import SumMetric
+from torchmetrics import SumMetric, MeanMetric
 
 from sheeprl.data.buffers import AsyncReplayBuffer
 from sheeprl.envs.wrappers import RestartOnException
@@ -725,7 +725,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
                 else cfg.algo.per_rank_gradient_steps,
             ).to(device)
             distributed_sampler = BatchSampler(range(local_data.shape[0]), batch_size=1, drop_last=False)
-            with timer("Time/train_time", SumMetric(sync_on_compute=cfg.metric.sync_on_compute)):
+            with timer("Time/train_time", MeanMetric(sync_on_compute=cfg.metric.sync_on_compute)):
                 for i in distributed_sampler:
                     if per_rank_gradient_steps % cfg.algo.critic.target_network_update_freq == 0:
                         tau = 1 if per_rank_gradient_steps == 0 else cfg.algo.critic.tau
@@ -773,9 +773,14 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
             if not timer.disabled:
                 timer_metrics = timer.compute()
                 if "Time/train_time" in timer_metrics:
+                    # fabric.log(
+                    #     "Time/sps_train",
+                    #     (train_step - last_train) / timer_metrics["Time/train_time"],
+                    #     policy_step,
+                    # )
                     fabric.log(
-                        "Time/sps_train",
-                        (train_step - last_train) / timer_metrics["Time/train_time"],
+                        "Time/train_time",
+                        timer_metrics["Time/train_time"],
                         policy_step,
                     )
                 if "Time/env_interaction_time" in timer_metrics:
