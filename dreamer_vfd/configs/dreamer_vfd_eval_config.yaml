@@ -1,0 +1,10 @@
+# @package _global_
+
+# specify here default training configuration
+defaults:
+  - eval_config
+  - _self_
+
+eps_per_seed: 100
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+

@@ -56,6 +56,19 @@
             ],
             "console": "integratedTerminal",
             "justMyCode": false
+        },
+        {
+            "name": "DV3 Scalar MO-LL Eval",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "program": "dreamer_v3_eval.py",
+            "args": [
+                "checkpoint_path=<add your checkpoint here>"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
         }
     ]
 }
