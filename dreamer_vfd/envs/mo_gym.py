@@ -26,9 +26,9 @@ class MOGymWrapper(gym.Wrapper):
 
     See sheeprl.configs.env.mo_lundar_lander.yaml as an example.
     """
-    def __init__(self, id: str, reward_config: Dict[str, Any], seed: int | None = None) -> None:
+    def __init__(self, id: str, reward_config: Dict[str, Any], seed: int | None = None, **kwargs) -> None:
 
-        env = mo_gym.make(env_name=id)
+        env = mo_gym.make(env_name=id, **kwargs)
 
         super().__init__(env)
 
@@ -69,9 +69,9 @@ class ScalarMOGymWrapper(gym.Wrapper):
 
     See sheeprl.configs.env.mo_lundar_lander.yaml as an example.
     """
-    def __init__(self, id: str, seed: int | None = None) -> None:
+    def __init__(self, id: str, seed: int | None = None, **kwargs) -> None:
 
-        env = mo_gym.make(env_name=id)
+        env = mo_gym.make(env_name=id, **kwargs)
         env = mo_gym.LinearReward(env)
 
         super().__init__(env)
