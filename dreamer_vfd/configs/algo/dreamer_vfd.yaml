@@ -128,13 +128,20 @@ actor:
 
 # Critic
 critic:
+  # keys for the MLP(s)
   dense_act: ${algo.dense_act}
   mlp_layers: ${algo.mlp_layers}
   layer_norm: ${algo.layer_norm}
   dense_units: ${algo.dense_units}
+  bins: 255
+  # keys for the higher level model
+  separate_mlps: False # MLP for each component or not
+  original_rewards: True # have an MLP for the scalar reward
+  reward_loss_scale: num_rewards # none, num_rewards, float
+
   target_network_update_freq: 1
   tau: 0.02
-  bins: 255
+  # bins: 255
   clip_gradients: 100.0
 
   # Critic optimizer

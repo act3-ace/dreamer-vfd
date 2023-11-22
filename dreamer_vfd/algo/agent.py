@@ -1113,24 +1113,30 @@ def build_models(
         layer_norm=actor_cfg.layer_norm,
         unimix=cfg.algo.unimix,
     )
-    critic = MLP(
+    # critic = MLP(
+    #     input_dims=latent_state_size,
+    #     output_dim=critic_cfg.bins,
+    #     hidden_sizes=[critic_cfg.dense_units] * critic_cfg.mlp_layers,
+    #     activation=eval(critic_cfg.dense_act),
+    #     layer_args={"bias": not critic_cfg.layer_norm},
+    #     flatten_dim=None,
+    #     norm_layer=[nn.LayerNorm for _ in range(critic_cfg.mlp_layers)] if critic_cfg.layer_norm else None,
+    #     norm_args=[{"normalized_shape": critic_cfg.dense_units} for _ in range(critic_cfg.mlp_layers)]
+    #     if critic_cfg.layer_norm
+    #     else None,
+    # )
+    critic = DecomposedRewardModel(
         input_dims=latent_state_size,
-        output_dim=critic_cfg.bins,
-        hidden_sizes=[critic_cfg.dense_units] * critic_cfg.mlp_layers,
-        activation=eval(critic_cfg.dense_act),
-        layer_args={"bias": not critic_cfg.layer_norm},
-        flatten_dim=None,
-        norm_layer=[nn.LayerNorm for _ in range(critic_cfg.mlp_layers)] if critic_cfg.layer_norm else None,
-        norm_args=[{"normalized_shape": critic_cfg.dense_units} for _ in range(critic_cfg.mlp_layers)]
-        if critic_cfg.layer_norm
-        else None,
+        reward_model_cfg=critic_cfg,
+        component_reward_cfg=cfg.env.component_reward_config
     )
+
     actor.apply(init_weights)
     critic.apply(init_weights)
 
     if cfg.algo.hafner_initialization:
         actor.mlp_heads.apply(uniform_init_weights(1.0))
-        critic.model[-1].apply(uniform_init_weights(0.0))
+        critic.last_layer_weight_init(uniform_init_weights(0.0))
         rssm.transition_model.model[-1].apply(uniform_init_weights(1.0))
         rssm.representation_model.model[-1].apply(uniform_init_weights(1.0))
         world_model.reward_model.last_layer_weight_init(uniform_init_weights(0.0))
