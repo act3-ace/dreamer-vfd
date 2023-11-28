@@ -7,7 +7,7 @@ defaults:
 
 # Experiment
 seed: 5
-per_rank_batch_size: 64
+per_rank_batch_size: 16
 per_rank_sequence_length: 64
 total_steps: 100000
 mlp_keys:

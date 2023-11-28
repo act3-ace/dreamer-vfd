@@ -278,8 +278,16 @@ def train(
         imagined_actions[i] = actions
 
     # Predict values, rewards and continues
-    predicted_values = TwoHotEncodingDistribution(critic(imagined_trajectories), dims=1).mean
-    predicted_rewards = TwoHotEncodingDistribution(world_model.reward_model(imagined_trajectories), dims=1).mean
+    decomposed_predicted_values_dict = critic(imagined_trajectories)
+    decomposed_predicted_values = {
+        k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
+    }
+    decomposed_predicted_rewards_dict = world_model.reward_model(imagined_trajectories)
+    # decomposed reward dict distributions
+    decomposed_predicted_rewards = {
+        k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_rewards_dict.items()
+    }
+
     # taking the mode later on will result in nans if any logit value is 0 (> -eps or < eps).
     # Issue when the logit being zero forces the probability to 0.5 (based on bernoulli.probs which calles the
     # logits_to_probs method in torch.distributions.utils.py on the logits), which is then changed to nan in the
@@ -303,13 +311,15 @@ def train(
     true_done = (1 - data["dones"]).flatten().reshape(1, -1, 1)
     continues = torch.cat((true_done, continues[1:]))
 
-    # Estimate lambda-values
-    lambda_values = compute_lambda_values(
-        predicted_rewards[1:],
-        predicted_values[1:],
-        continues[1:] * cfg.algo.gamma,
-        lmbda=cfg.algo.lmbda,
-    )
+    # Estimate decomposed lambda-values
+    decomposed_lambda_values_dict = {
+        k: compute_lambda_values(
+            decomposed_predicted_rewards[k][1:],
+            predicted_value[1:],
+            continues[1:] * cfg.algo.gamma,
+            lmbda=cfg.algo.lmbda,
+        ) for k, predicted_value in decomposed_predicted_values.items()
+    }
 
     # Compute the discounts to multiply the lambda values to
     with torch.no_grad():
@@ -327,12 +337,18 @@ def train(
     # Entropies:    [e'0]   [e'1]    [e'2]
     actor_optimizer.zero_grad(set_to_none=True)
     policies: Sequence[Distribution] = actor(imagined_trajectories.detach())[1]
+    decomposed_baselines_dict = { k:v[:-1] for k,v in decomposed_predicted_values.items() }
 
-    baseline = predicted_values[:-1]
-    offset, invscale = moments(lambda_values)
-    normed_lambda_values = (lambda_values - offset) / invscale
-    normed_baseline = (baseline - offset) / invscale
-    advantage = normed_lambda_values - normed_baseline
+    advantage = None
+    for reward_component, lambda_values in decomposed_lambda_values_dict.items():
+        offset, invscale = moments(lambda_values)
+        normed_lambda_values = (lambda_values - offset) / invscale
+        normed_baseline = (decomposed_baselines_dict[reward_component] - offset) / invscale
+        if advantage is None:
+            advantage = normed_lambda_values - normed_baseline
+        else:
+            advantage += normed_lambda_values - normed_baseline
+
     if is_continuous:
         objective = advantage
     else:
@@ -362,16 +378,27 @@ def train(
         aggregator.update("Loss/policy_loss", policy_loss.detach())
 
     # Predict the values
-    qv = TwoHotEncodingDistribution(critic(imagined_trajectories.detach()[:-1]), dims=1)
-    predicted_target_values = TwoHotEncodingDistribution(
-        target_critic(imagined_trajectories.detach()[:-1]), dims=1
-    ).mean
+    decomposed_qv = critic(imagined_trajectories.detach()[:-1])
+    decomposed_predicted_target_values = target_critic(imagined_trajectories.detach()[:-1])
+    decomposed_qv_dist_dict = {
+        k: TwoHotEncodingDistribution(v, dims=1) for k, v in decomposed_qv.items()
+    }
+    decomposed_predicted_target_values_dict = {
+        k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_target_values.items()
+    }
 
     # Critic optimization. Eq. 10 in the paper
     critic_optimizer.zero_grad(set_to_none=True)
-    value_loss = -qv.log_prob(lambda_values.detach())
-    value_loss = value_loss - qv.log_prob(predicted_target_values.detach())
-    value_loss = torch.mean(value_loss * discount[:-1].squeeze(-1))
+    value_loss_dict = {k: -decomposed_qv_dist_dict[k].log_prob(lambda_values.detach()) for k, lambda_values in decomposed_lambda_values_dict.items() }
+    value_loss_dict = {k: value_loss - decomposed_qv_dist_dict[k].log_prob(decomposed_predicted_target_values_dict[k].detach()) for k, value_loss in value_loss_dict.items() }
+
+    value_loss = None
+    for reward_component, component_value_loss in value_loss_dict.items():
+        if value_loss is None:
+            value_loss = component_value_loss
+        else:
+            value_loss += value_loss * discount[:-1].squeeze(-1)
+    value_loss = torch.mean(value_loss)
 
     fabric.backward(value_loss)
     if cfg.algo.critic.clip_gradients is not None and cfg.algo.critic.clip_gradients > 0:
