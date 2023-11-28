@@ -1,31 +1,27 @@
 from __future__ import annotations
 
+import os
 from typing import Any, Dict
+from pathlib import Path
 
 import gymnasium as gym
 from lightning import Fabric
 
 from sheeprl.algos.dreamer_v3.agent import PlayerDV3, build_models
-from sheeprl.algos.dreamer_v3.utils import test
 from sheeprl.utils.env import make_env
-from sheeprl.utils.logger import create_tensorboard_logger, get_log_dir
-from sheeprl.utils.registry import register_evaluation
+
+from dreamer_vfd.dreamer_v3_eval.utils import test
 
 
-@register_evaluation(algorithms="dreamer_v3")
 def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
-    logger = create_tensorboard_logger(fabric, cfg)
-    if logger and fabric.is_global_zero:
-        fabric._loggers = [logger]
-        fabric.logger.log_hyperparams(cfg)
-    log_dir = get_log_dir(fabric, cfg.root_dir, cfg.run_name)
+    log_dir = os.path.join(Path(cfg.checkpoint_path).parent.parent.parent.parent, 'evaluation')
 
     env = make_env(
         cfg,
-        cfg.seed,
+        cfg.env_seed,
         0,
         log_dir,
-        "test",
+        f"videos/seed_{cfg.seed}/ckpt_{cfg.ckpt_num}/test",
         vector_env_idx=0,
     )()
     observation_space = env.observation_space
@@ -47,7 +43,7 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
         action_space.shape if is_continuous else (action_space.nvec.tolist() if is_multidiscrete else [action_space.n])
     )
     # Create the actor and critic models
-    world_model, actor, _, _ = build_models(
+    world_model, actor, critic, target_critic = build_models(
         fabric,
         actions_dim,
         is_continuous,
@@ -68,5 +64,12 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
         fabric.device,
         discrete_size=cfg.algo.world_model.discrete_size,
     )
+    reward_model = world_model.reward_model
 
-    test(player, fabric, cfg, log_dir, sample_actions=True)
+    test(
+        player,
+        fabric,
+        cfg,
+        log_dir,
+        sample_actions=True
+    )

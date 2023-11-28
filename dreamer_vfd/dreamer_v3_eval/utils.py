@@ -1,0 +1,181 @@
+import sys
+
+from typing import TYPE_CHECKING, Any, Dict
+
+import gymnasium as gym
+import numpy as np
+import torch
+from lightning import Fabric
+
+from sheeprl.utils.env import make_env
+
+if TYPE_CHECKING:
+    from sheeprl.algos.dreamer_v3.agent import PlayerDV3
+
+
+def draw_progress_bar(percent, avg_rew, bar_len = 20):
+    sys.stdout.write("\r")
+    progress = ""
+    for i in range(bar_len):
+        if i < int(bar_len * percent):
+            progress += "="
+        else:
+            progress += " "
+    # sys.stdout.write("[ %s ] %.2f%%" % (progress, percent * 100))
+    sys.stdout.write(f"[{progress}] - {percent*100:.2f}% - Avg Rew {avg_rew:.4f}")
+    sys.stdout.flush()
+
+@torch.no_grad()
+def test_one_ep(
+    player: "PlayerDV3",
+    fabric: Fabric,
+    cfg: Dict[str, Any],
+    log_dir: str,
+    test_name: str = "",
+    sample_actions: bool = False,
+):
+    """Test the model on the environment with the frozen model.
+
+    Args:
+        player (PlayerDV3): the agent which contains all the models needed to play.
+        fabric (Fabric): the fabric instance.
+        cfg (DictConfig): the hyper-parameters.
+        log_dir (str): the logging directory.
+        test_name (str): the name of the test.
+            Default to "".
+        sample_actions (bool): whether or not to sample the actions.
+            Default to False.
+    """
+    env: gym.Env = make_env(cfg, cfg.env_seed, 0, log_dir, "test" + (f"_{test_name}" if test_name != "" else ""))()
+    done = False
+    cumulative_rew = 0
+    device = fabric.device
+    next_obs = env.reset(seed=cfg.seed)[0]
+    for k in next_obs.keys():
+        next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
+    player.num_envs = 1
+    player.init_states()
+    while not done:
+        # Act greedly through the environment
+        preprocessed_obs = {}
+        for k, v in next_obs.items():
+            if k in cfg.cnn_keys.encoder:
+                preprocessed_obs[k] = v[None, ...].to(device) / 255
+            elif k in cfg.mlp_keys.encoder:
+                preprocessed_obs[k] = v[None, ...].to(device)
+        real_actions = player.get_greedy_action(
+            preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}
+        )
+        if player.actor.is_continuous:
+            real_actions = torch.cat(real_actions, -1).cpu().numpy()
+        else:
+            real_actions = np.array([real_act.cpu().argmax(dim=-1).numpy() for real_act in real_actions])
+
+        # Single environment step
+        next_obs, reward, done, truncated, _ = env.step(real_actions.reshape(env.action_space.shape))
+        for k in next_obs.keys():
+            next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
+        done = done or truncated or cfg.dry_run
+        cumulative_rew += reward
+    fabric.print("Test - Reward:", cumulative_rew)
+    if cfg.metric.log_level > 0 and len(fabric.loggers) > 0:
+        fabric.logger.log_metrics({"Test/cumulative_reward": cumulative_rew}, 0)
+    env.close()
+
+@torch.no_grad()
+def test(
+    player: "PlayerDV3",
+    fabric: Fabric,
+    cfg: Dict[str, Any],
+    log_dir: str,
+    sample_actions: bool = False,
+):
+    """Test the model on the environment with the frozen model.
+
+    Args:
+        player (PlayerDV3): the agent which contains all the models needed to play.
+        fabric (Fabric): the fabric instance.
+        cfg (DictConfig): the hyper-parameters.
+        log_dir (str): the logging directory.
+        test_name (str): the name of the test.
+            Default to "".
+        sample_actions (bool): whether or not to sample the actions.
+            Default to False.
+    """
+    # init vars from config
+    log_level = cfg.get('log_level', 1)
+    ckpt_num = cfg.ckpt_num
+    num_eps = cfg.get('num_episodes', 100)
+    seed = cfg.seed
+    env_seed = cfg.env_seed
+    # print initial info
+    if log_level > 0:
+        print(f"Evaluation model seed {seed} checkpoint {ckpt_num} for {num_eps} episodes with env seed {env_seed}.")
+    # initialize dict to store data
+    # TODO look into storing step data in dataframe if allowed?? wouldn't be able to use csv of course
+    eval_data = {
+        "Experiment": cfg.exp_name,
+        "Seed": cfg.seed,
+        "Eval Episodes": num_eps,
+        "Checkpoint": ckpt_num,
+        "Checkpoint Path": cfg.checkpoint_path,
+        "Reward": []
+    }
+    # create the env
+    env: gym.Env = make_env(cfg, env_seed, 0, log_dir, f"videos/seed_{seed}/ckpt_{cfg.ckpt_num}/test")()
+    # do initial reset with the env seed
+    next_obs = env.reset(seed=env_seed)[0]
+    # do some one time var init
+    device = fabric.device
+    player.num_envs = 1
+    # run agent over num_eps
+    for i in range(num_eps):
+        # variable resets
+        done = False
+        cumulative_rew = 0
+        next_obs = env.reset()[0]
+        for k in next_obs.keys():
+            next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
+        player.init_states()
+        # step through episode until done
+        while not done:
+            # Act greedly through the environment
+            preprocessed_obs = {}
+            for k, v in next_obs.items():
+                if k in cfg.cnn_keys.encoder:
+                    preprocessed_obs[k] = v[None, ...].to(device) / 255
+                elif k in cfg.mlp_keys.encoder:
+                    preprocessed_obs[k] = v[None, ...].to(device)
+            real_actions = player.get_greedy_action(
+                preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}
+            )
+            if player.actor.is_continuous:
+                real_actions = torch.cat(real_actions, -1).cpu().numpy()
+            else:
+                real_actions = np.array([real_act.cpu().argmax(dim=-1).numpy() for real_act in real_actions])
+
+            # Single environment step
+            next_obs, reward, done, truncated, _ = env.step(real_actions.reshape(env.action_space.shape))
+            for k in next_obs.keys():
+                next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
+            done = done or truncated or cfg.dry_run
+            cumulative_rew += reward
+        # save data
+        eval_data["Reward"].append(cumulative_rew)
+        # print info
+        if log_level == 1:
+            avg_reward = np.mean(eval_data["Reward"])
+            draw_progress_bar(((i + 1) / num_eps), avg_reward)
+        elif log_level == 2:
+            fabric.print(f"Test Ep {i}, {((i + 1) / num_eps) * 100:.0f}% - Reward: {cumulative_rew}")
+    # if using draw_progress_bar, we have to manually go to the next line
+    if log_level == 1:
+        print()
+    # permanently close the environment
+    env.close()
+    # calculate metrics
+    avg_rew = np.mean(eval_data['Reward'])
+    std_rew = np.std(eval_data['Reward'])
+    eval_data['Reward'] = avg_rew
+    eval_data['Reward Std Dev'] = std_rew
+    # add data to the eval file

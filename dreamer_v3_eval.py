@@ -1,28 +1,127 @@
 import os
-import sys
 import pathlib
+from pathlib import Path
+import importlib
 
-# overwrite evaluation to enable test assay organization
-# from sheeprl.cli import evaluation
-from dreamer_vfd.dreamer_v3_eval.evaluation import evaluation
+import hydra
+import pandas as pd
+from omegaconf import DictConfig, OmegaConf, open_dict
+
+import sheeprl  # pylint: disable=W0406
+from sheeprl.cli import check_configs_evaluation
+from sheeprl.utils.utils import dotdict
+from lightning import Fabric
+
+from dreamer_vfd.utils.eval import get_seed_paths, get_checkpoint_data
 
 
-import dreamer_vfd  # pylint: disable=W0406
-# register the dummy dreamer v3 algo so the dv3 eval method can be called
-from dreamer_vfd.dreamer_v3_eval import dreamer_v3 as dummy_dv3
-# registers our own dv3 eval function
-from dreamer_vfd.dreamer_v3_eval import evaluate as dreamer_v3_evaluation  # pylint: disable=W0611
+@hydra.main(version_base="1.13", config_path="dreamer_vfd/configs", config_name="dreamer_v3_eval_config")
+def evaluation(cfg: DictConfig):
+    """Copy of sheeprl's cli.py evaluation function v0.4.5.dev0.
+
+    We modify evaluation to find multiples seeds per experiment and find all the checkpoints for
+    the experiment. After this, it runs evaluation for some number of episodes for each seed and
+    each checkpoint. The metrics are saved to a file in evaluation where it can be plotted later.
+
+    Args:
+        cfg (DictConfig): Hydra config found by decorator.
+    """
+    exp_path = Path(cfg.experiment_path)
+    assert os.path.exists(exp_path), f"The experiment path {exp_path} doesn't exist."
+    print(f"Finding seeds for experiment: {exp_path.name}")
+    seed_paths = get_seed_paths(exp_path)
+    print(f"Found seeds: {[seed_path.name for seed_path in seed_paths]}\nFinding checkpoints.")
+    ckpt_data = get_checkpoint_data(seed_paths)
+
+    eval_file_path = os.path.join(exp_path.parent, 'evaluation.csv')
+    if os.path.exists(eval_file_path) and not cfg.get('rerun', False):
+        # load eval data
+        eval_data_csv = pd.read_csv(eval_file_path)
+        # get only rows with current exp name
+        eval_data_csv = eval_data_csv.loc[eval_data_csv['Experiment'] == exp_path.name]
+        # if the current exp name is not in past evals, skip looking
+        if not eval_data_csv.empty:
+            # form ckpt_data tuples
+            # TODO better way to form these tuples with pandas .itertuples??
+            past_eval_data = list(eval_data_csv[['Seed', 'Checkpoint', 'Checkpoint Path']].itertuples(index=False))
+            # current_seeds = eval_data_csv['Seed']
+            # current_ckpts = eval_data_csv['Checkpoint']
+            # current_ckpt_paths = eval_data_csv['Checkpoint Path']
+            # past_eval_data = zip(current_seeds, current_ckpts, current_ckpt_paths)
+            # remove seeds and ckpts already ran
+            for past_data in past_eval_data:
+                if past_data in ckpt_data:
+                    ckpt_data.remove(past_data)
+
+
+    if cfg.get("all_checkpoints", True):
+        print("The 'all_checkpoints' flag is True, so every checkpoint will be run.")
+    else:
+        print("The 'all_checkpoints' flag is False, so only the last checkpoint will be run.")
+
+    for _, ckpt in enumerate(ckpt_data):
+        # if we only want the last checkpoint, skip if it isn't last one
+        if not cfg.get("all_checkpoints", True) and not ckpt[3]:
+            continue
+
+        # Load the checkpoint configuration
+        checkpoint_path = Path(ckpt[2])
+        ckpt_cfg = OmegaConf.load(checkpoint_path.parent.parent.parent / ".hydra" / "config.yaml")
+
+        with open_dict(cfg):
+            cfg.checkpoint_path = checkpoint_path
+            capture_video = getattr(cfg.env, "capture_video", True)
+            cfg.env = {"capture_video": capture_video, "num_envs": 1}
+            cfg.exp = {}
+            cfg.algo = {}
+            cfg.fabric = {
+                "devices": 1,
+                "num_nodes": 1,
+                "strategy": "auto",
+                "accelerator": getattr(cfg.fabric, "accelerator", "auto"),
+            }
+
+            # Merge configs
+            ckpt_cfg.merge_with(cfg)
+
+            # Update values after merge
+            run_name = Path(
+                os.path.join(
+                    os.path.basename(checkpoint_path.parent.parent.parent),
+                    os.path.basename(checkpoint_path.parent.parent),
+                    "evaluation",
+                )
+            )
+            ckpt_cfg.run_name = str(run_name)
+            ckpt_cfg.ckpt_num = ckpt[1]
+            cfg.eval_file_path = eval_file_path
+
+        # Check the validity of the configuration and run the evaluation
+        check_configs_evaluation(ckpt_cfg)
+
+        ckpt_cfg = dotdict(OmegaConf.to_container(ckpt_cfg, resolve=True, throw_on_missing=True))
+
+        # TODO: change the number of devices when FSDP will be supported
+        accelerator = ckpt_cfg.fabric.get("accelerator", "auto")
+        fabric: Fabric = hydra.utils.instantiate(
+            ckpt_cfg.fabric, accelerator=accelerator, devices=1, num_nodes=1, _convert_="all"
+        )
+        fabric.seed_everything(cfg.env_seed)
+
+        # Load the checkpoint
+        state = fabric.load(ckpt_cfg.checkpoint_path)
+
+        task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
+        command = task.__dict__['evaluate']
+        fabric.launch(command, ckpt_cfg, state)
 
 
 if __name__ == '__main__':
     # get our dreamer_vfd dir where our configs dir is
-    dreamer_vfd_dir = pathlib.Path(dreamer_vfd.__file__).parent.resolve()
+    sheeprl_dir = pathlib.Path(sheeprl.__file__).parent.resolve()
 
     # add os env var so sheeprl will look in our configs dir as well
-    os.environ["SHEEPRL_SEARCH_PATH"] = str(os.path.join(dreamer_vfd_dir, "configs"))
+    os.environ["SHEEPRL_SEARCH_PATH"] = str(os.path.join(sheeprl_dir, "configs"))
 
-    # change default config path to our own dreamer v3 eval config
-    sys.argv.append("--config-name=dreamer_v3_eval_config")
-
-    # call sheeprl eval fun, import dreamer_v3_eval should register it as the eval method for dv3
+    # call our own version of evaluation, copied and modified from sheeprl repo
     evaluation()  # pylint: disable=E1120

@@ -2,8 +2,15 @@
 
 # specify here default training configuration
 defaults:
-  - eval_config
+  - custom_eval_config
   - _self_
 
-eps_per_seed: 100
-seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+num_episodes: 100
+env_seed: 5
+all_checkpoints: True
+log_level: 1
+rerun: False
+
+checkpoint_path: none
+experiment_path: /home/jsaurine/git/dreamer-vfd/logs/runs/dreamer_v3/mo-lunar-lander-continuous-v2/2_mlp_layers
+# experiment_path: <enter your exp path>
