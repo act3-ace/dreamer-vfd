@@ -48,8 +48,8 @@ from dreamer_vfd.algo.component_reward_utils import (
 from dreamer_vfd.utils.env import make_vfd_env
 
 # Decomment the following two lines if you cannot start an experiment with DMC environments
-# os.environ["PYOPENGL_PLATFORM"] = ""
-# os.environ["MUJOCO_GL"] = "osmesa"
+os.environ["PYOPENGL_PLATFORM"] = ""
+os.environ["MUJOCO_GL"] = "osmesa"
 
 
 def train(

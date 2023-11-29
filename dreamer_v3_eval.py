@@ -2,7 +2,11 @@ import os
 import sys
 import pathlib
 
-from sheeprl.cli import evaluation
+# overwrite evaluation to enable test assay organization
+# from sheeprl.cli import evaluation
+from dreamer_vfd.dreamer_v3_eval.evaluation import evaluation
+
+
 import dreamer_vfd  # pylint: disable=W0406
 # register the dummy dreamer v3 algo so the dv3 eval method can be called
 from dreamer_vfd.dreamer_v3_eval import dreamer_v3 as dummy_dv3

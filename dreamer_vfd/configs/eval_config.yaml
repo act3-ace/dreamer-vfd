@@ -1,0 +1,29 @@
+# @package _global_
+
+# specify here default training configuration
+defaults:
+  - _self_
+  - override hydra/hydra_logging: disabled
+  - override hydra/job_logging: disabled
+
+hydra:
+  output_subdir: null
+  run:
+    dir: .
+
+fabric:
+  accelerator: cpu
+
+env:
+  capture_video: True
+
+checkpoint_path: ???
+
+checkpoint_paths:
+  - "logs/runs/dreamer_v3/mo-lunar-lander-continuous-v2/2_mlp_layers/seed_5/version_0/checkpoint/ckpt_500_0.ckpt"
+  - "logs/runs/dreamer_v3/mo-lunar-lander-continuous-v2/2_mlp_layers/seed_5/version_0/checkpoint/ckpt_1000_0.ckpt"
+  - "logs/runs/dreamer_v3/mo-lunar-lander-continuous-v2/2_mlp_layers/seed_5/version_0/checkpoint/ckpt_1500_0.ckpt"
+  - "logs/runs/dreamer_v3/mo-lunar-lander-continuous-v2/2_mlp_layers/seed_5/version_0/checkpoint/ckpt_2000_0.ckpt"
+  - "logs/runs/dreamer_v3/mo-lunar-lander-continuous-v2/2_mlp_layers/seed_5/version_0/checkpoint/ckpt_2500_0.ckpt"
+eps_per_seed: 10
+seeds: [0, 1, 2, 3, 4]
