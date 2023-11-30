@@ -118,6 +118,7 @@ def test(
         "Seed": cfg.seed,
         "Eval Episodes": num_eps,
         "Checkpoint": ckpt_num,
+        "Last Checkpoint": cfg.last_ckpt,
         "Checkpoint Path": cfg.checkpoint_path,
         "Reward": []
     }

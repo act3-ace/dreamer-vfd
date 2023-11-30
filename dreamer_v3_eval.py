@@ -42,16 +42,10 @@ def evaluation(cfg: DictConfig):
         # if the current exp name is not in past evals, skip looking
         if not eval_data_csv.empty:
             # form ckpt_data tuples
-            # TODO better way to form these tuples with pandas .itertuples??
-            past_eval_data = list(eval_data_csv[['Seed', 'Checkpoint', 'Checkpoint Path']].itertuples(index=False))
-            # current_seeds = eval_data_csv['Seed']
-            # current_ckpts = eval_data_csv['Checkpoint']
-            # current_ckpt_paths = eval_data_csv['Checkpoint Path']
-            # past_eval_data = zip(current_seeds, current_ckpts, current_ckpt_paths)
+            ckpt_data_columns = ['Seed', 'Checkpoint', 'Checkpoint Path', 'Last Checkpoint']
+            past_eval_data = list(eval_data_csv[ckpt_data_columns].itertuples(index=False))
             # remove seeds and ckpts already ran
-            for past_data in past_eval_data:
-                if past_data in ckpt_data:
-                    ckpt_data.remove(past_data)
+            ckpt_data = list(set(ckpt_data).difference(past_eval_data))
 
 
     if cfg.get("all_checkpoints", True):
@@ -95,6 +89,7 @@ def evaluation(cfg: DictConfig):
             ckpt_cfg.run_name = str(run_name)
             ckpt_cfg.ckpt_num = ckpt[1]
             cfg.eval_file_path = eval_file_path
+            cfg.last_ckpt = ckpt[3]
 
         # Check the validity of the configuration and run the evaluation
         check_configs_evaluation(ckpt_cfg)
