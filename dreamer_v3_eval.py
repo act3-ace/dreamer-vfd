@@ -3,7 +3,7 @@ import sys
 import pathlib
 
 # overwrite evaluation to enable test assay organization
-# from sheeprl.cli import evaluation
+from sheeprl.cli import evaluation
 from dreamer_vfd.dreamer_v3_eval.evaluation import evaluation
 
 
@@ -22,7 +22,7 @@ if __name__ == '__main__':
     os.environ["SHEEPRL_SEARCH_PATH"] = str(os.path.join(dreamer_vfd_dir, "configs"))
 
     # change default config path to our own dreamer v3 eval config
-    sys.argv.append("--config-name=dreamer_v3_eval_config")
+    sys.argv.append("--config-name=eval_config")
 
     # call sheeprl eval fun, import dreamer_v3_eval should register it as the eval method for dv3
     evaluation()  # pylint: disable=E1120
