@@ -1,11 +1,9 @@
 import abc
-
 import copy
 import os
 import warnings
 from functools import partial
 from typing import Any, Dict, Sequence
-
 import gymnasium as gym
 import hydra
 import numpy as np
@@ -20,7 +18,6 @@ from torch.distributions import Bernoulli, Distribution, Independent
 from torch.optim import Optimizer
 from torch.utils.data import BatchSampler
 from torchmetrics import SumMetric
-
 from sheeprl.algos.dreamer_v3.agent import PlayerDV3, WorldModel, build_models
 from sheeprl.algos.dreamer_v3.loss import reconstruction_loss
 from sheeprl.algos.dreamer_v3.utils import Moments, compute_lambda_values, test

@@ -64,9 +64,7 @@
             "cwd": "${workspaceFolder}",
             "request": "launch",
             "program": "dreamer_v3_eval.py",
-            "args": [
-                "checkpoint_path=<add your checkpoint here>"
-            ],
+            // change experiment_path in eval config
             "console": "integratedTerminal",
             "justMyCode": false
         }

@@ -2,8 +2,17 @@
 
 # specify here default training configuration
 defaults:
-  - eval_config
+  - custom_eval_config
   - _self_
 
-eps_per_seed: 100
-seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+# num_episodes: 100
+num_episodes: 3
+env_seed: 5
+all_checkpoints: True
+log_level: 1
+rerun: False
+name: test_eval_lunar_lander_scalar
+checkpoint_path: none
+experiment_path: /opt/project/logs/runs/dreamer_v3/mo-lunar-lander-continuous-v2/2_mlp_layers
+# experiment_path: <enter your exp path>
+output_path: /opt/project/logs/runs/dreamer_v3/mo-lunar-lander-continuous-v2/2_mlp_layers/eval_data.pkl
