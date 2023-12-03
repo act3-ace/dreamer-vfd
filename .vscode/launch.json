@@ -58,7 +58,7 @@
             "justMyCode": false
         },
         {
-            "name": "DV3 Scalar MO-LL Eval",
+            "name": "DV3/DVFD MO-LL Eval",
             "type": "python",
             "python": "${command:python.interpreterPath}",
             "cwd": "${workspaceFolder}",

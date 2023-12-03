@@ -9,3 +9,4 @@ id: mo-lunar-lander-continuous-v2
 wrapper:
   _target_: dreamer_vfd.envs.mo_gym.ScalarMOGymWrapper
   id: ${env.id}
+  render_mode: rgb_array

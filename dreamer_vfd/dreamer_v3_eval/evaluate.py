@@ -5,12 +5,19 @@ from typing import Any, Dict
 from pathlib import Path
 import gymnasium as gym
 from lightning import Fabric
-from sheeprl.algos.dreamer_v3.agent import PlayerDV3, build_models
+
 from sheeprl.utils.env import make_env
 from dreamer_vfd.dreamer_v3_eval.utils import test
 
 
 def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
+    # dynamic imports for algorithm used in experiment
+    algorithm_name = cfg.algo.name
+    if algorithm_name == "dreamer_vfd":
+        from dreamer_vfd.algo.agent import PlayerDV3, build_models
+    elif algorithm_name == "dreamer_v3":
+        from sheeprl.algos.dreamer_v3.agent import PlayerDV3, build_models
+
     log_dir = os.path.join(Path(cfg.checkpoint_path).parent.parent.parent.parent, 'evaluation')
 
     env = make_env(

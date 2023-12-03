@@ -15,8 +15,9 @@ mlp_keys:
     - obs
 
 # Fabric
-accelerator: "auto"
-devices: "auto"
+fabric:
+  accelerator: "gpu"
+  devices: "auto"
 
 # Environment
 env:

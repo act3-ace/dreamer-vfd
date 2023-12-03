@@ -5,7 +5,7 @@ import gymnasium as gym
 import numpy as np
 import torch
 from lightning import Fabric
-from .metrics import ScalarReward, Losses
+from .metrics import ScalarReward, Losses # pylint: disable=W0406
 from sheeprl.utils.env import make_env
 
 if TYPE_CHECKING:

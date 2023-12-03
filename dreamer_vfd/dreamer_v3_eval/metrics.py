@@ -118,13 +118,14 @@ class Losses(Metric):
         self.losses_dict = {}
 
         self.data = {
-            "obs": [],   # TODO: make tensors
-            "actions": [],
-            "rewards": [],
-            "is_first": []
+            "obs": None,
+            "actions": None,
+            "rewards": None,
+            "dones" : None,
+            "is_first": None
         }
 
-    def process(self, fabric, cfg, player, env, obs, action, reward, done, **kwargs):
+    def process(self, fabric, cfg, player, env, obs, actions, reward, done, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
@@ -136,12 +137,33 @@ class Losses(Metric):
             done (function): _description_
         """
 
+        # if cfg.alg.name == "dreamer_vfd":
+        #     self.data["crashed_or_landed"]
+        #     self.data["main_engine_fuel"]
+        #     self.data["shaping"]
+        #     self.data["side_engine_fuel"]
+
         # collect trajectory
-        self.obs.append(obs)
-        self.actions.append(action)
-        self.rewards.append(reward)
-        is_first = 1.0 if len(self.is_first) == 0 else 0.0
-        self.is_first.append(is_first)
+        # shape: [1, sequence_length, batch_size, value]
+        obs = obs['obs'].unsqueeze(0).unsqueeze(0)
+        actions = torch.Tensor([[actions]])
+        rewards = torch.Tensor([[[reward]]])
+        is_first = torch.Tensor([[[0.0]]])
+
+
+        if self.data['obs'] is None:
+            # first step, assign tensors
+            is_first = torch.Tensor([[[1.0]]])
+            self.data['obs'] = obs
+            self.data['actions'] = actions
+            self.data['rewards'] = rewards
+            self.data['is_first'] = is_first
+        else:
+            # concatenate tensors to build trajectory
+            self.data['obs'] = torch.cat((self.data['obs'], obs), dim=1)
+            self.data['actions'] = torch.cat((self.data['actions'], obs), dim=1)
+            self.data['rewards'] = torch.cat((self.data['rewards'], obs), dim=1)
+            self.data['is_first'] = torch.cat((self.data['is_first'], obs), dim=1)
 
         # calculate losses for the episode
         if done:
@@ -158,13 +180,12 @@ class Losses(Metric):
         """
         # TODO: BETTER WAY TO AVOID DUPLICATE CODE?
 
-        data = torch.tensordict.TensorDict({})
+        data = torch.tensordict.TensorDict(self.data, batch_size=self.data['obs'].shape)
 
         batch_size = 1
         # sequence_length = cfg.per_rank_sequence_length
         validate_args = cfg.distribution.validate_args
         sequence_length = len(self.obs)
-        # validate_args = False
         recurrent_state_size = cfg.algo.world_model.recurrent_model.recurrent_state_size
         stochastic_size = cfg.algo.world_model.stochastic_size
         discrete_size = cfg.algo.world_model.discrete_size
