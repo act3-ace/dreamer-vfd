@@ -36,6 +36,9 @@ from sheeprl.utils.registry import register_algorithm
 from sheeprl.utils.timer import timer
 from sheeprl.utils.utils import polynomial_decay
 
+from tensordict import TensorDict
+from tensordict.tensordict import TensorDictBase
+
 
 class Metric(abc.ABC):
     """
@@ -49,7 +52,7 @@ class Metric(abc.ABC):
         self.name = name
 
     @abc.abstractmethod
-    def process(self, fabric, cfg, player, env, obs, actions, reward, done, **kwargs):
+    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
@@ -82,7 +85,7 @@ class ScalarReward(Metric):
         super().__init__(name, **kwargs)
         self.reward = 0.0
 
-    def process(self, fabric, cfg, player, env, obs, actions, reward, done, **kwargs):
+    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
@@ -116,7 +119,6 @@ class Losses(Metric):
         super().__init__(name, **kwargs)
 
         self.losses_dict = {}
-
         self.data = {
             "obs": None,
             "actions": None,
@@ -124,8 +126,11 @@ class Losses(Metric):
             "dones" : None,
             "is_first": None
         }
+        self.reward_components = kwargs["reward_components"] if "reward_conponents" in kwargs else []
+        for reward_component in self.reward_components:
+            self.data[reward_component] = None
 
-    def process(self, fabric, cfg, player, env, obs, actions, reward, done, **kwargs):
+    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
@@ -136,34 +141,43 @@ class Losses(Metric):
             actions (_type_): _description_
             done (function): _description_
         """
-
-        # if cfg.alg.name == "dreamer_vfd":
-        #     self.data["crashed_or_landed"]
-        #     self.data["main_engine_fuel"]
-        #     self.data["shaping"]
-        #     self.data["side_engine_fuel"]
+        # self.player = player
+        self.models = models
 
         # collect trajectory
         # shape: [1, sequence_length, batch_size, value]
-        obs = obs['obs'].unsqueeze(0).unsqueeze(0)
-        actions = torch.Tensor([[actions]])
-        rewards = torch.Tensor([[[reward]]])
-        is_first = torch.Tensor([[[0.0]]])
-
+        obs = obs['obs'].unsqueeze(0)
+        device = obs.device
+        actions = torch.Tensor([actions]).to(device)  # TODO: convert to ndarray for performance
+        rewards = torch.Tensor([[[[reward]]]]).to(device)
+        is_first = torch.Tensor([[[[0.0]]]]).to(device)
+        dones = torch.Tensor([[[[done]]]]).to(device)
 
         if self.data['obs'] is None:
             # first step, assign tensors
-            is_first = torch.Tensor([[[1.0]]])
+            is_first = torch.Tensor([[[[1.0]]]]).to(device)
             self.data['obs'] = obs
             self.data['actions'] = actions
             self.data['rewards'] = rewards
             self.data['is_first'] = is_first
+            self.data['dones'] = dones
+
+            for reward_component in self.reward_components:
+                assert reward_component in info, f"{reward_component} is not in info dict returned from env.step()"
+                reward_value = info[reward_component]
+                self.data[reward_component] = torch.Tensor([[[[reward_value]]]]).to(device)
         else:
             # concatenate tensors to build trajectory
             self.data['obs'] = torch.cat((self.data['obs'], obs), dim=1)
-            self.data['actions'] = torch.cat((self.data['actions'], obs), dim=1)
-            self.data['rewards'] = torch.cat((self.data['rewards'], obs), dim=1)
-            self.data['is_first'] = torch.cat((self.data['is_first'], obs), dim=1)
+            self.data['actions'] = torch.cat((self.data['actions'], actions), dim=1)
+            self.data['rewards'] = torch.cat((self.data['rewards'], rewards), dim=1)
+            self.data['is_first'] = torch.cat((self.data['is_first'], is_first), dim=1)
+            self.data['dones'] = torch.cat((self.data['dones'], is_first), dim=1)
+
+            for reward_component in self.reward_components:
+                assert reward_component in info, f"{reward_component} is not in info dict returned from env.step()"
+                reward_value = info[reward_component]
+                self.data[reward_component] = torch.cat((self.data[reward_value], torch.Tensor([[[[reward_value]]]]).to(device)), dim=1)
 
         # calculate losses for the episode
         if done:
@@ -180,12 +194,13 @@ class Losses(Metric):
         """
         # TODO: BETTER WAY TO AVOID DUPLICATE CODE?
 
-        data = torch.tensordict.TensorDict(self.data, batch_size=self.data['obs'].shape)
+        data = TensorDict(self.data, batch_size=self.data['obs'].shape[0:3])
+        world_model = self.models["world_model"]
 
         batch_size = 1
         # sequence_length = cfg.per_rank_sequence_length
         validate_args = cfg.distribution.validate_args
-        sequence_length = len(self.obs)
+        sequence_length = self.data['obs'].shape[1]
         recurrent_state_size = cfg.algo.world_model.recurrent_model.recurrent_state_size
         stochastic_size = cfg.algo.world_model.stochastic_size
         discrete_size = cfg.algo.world_model.discrete_size

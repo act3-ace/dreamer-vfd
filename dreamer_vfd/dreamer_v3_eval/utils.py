@@ -5,7 +5,7 @@ import gymnasium as gym
 import numpy as np
 import torch
 from lightning import Fabric
-from .metrics import ScalarReward, Losses # pylint: disable=W0406
+from dreamer_vfd.dreamer_v3_eval.metrics import ScalarReward, Losses # pylint: disable=W0406
 from sheeprl.utils.env import make_env
 
 if TYPE_CHECKING:
@@ -89,6 +89,7 @@ def add_metric_to_data_dict(data_dict: dict, column: str, value):
 
 @torch.no_grad()
 def test(
+    models: dict,
     player: "PlayerDV3",
     fabric: Fabric,
     cfg: Dict[str, Any],
@@ -179,7 +180,7 @@ def test(
                 real_actions = np.array([real_act.cpu().argmax(dim=-1).numpy() for real_act in real_actions])
 
             # Single environment step
-            next_obs, reward, done, truncated, _ = env.step(real_actions.reshape(env.action_space.shape))
+            next_obs, reward, done, truncated, info = env.step(real_actions.reshape(env.action_space.shape))
             for k in next_obs.keys():
                 next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
             done = done or truncated or cfg.dry_run
@@ -187,7 +188,7 @@ def test(
 
             # process metrics each step
             for metric in metrics:
-                metric.process(fabric, cfg, player, env, preprocessed_obs, real_actions, reward, done)
+                metric.process(fabric, cfg, models, player, env, preprocessed_obs, real_actions, reward, done, info)
 
         # store metrics
         for metric in metrics:

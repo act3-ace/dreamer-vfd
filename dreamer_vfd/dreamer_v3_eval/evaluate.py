@@ -70,5 +70,13 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
     )
     reward_model = world_model.reward_model
 
-    episode_metrics = test(player, fabric, cfg, log_dir, sample_actions=True)
+    models = {
+        'player': player,
+        'world_model': world_model,
+        'critic': critic,
+        'target_critic': target_critic,
+        'reward_model': reward_model
+    }
+
+    episode_metrics = test(models, player, fabric, cfg, log_dir, sample_actions=True)
     return episode_metrics
