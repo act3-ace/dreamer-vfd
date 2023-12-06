@@ -196,7 +196,7 @@ def test(
             if isinstance(value, dict):
                 for k, v in value.items():
                     name = metric.name + "." + k
-                    add_metric_to_data_dict(eval_data, name, value)
+                    add_metric_to_data_dict(eval_data, name, v)
             else:
                 add_metric_to_data_dict(eval_data, metric.name, value)
 

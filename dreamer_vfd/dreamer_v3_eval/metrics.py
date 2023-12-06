@@ -456,18 +456,26 @@ class Losses(Metric):
             if value_loss is None:
                 value_loss = component_value_loss
             else:
-                value_loss += value_loss * discount[:-1].squeeze(-1)
+                value_loss += value_loss * discount[:-1].squeeze(-1)    # are we componding discounts on earlier value components?
         value_loss = torch.mean(value_loss)
 
+        for reward_component, component_value_loss in value_loss_dict.items():
+            # Discount and retreive component values from tensors
+            component_value_loss = component_value_loss * discount[:-1].squeeze(-1)
+            component_value_loss = torch.mean(component_value_loss)
+            value_loss_dict[reward_component] = component_value_loss.item()
+
+        for reward_component, component_reward_loss in reward_loss_dict.items():
+            reward_loss_dict[reward_component] = component_reward_loss.item()
+
         self.losses_dict = {
-            "value_loss": value_loss,
-            "policy_loss": policy_loss,
-            "rec_loss": rec_loss,
-            # "kl": kl,
-            "state_loss": state_loss,
+            "value_loss": value_loss.item(),
+            "policy_loss": policy_loss.item(),
+            "rec_loss": rec_loss.item(),
+            "kl": kl.item(),
+            "state_loss": state_loss.item(),
             "reward_loss_dict": reward_loss_dict,
-            "observation_loss": observation_loss,
-            "continue_loss": continue_loss
+            "value_loss_dict": value_loss_dict,
+            "observation_loss": observation_loss.item(),
+            "continue_loss": continue_loss.item()
         }
-        # merge with value_loss_dict
-        self.losses_dict = {**self.losses_dict, **value_loss_dict}
