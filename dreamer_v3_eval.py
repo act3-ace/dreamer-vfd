@@ -24,8 +24,8 @@ if __name__ == '__main__':
 
     # TODO: get values from cmd line args
     config_path = "dreamer_vfd/configs"
-    # config_name = "dreamer_v3_eval_config"
-    config_name = "dreamer_vfd_eval_config"
+    config_name = "dreamer_v3_eval_config"
+    # config_name = "dreamer_vfd_eval_config"
 
     # define decorated evaluation function
     @hydra.main(version_base="1.13", config_path=config_path, config_name=config_name)
