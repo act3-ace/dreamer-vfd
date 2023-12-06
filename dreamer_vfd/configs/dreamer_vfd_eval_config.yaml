@@ -24,6 +24,12 @@ metrics:
     class: "Losses"
     kwargs:
       reward_components:
-        ["crashed_or_landed", "main_engine_fuel", "shaping", "side_engine_fuel"]
+        [
+          "crashed_or_landed",
+          "main_engine_fuel",
+          "shaping",
+          "side_engine_fuel",
+          "original_reward",
+        ]
   - name: "success"
     class: "LunarLanderSuccessReward"

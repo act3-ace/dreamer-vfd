@@ -133,16 +133,14 @@ class LunarLanderSuccessReward(Metric):
             actions (_type_): _description_
             done (function): _description_
         """
-        reward = 0.0
-        if isinstance(reward, dict):
-            if 'original_reward' in reward:
-                reward += reward['original_reward']
-            else:
-                reward += sum(reward.values()) # TODO: degub for VFD
-        else:
-            reward += reward
+        if done:
+            if isinstance(reward, dict):
+                if 'original_reward' in reward:
+                    reward = reward['original_reward']
+                else:
+                    reward = sum(reward.values()) # TODO: degub for VFD
 
-        self.is_success = True if reward > 95 or self.is_success else False
+            self.is_success = reward == 100
 
     def get_results(self):
         return self.is_success
@@ -493,9 +491,9 @@ class Losses(Metric):
             value_loss = None
             for reward_component, component_value_loss in value_loss_dict.items():
                 if value_loss is None:
-                    value_loss = component_value_loss
+                    value_loss = component_value_loss * discount[:-1].squeeze(-1)
                 else:
-                    value_loss += value_loss * discount[:-1].squeeze(-1)    # are we componding discounts on earlier value components?
+                    value_loss += component_value_loss * discount[:-1].squeeze(-1)
             value_loss = torch.mean(value_loss)
 
             for reward_component, component_value_loss in value_loss_dict.items():
@@ -518,6 +516,7 @@ class Losses(Metric):
                 "observation_loss": observation_loss.item(),
                 "continue_loss": continue_loss.item()
             }
+
         elif cfg.algo.name == "dreamer_v3":
             # Compute the distribution over the rewards
             pr = TwoHotEncodingDistribution(world_model.reward_model(latent_states), dims=1)
