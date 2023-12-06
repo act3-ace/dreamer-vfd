@@ -37,7 +37,9 @@ from sheeprl.utils.timer import timer
 from sheeprl.utils.utils import polynomial_decay
 
 from tensordict import TensorDict
-from tensordict.tensordict import TensorDictBase
+from dreamer_vfd.algo.loss import reconstruction_loss
+from torch.distributions.utils import logits_to_probs
+from dreamer_vfd.algo.utils import Moments
 
 
 class Metric(abc.ABC):
@@ -126,7 +128,7 @@ class Losses(Metric):
             "dones" : None,
             "is_first": None
         }
-        self.reward_components = kwargs["reward_components"] if "reward_conponents" in kwargs else []
+        self.reward_components = kwargs["reward_components"] if "reward_components" in kwargs else []
         for reward_component in self.reward_components:
             self.data[reward_component] = None
 
@@ -141,9 +143,6 @@ class Losses(Metric):
             actions (_type_): _description_
             done (function): _description_
         """
-        # self.player = player
-        self.models = models
-
         # collect trajectory
         # shape: [1, sequence_length, batch_size, value]
         obs = obs['obs'].unsqueeze(0)
@@ -168,46 +167,57 @@ class Losses(Metric):
                 self.data[reward_component] = torch.Tensor([[[[reward_value]]]]).to(device)
         else:
             # concatenate tensors to build trajectory
-            self.data['obs'] = torch.cat((self.data['obs'], obs), dim=1)
-            self.data['actions'] = torch.cat((self.data['actions'], actions), dim=1)
-            self.data['rewards'] = torch.cat((self.data['rewards'], rewards), dim=1)
-            self.data['is_first'] = torch.cat((self.data['is_first'], is_first), dim=1)
-            self.data['dones'] = torch.cat((self.data['dones'], is_first), dim=1)
+            trajectory_dim = 1  # the 'sequence length' dimension
+            self.data['obs'] = torch.cat((self.data['obs'], obs), dim=trajectory_dim)
+            self.data['actions'] = torch.cat((self.data['actions'], actions), dim=trajectory_dim)
+            self.data['rewards'] = torch.cat((self.data['rewards'], rewards), dim=trajectory_dim)
+            self.data['is_first'] = torch.cat((self.data['is_first'], is_first), dim=trajectory_dim)
+            self.data['dones'] = torch.cat((self.data['dones'], dones), dim=trajectory_dim)
 
             for reward_component in self.reward_components:
                 assert reward_component in info, f"{reward_component} is not in info dict returned from env.step()"
                 reward_value = info[reward_component]
-                self.data[reward_component] = torch.cat((self.data[reward_value], torch.Tensor([[[[reward_value]]]]).to(device)), dim=1)
+                self.data[reward_component] = torch.cat((self.data[reward_component], torch.Tensor([[[[reward_value]]]]).to(device)), dim=trajectory_dim)
 
         # calculate losses for the episode
         if done:
-            self._post_process(cfg, fabric)
+            action_space = env.action_space
+            # observation_space = envs.single_observation_space
+            is_continuous = isinstance(action_space, gym.spaces.Box)
+            is_multidiscrete = isinstance(action_space, gym.spaces.MultiDiscrete)
+            actions_dim = (
+                action_space.shape if is_continuous else (action_space.nvec.tolist() if is_multidiscrete else [action_space.n])
+            )
+            self._post_process(cfg, fabric, models, is_continuous, actions_dim)
 
     def get_results(self):
         return self.losses_dict
 
-    def _post_process(self, cfg, fabric):
+    def _post_process(self, cfg, fabric, models, is_continuous, actions_dim):
         """
         Use the collected evaluation episode trajectory to calculate the loss.
 
         _extended_summary_
         """
         # TODO: BETTER WAY TO AVOID DUPLICATE CODE?
+        data = TensorDict(self.data, batch_size=self.data['obs'].shape[0:3]).view(self.data['obs'].shape[1], self.data['obs'].shape[2])
+        world_model = models["world_model"]
+        actor = models["actor"]
+        critic = models["critic"]
+        target_critic = models["target_critic"]
+        moments = Moments(fabric, max_=1.0)
 
-        data = TensorDict(self.data, batch_size=self.data['obs'].shape[0:3])
-        world_model = self.models["world_model"]
-
-        batch_size = 1
-        # sequence_length = cfg.per_rank_sequence_length
-        validate_args = cfg.distribution.validate_args
+        batch_size = self.data['obs'].shape[2]
         sequence_length = self.data['obs'].shape[1]
+
+        validate_args = cfg.distribution.validate_args
         recurrent_state_size = cfg.algo.world_model.recurrent_model.recurrent_state_size
         stochastic_size = cfg.algo.world_model.stochastic_size
         discrete_size = cfg.algo.world_model.discrete_size
         device = fabric.device
         batch_obs = {k: data[k] / 255.0 for k in cfg.cnn_keys.encoder}
         batch_obs.update({k: data[k] for k in cfg.mlp_keys.encoder})
-        data["is_first"][0, :] = torch.tensor([1.0], device=fabric.device).expand_as(data["is_first"][0, :])
+        data["is_first"][0, :] = torch.tensor([1.0], device=fabric.device).expand_as(data["is_first"][0, :])    # this line changes 0s to 1s
 
         # Given how the environment interaction works, we remove the last actions
         # and add the first one as the zero action
@@ -276,7 +286,7 @@ class Losses(Metric):
         })
 
         # World model optimization step. Eq. 4 in the paper
-        world_optimizer.zero_grad(set_to_none=True)
+
         rec_loss, kl, state_loss, reward_loss_dict, observation_loss, continue_loss = reconstruction_loss(
             po,
             batch_obs,
@@ -294,49 +304,6 @@ class Losses(Metric):
             cfg.algo.world_model.continue_scale_factor,
             validate_args=validate_args,
         )
-        fabric.backward(rec_loss)
-        if cfg.algo.world_model.clip_gradients is not None and cfg.algo.world_model.clip_gradients > 0:
-            world_model_grads = fabric.clip_gradients(
-                module=world_model,
-                optimizer=world_optimizer,
-                max_norm=cfg.algo.world_model.clip_gradients,
-                error_if_nonfinite=False,
-            )
-        world_optimizer.step()
-        if aggregator and not aggregator.disabled:
-            aggregator.update("Grads/world_model", world_model_grads.mean().detach())
-            aggregator.update("Loss/world_model_loss", rec_loss.detach())
-            aggregator.update("Loss/observation_loss", observation_loss.detach())
-            # add original reward and decomposed reward losses to metrics
-            if "original_rewards" in reward_loss_dict:
-                aggregator.update("Loss/reward_loss", reward_loss_dict["original_rewards"].detach())
-            for component_reward in cfg.env.component_reward_config:
-                aggregator.update(f"Loss/{component_reward}_reward_loss", reward_loss_dict[component_reward].detach())
-            aggregator.update("Loss/state_loss", state_loss.detach())
-            aggregator.update("Loss/continue_loss", continue_loss.detach())
-            aggregator.update("State/kl", kl.mean().detach())
-            aggregator.update(
-                "State/post_entropy",
-                Independent(
-                    OneHotCategoricalValidateArgs(logits=posteriors_logits.detach(), validate_args=validate_args),
-                    1,
-                    validate_args=validate_args,
-                )
-                .entropy()
-                .mean()
-                .detach(),
-            )
-            aggregator.update(
-                "State/prior_entropy",
-                Independent(
-                    OneHotCategoricalValidateArgs(logits=priors_logits.detach(), validate_args=validate_args),
-                    1,
-                    validate_args=validate_args,
-                )
-                .entropy()
-                .mean()
-                .detach(),
-            )
 
         # Behaviour Learning
         imagined_prior = posteriors.detach().reshape(1, -1, stoch_state_size)
@@ -437,7 +404,7 @@ class Losses(Metric):
         # Values:       [v'0]   [v'1]    [v'2]     v'3
         # Lambda-values:        [l'1]    [l'2]    [l'3]
         # Entropies:    [e'0]   [e'1]    [e'2]
-        actor_optimizer.zero_grad(set_to_none=True)
+
         policies: Sequence[Distribution] = actor(imagined_trajectories.detach())[1]
         decomposed_baselines_dict = { k:v[:-1] for k,v in decomposed_predicted_values.items() }
 
@@ -469,15 +436,6 @@ class Losses(Metric):
         except NotImplementedError:
             entropy = torch.zeros_like(objective)
         policy_loss = -torch.mean(discount[:-1].detach() * (objective + entropy.unsqueeze(dim=-1)[:-1]))
-        fabric.backward(policy_loss)
-        if cfg.algo.actor.clip_gradients is not None and cfg.algo.actor.clip_gradients > 0:
-            actor_grads = fabric.clip_gradients(
-                module=actor, optimizer=actor_optimizer, max_norm=cfg.algo.actor.clip_gradients, error_if_nonfinite=False
-            )
-        actor_optimizer.step()
-        if aggregator and not aggregator.disabled:
-            aggregator.update("Grads/actor", actor_grads.mean().detach())
-            aggregator.update("Loss/policy_loss", policy_loss.detach())
 
         # Predict the values
         decomposed_qv = critic(imagined_trajectories.detach()[:-1])
@@ -490,7 +448,6 @@ class Losses(Metric):
         }
 
         # Critic optimization. Eq. 10 in the paper
-        critic_optimizer.zero_grad(set_to_none=True)
         value_loss_dict = {k: -decomposed_qv_dist_dict[k].log_prob(lambda_values.detach()) for k, lambda_values in decomposed_lambda_values_dict.items() }
         value_loss_dict = {k: value_loss - decomposed_qv_dist_dict[k].log_prob(decomposed_predicted_target_values_dict[k].detach()) for k, value_loss in value_loss_dict.items() }
 
@@ -502,12 +459,15 @@ class Losses(Metric):
                 value_loss += value_loss * discount[:-1].squeeze(-1)
         value_loss = torch.mean(value_loss)
 
-        fabric.backward(value_loss)
-        if cfg.algo.critic.clip_gradients is not None and cfg.algo.critic.clip_gradients > 0:
-            critic_grads = fabric.clip_gradients(
-                module=critic, optimizer=critic_optimizer, max_norm=cfg.algo.critic.clip_gradients, error_if_nonfinite=False
-            )
-        critic_optimizer.step()
-        if aggregator and not aggregator.disabled:
-            aggregator.update("Grads/critic", critic_grads.mean().detach())
-            aggregator.update("Loss/value_loss", value_loss.detach())
+        self.losses_dict = {
+            "value_loss": value_loss,
+            "policy_loss": policy_loss,
+            "rec_loss": rec_loss,
+            # "kl": kl,
+            "state_loss": state_loss,
+            "reward_loss_dict": reward_loss_dict,
+            "observation_loss": observation_loss,
+            "continue_loss": continue_loss
+        }
+        # merge with value_loss_dict
+        self.losses_dict = {**self.losses_dict, **value_loss_dict}
