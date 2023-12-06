@@ -60,7 +60,6 @@ if __name__ == '__main__':
                 # remove seeds and ckpts already ran
                 ckpt_data = list(set(ckpt_data).difference(past_eval_data))
 
-
         if cfg.get("all_checkpoints", True):
             print("The 'all_checkpoints' flag is True, so every checkpoint will be run.")
         else:
