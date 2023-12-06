@@ -13,19 +13,32 @@ import pathlib
 from pathlib import Path
 import importlib
 import sheeprl  # pylint: disable=W0406
+# import argparse
 
+
+# def parse_args():
+#     parser = argparse.ArgumentParser()
+#     parser.add_argument('--config_name', help='Name of the eval config for the experiment', default='custom_eval_config')
+#     parser.add_argument('--config_path', help='Path of the parent directory the eval config file is located', default='dreamer_vfd/configs')
+#     config_args = parser.parse_args()
+#     return config_args
 
 if __name__ == '__main__':
-    # get our dreamer_vfd dir where our configs dir is
-    sheeprl_dir = pathlib.Path(sheeprl.__file__).parent.resolve()
-
-    # add os env var so sheeprl will look in our configs dir as well
-    os.environ["SHEEPRL_SEARCH_PATH"] = str(os.path.join(sheeprl_dir, "configs"))
+    # # read config path and name from command line
+    # args = parse_args()
+    # config_path = args.config_path
+    # config_name = args.config_name
 
     # TODO: get values from cmd line args
     config_path = "dreamer_vfd/configs"
     config_name = "dreamer_v3_eval_config"
     # config_name = "dreamer_vfd_eval_config"
+
+    # get our dreamer_vfd dir where our configs dir is
+    sheeprl_dir = pathlib.Path(sheeprl.__file__).parent.resolve()
+
+    # add os env var so sheeprl will look in our configs dir as well
+    os.environ["SHEEPRL_SEARCH_PATH"] = str(os.path.join(sheeprl_dir, "configs"))
 
     # define decorated evaluation function
     @hydra.main(version_base="1.13", config_path=config_path, config_name=config_name)

@@ -64,6 +64,11 @@
             "cwd": "${workspaceFolder}",
             "request": "launch",
             "program": "dreamer_v3_eval.py",
+            // "args": [
+            //     "--config_name",
+            //     // "dreamer_v3_eval_config"
+            //     "dreamer_vfd_eval_config"
+            // ],
             // change experiment_path in eval config
             "console": "integratedTerminal",
             "justMyCode": false
