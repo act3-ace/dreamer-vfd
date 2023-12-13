@@ -1,3 +1,33 @@
+# [1.2.0](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.1.1...v1.2.0) (2023-12-13)
+
+
+### Bug Fixes
+
+* **__init__.py:** add dreamer_vfd import ([90d4266](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/90d4266f55e1f82bd92f63a6ca32e1a9837f68b1))
+* **.gitignore:** was ignoring any dir called env which is needed for sheeprl ([57aa393](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/57aa393da6b3fa94849c2774238f258478f7a70c))
+* **.pre-commit-config.yaml:** remove markdown lint since executable wasn't found ([7734f92](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/7734f92f1a8e728fe51211b576e6553440294092))
+* **.pylintc:** ignore faulty pyline error with torch ([68e70e1](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/68e70e1e99deb55bb2b179343b570776dfc2bb79))
+* add __main__.py file so that we can call dreamer_vfd as a module before calling sheeprl. This allows us to add our configs path so sheeprl can find our dreamer vfd configs ([6dce52f](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/6dce52fb5a92c8cd16db200abe6fe652dc0ee66d))
+* add last checkpoint bool to eval dataframe ([cbdad6a](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/cbdad6a4c1341e6e9892570c7084ffe9c723ce7c))
+* **configs/exp:** change wrapper target to correct path ([28040b6](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/28040b6f99c85964fa1b39e1367310efbb1e5b1a))
+* **configs/exp:** edit lunar lander hyperparams ([1600fa8](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/1600fa8db193af7814459d8b1a401491eefe4870))
+* **dreamer_v3_scalar_mo_lander_lander.yaml:** update hyperparams ([5e91a69](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/5e91a69dcb11ca5835e45aa77736e6f9baa9b8da))
+* **dreamer_vfd.py:** change training time metric ([63c91cf](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/63c91cf1867e19716951b6db8d61151f9651b66b))
+* **dreamer_vfd.py:** solves a nan issue caused by Bernoulli distribution ([eb6288c](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/eb6288cd59e6ee073183a869f48974d1c9d6c2ca))
+* **dreamer_vfd:** add files for incomplete dreamer vfd ([801fb15](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/801fb156ed9cc3741d38daa48f8d8e40ac088df6))
+* **dreamer_vfd:** set back to original sheeprl files ([e6945fa](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/e6945fab10ab4fd191b843469599f0e2ab7ed6c8))
+* **launch.json:** fix name of exp for scalar mo-lunar lander ([7ed89cb](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/7ed89cbf89bf08b71a1958693a3805a0162e99f3))
+* **launch.json:** set MUJOCO_GL env var in lauch config, fixes glfw error ([b28b625](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/b28b6253e7671bd965d2cb3a1beed5d548284522))
+* **mo_gym.py:** add kwargs argument for other env args to be used in MOGymWrapper ([417cdcd](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/417cdcd8e68a7bb85e0299b23231457348bdb69b))
+* **pyproject.toml:** formatting changes ([c5712a2](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/c5712a22d60527284e4f744d1dd09bc9c36b0bbd))
+* **pyproject.toml:** re-add pandas after merge with branch 1 ([de9d2de](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/de9d2de0381736bd7d82588f1888b75d2c8a5a7a))
+
+
+### Features
+
+* **pyproject.toml:** add pandas dependency needed for eval ([debabc2](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/debabc2016c62134852a247e16524a0b7a6e8d02))
+* **scripts:** add install scripts for default sheeprl envs and documentation ([5ada3b5](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/5ada3b5616c4a9330c4515ddeb7d064051737ae2))
+
 ## [1.1.1](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.1.0...v1.1.1) (2023-12-13)
 
 
