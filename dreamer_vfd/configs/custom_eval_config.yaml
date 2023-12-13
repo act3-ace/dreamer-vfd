@@ -1,0 +1,22 @@
+# @package _global_
+
+# specify here default training configuration
+defaults:
+  - eval_config
+  - _self_
+
+fabric:
+  accelerator: gpu
+
+experiment_path: ???
+
+num_episodes: 100
+env_seed: 5
+all_checkpoints: False
+log_level: 1
+checkpoint_path: none
+rerun: False
+name: custom_evaluation
+metrics:
+  - name: "scalar reward"
+    class: "ScalarReward"

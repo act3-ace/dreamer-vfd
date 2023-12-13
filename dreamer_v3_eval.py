@@ -1,0 +1,147 @@
+import hydra
+import pandas as pd
+from omegaconf import DictConfig, OmegaConf, open_dict
+
+from sheeprl.cli import check_configs_evaluation
+from sheeprl.utils.utils import dotdict
+from lightning import Fabric
+
+from dreamer_vfd.utils.eval import get_seed_paths, get_checkpoint_data
+
+import os
+import pathlib
+from pathlib import Path
+import importlib
+import sheeprl  # pylint: disable=W0406
+# import argparse
+
+
+# def parse_args():
+#     parser = argparse.ArgumentParser()
+#     parser.add_argument('--config_name', help='Name of the eval config for the experiment', default='custom_eval_config')
+#     parser.add_argument('--config_path', help='Path of the parent directory the eval config file is located', default='dreamer_vfd/configs')
+#     config_args = parser.parse_args()
+#     return config_args
+
+if __name__ == '__main__':
+    # # read config path and name from command line
+    # args = parse_args()
+    # config_path = args.config_path
+    # config_name = args.config_name
+
+    # TODO: get values from cmd line args
+    config_path = "dreamer_vfd/configs"
+    config_name = "dreamer_v3_eval_config"
+    # config_name = "dreamer_vfd_eval_config"
+
+    # get our dreamer_vfd dir where our configs dir is
+    sheeprl_dir = pathlib.Path(sheeprl.__file__).parent.resolve()
+
+    # add os env var so sheeprl will look in our configs dir as well
+    os.environ["SHEEPRL_SEARCH_PATH"] = str(os.path.join(sheeprl_dir, "configs"))
+
+    # define decorated evaluation function
+    @hydra.main(version_base="1.13", config_path=config_path, config_name=config_name)
+    def evaluation(cfg: DictConfig):
+        """Copy of sheeprl's cli.py evaluation function v0.4.5.dev0.
+
+        We modify evaluation to find multiples seeds per experiment and find all the checkpoints for
+        the experiment. After this, it runs evaluation for some number of episodes for each seed and
+        each checkpoint. The metrics are saved to a file in evaluation where it can be plotted later.
+
+        Args:
+            cfg (DictConfig): Hydra config found by decorator.
+        """
+        exp_path = Path(cfg.experiment_path)
+        assert os.path.exists(exp_path), f"The experiment path {exp_path} doesn't exist."
+        print(f"Finding seeds for experiment: {exp_path.name}")
+        seed_paths = get_seed_paths(exp_path)
+        print(f"Found seeds: {[seed_path.name for seed_path in seed_paths]}\nFinding checkpoints.")
+        ckpt_data = get_checkpoint_data(seed_paths)
+
+        eval_file_path = os.path.join(exp_path.parent, 'evaluation.csv')
+        if os.path.exists(eval_file_path) and not cfg.get('rerun', False):
+            # load eval data
+            eval_data_csv = pd.read_csv(eval_file_path)
+            # get only rows with current exp name
+            eval_data_csv = eval_data_csv.loc[eval_data_csv['Experiment'] == exp_path.name]
+            # if the current exp name is not in past evals, skip looking
+            if not eval_data_csv.empty:
+                # form ckpt_data tuples
+                ckpt_data_columns = ['Seed', 'Checkpoint', 'Checkpoint Path', 'Last Checkpoint']
+                past_eval_data = list(eval_data_csv[ckpt_data_columns].itertuples(index=False))
+                # remove seeds and ckpts already ran
+                ckpt_data = list(set(ckpt_data).difference(past_eval_data))
+
+        if cfg.get("all_checkpoints", True):
+            print("The 'all_checkpoints' flag is True, so every checkpoint will be run.")
+        else:
+            print("The 'all_checkpoints' flag is False, so only the last checkpoint will be run.")
+
+        dataframes = []
+
+        for _, ckpt in enumerate(ckpt_data):
+            # if we only want the last checkpoint, skip if it isn't last one
+            if not cfg.get("all_checkpoints", True) and not ckpt[3]:
+                continue
+
+            # Load the checkpoint configuration
+            checkpoint_path = Path(ckpt[2])
+            ckpt_cfg = OmegaConf.load(checkpoint_path.parent.parent.parent / ".hydra" / "config.yaml")
+
+            with open_dict(cfg):
+                cfg.checkpoint_path = checkpoint_path
+                capture_video = getattr(cfg.env, "capture_video", True)
+                cfg.env = {"capture_video": capture_video, "num_envs": 1}
+                cfg.exp = {}
+                cfg.algo = {}
+                cfg.fabric = {
+                    "devices": 1,
+                    "num_nodes": 1,
+                    "strategy": "auto",
+                    "accelerator": getattr(cfg.fabric, "accelerator", "auto"),
+                }
+
+                # Merge configs
+                ckpt_cfg.merge_with(cfg)
+
+                # Update values after merge
+                run_name = Path(
+                    os.path.join(
+                        os.path.basename(checkpoint_path.parent.parent.parent),
+                        os.path.basename(checkpoint_path.parent.parent),
+                        "evaluation",
+                    )
+                )
+                ckpt_cfg.run_name = str(run_name)
+                ckpt_cfg.ckpt_num = ckpt[1]
+                cfg.eval_file_path = eval_file_path
+                cfg.last_ckpt = ckpt[3]
+
+            # Check the validity of the configuration and run the evaluation
+            check_configs_evaluation(ckpt_cfg)
+
+            ckpt_cfg = dotdict(OmegaConf.to_container(ckpt_cfg, resolve=True, throw_on_missing=True))
+
+            # TODO: change the number of devices when FSDP will be supported
+            accelerator = ckpt_cfg.fabric.get("accelerator", "auto")
+            fabric: Fabric = hydra.utils.instantiate(
+                ckpt_cfg.fabric, accelerator=accelerator, devices=1, num_nodes=1, _convert_="all"
+            )
+            # set the seed for the trial
+            fabric.seed_everything(cfg.env_seed)
+
+            # Load the checkpoint
+            state = fabric.load(ckpt_cfg.checkpoint_path)
+
+            task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
+            command = task.__dict__['evaluate']
+            checkpoint_dataframe = fabric.launch(command, ckpt_cfg, state)
+            dataframes.append(checkpoint_dataframe)
+
+        dataframe = pd.concat(dataframes).reset_index()
+        output_path = cfg.get("output_path", "./test_data.pkl")
+        dataframe.to_pickle(output_path)
+
+    # Call high level evaluation function
+    evaluation() # pylint: disable=E1120

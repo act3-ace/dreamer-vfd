@@ -6,6 +6,8 @@ defaults:
   - _self_
 
 # Experiment
+exp_name: "2_mlp_layers"
+run_name: ${exp_name}/seed_${seed}
 seed: 5
 per_rank_batch_size: 32
 per_rank_sequence_length: 64
@@ -15,8 +17,9 @@ mlp_keys:
     - obs
 
 # Fabric
-accelerator: "auto"
-devices: "auto"
+fabric:
+  accelerator: "gpu"
+  devices: "auto"
 
 # Environment
 env:

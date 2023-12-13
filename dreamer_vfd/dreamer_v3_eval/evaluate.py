@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import os
+from typing import Any, Dict
+from pathlib import Path
+import gymnasium as gym
+from lightning import Fabric
+
+from sheeprl.utils.env import make_env
+from dreamer_vfd.dreamer_v3_eval.utils import test
+
+
+def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
+    # dynamic imports for algorithm used in experiment
+    algorithm_name = cfg.algo.name
+    if algorithm_name == "dreamer_vfd":
+        from dreamer_vfd.algo.agent import PlayerDV3, build_models
+    elif algorithm_name == "dreamer_v3":
+        from sheeprl.algos.dreamer_v3.agent import PlayerDV3, build_models
+
+    log_dir = os.path.join(Path(cfg.checkpoint_path).parent.parent.parent.parent, 'evaluation')
+
+    env = make_env(
+        cfg,
+        cfg.env_seed,
+        0,
+        log_dir,
+        f"videos/seed_{cfg.seed}/ckpt_{cfg.ckpt_num}/test",
+        vector_env_idx=0,
+    )()
+    observation_space = env.observation_space
+    action_space = env.action_space
+
+    if not isinstance(observation_space, gym.spaces.Dict):
+        raise RuntimeError(f"Unexpected observation type, should be of type Dict, got: {observation_space}")
+    if cfg.cnn_keys.encoder == [] and cfg.mlp_keys.encoder == []:
+        raise RuntimeError(
+            "You should specify at least one CNN keys or MLP keys from the cli: "
+            "`cnn_keys.encoder=[rgb]` or `mlp_keys.encoder=[state]`"
+        )
+    fabric.print("Encoder CNN keys:", cfg.cnn_keys.encoder)
+    fabric.print("Encoder MLP keys:", cfg.mlp_keys.encoder)
+
+    is_continuous = isinstance(action_space, gym.spaces.Box)
+    is_multidiscrete = isinstance(action_space, gym.spaces.MultiDiscrete)
+    actions_dim = (
+        action_space.shape if is_continuous else (action_space.nvec.tolist() if is_multidiscrete else [action_space.n])
+    )
+    # Create the actor and critic models
+    world_model, actor, critic, target_critic = build_models(
+        fabric,
+        actions_dim,
+        is_continuous,
+        cfg,
+        observation_space,
+        state["world_model"],
+        state["actor"],
+    )
+    player = PlayerDV3(
+        world_model.encoder.module,
+        world_model.rssm,
+        actor.module,
+        actions_dim,
+        cfg.algo.player.expl_amount,
+        cfg.env.num_envs,
+        cfg.algo.world_model.stochastic_size,
+        cfg.algo.world_model.recurrent_model.recurrent_state_size,
+        fabric.device,
+        discrete_size=cfg.algo.world_model.discrete_size,
+    )
+    reward_model = world_model.reward_model
+
+    models = {
+        'player': player,
+        'world_model': world_model,
+        'critic': critic,
+        'target_critic': target_critic,
+        'reward_model': reward_model,
+        'actor': actor
+    }
+
+    episode_metrics = test(models, player, fabric, cfg, log_dir, sample_actions=True)
+    return episode_metrics

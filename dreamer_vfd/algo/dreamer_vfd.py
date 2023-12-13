@@ -48,8 +48,8 @@ from dreamer_vfd.algo.component_reward_utils import (
 from dreamer_vfd.utils.env import make_vfd_env
 
 # Decomment the following two lines if you cannot start an experiment with DMC environments
-# os.environ["PYOPENGL_PLATFORM"] = ""
-# os.environ["MUJOCO_GL"] = "osmesa"
+os.environ["PYOPENGL_PLATFORM"] = ""
+os.environ["MUJOCO_GL"] = "osmesa"
 
 
 def train(
@@ -395,9 +395,9 @@ def train(
     value_loss = None
     for reward_component, component_value_loss in value_loss_dict.items():
         if value_loss is None:
-            value_loss = component_value_loss
+            value_loss = component_value_loss * discount[:-1].squeeze(-1)
         else:
-            value_loss += value_loss * discount[:-1].squeeze(-1)
+            value_loss += component_value_loss * discount[:-1].squeeze(-1)
     value_loss = torch.mean(value_loss)
 
     fabric.backward(value_loss)

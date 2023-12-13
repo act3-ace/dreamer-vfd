@@ -1,0 +1,35 @@
+# @package _global_
+
+# specify here default training configuration
+defaults:
+  - custom_eval_config
+  - _self_
+
+# num_episodes: 100
+num_episodes: 3
+env_seed: 5
+all_checkpoints: True
+log_level: 1
+rerun: False
+name: test_eval_lunar_lander_vfd
+checkpoint_path: none
+experiment_path: /opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/2_mlp_layers
+# experiment_path: <enter your exp path>
+output_path: /opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/2_mlp_layers/eval_data.pkl
+
+metrics:
+  - name: "scalar reward"
+    class: "ScalarReward"
+  - name: "losses"
+    class: "Losses"
+    kwargs:
+      reward_components:
+        [
+          "crashed_or_landed",
+          "main_engine_fuel",
+          "shaping",
+          "side_engine_fuel",
+          "original_reward",
+        ]
+  - name: "success"
+    class: "LunarLanderSuccessReward"
