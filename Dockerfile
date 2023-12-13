@@ -47,12 +47,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-venv \
     # libcudnn8=8.1.1.33-1+cuda11.2 \
     && rm -rf /var/lib/apt/lists/* \
-    && apt-get clean 
+    && apt-get clean
 
 # Install Poetry
 # TODO create method for installing in 620
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-RUN curl -sSL https://install.python-poetry.org | POETRY_HOME=${POETRY_HOME} POETRY_VERSION=${POETRY_VERSION} /usr/bin/python - 
+RUN curl -sSL https://install.python-poetry.org | POETRY_HOME=${POETRY_HOME} POETRY_VERSION=${POETRY_VERSION} /usr/bin/python -
 
 # Add poetry and venv to path
 ENV PATH="$POETRY_HOME/bin:$VENV_PATH/bin:$PATH"
@@ -61,7 +61,7 @@ ENV PATH="$POETRY_HOME/bin:$VENV_PATH/bin:$PATH"
 RUN poetry --version
 
 #########################################################################################
-# Python package installs 
+# Python package installs
 #########################################################################################
 FROM develop as poetry_install
 
@@ -119,14 +119,14 @@ RUN apt-get update && \
 # Install Poetry
 # TODO create method for installing in 620
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-RUN curl -sSL https://install.python-poetry.org | POETRY_HOME=${POETRY_HOME} POETRY_VERSION=${POETRY_VERSION} /usr/bin/python - 
+RUN curl -sSL https://install.python-poetry.org | POETRY_HOME=${POETRY_HOME} POETRY_VERSION=${POETRY_VERSION} /usr/bin/python -
 
 # Add poetry and venv to path
 ENV PATH="$POETRY_HOME/bin:$VENV_PATH/bin:$PATH"
 
 COPY . .
 
-RUN poetry install --with lint,test,dev && \
+RUN poetry install --with lint,test,dev,torch && \
     code-server --force \
     --install-extension alefragnani.project-manager \
     --install-extension bierner.markdown-preview-github-styles \
@@ -166,7 +166,7 @@ CMD ["code-server", "/opt/project/.vscode/dev/dev-workspace.code-workspace", "--
 #########################################################################################
 FROM poetry_install as cicd
 
-COPY . . 
+COPY . .
 
 # add ace-dt
 COPY --from=acedt /ko-app/ace-dt /usr/local/bin/ace-dt
