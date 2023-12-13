@@ -2,6 +2,11 @@
 *.pyc
 __pycache__
 
+# Image files
+buildkitd.toml
+reg_with_tags.txt
+tags.txt
+
 # Distribution / packaging
 .Python
 build/
