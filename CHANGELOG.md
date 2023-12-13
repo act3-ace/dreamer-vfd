@@ -1,3 +1,13 @@
+## [1.1.1](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.1.0...v1.1.1) (2023-12-13)
+
+
+### Bug Fixes
+
+* **.gitignore:** ignore some build files ([c6528c5](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/c6528c52adc9f4f01c2fecffc4891ef8a618fac9))
+* **.gitlab-ci.yml:** change SRC_DIR path to opt/project to fix CI/CD ([1607ad3](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/1607ad3f9564318e78038ed688de3a008c5ff012))
+* **Dockerfile:** add torch group to dev image install ([b308b6c](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/b308b6cc8aedf6887f6c38ed2b9fff5a2238dbbe))
+* **pyproject.toml:** add twine test dependency for python package-build (poetry) CI/CD job ([824fd5e](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/824fd5eaa334bc18893917c4da87c887792bc76b))
+
 # [1.1.0](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.0.1...v1.1.0) (2023-11-08)
 
 
