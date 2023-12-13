@@ -34,6 +34,7 @@ fastapi = "^0.92.0"
 httpx = "^0.25.0"
 mo-gymnasium = "^1.0.1"
 sheeprl = { url = "https://github.com/Eclectic-Sheep/sheeprl/archive/refs/tags/v0.4.5.tar.gz" }
+pandas = {version = "^2.1.4", python = ">=3.9,<3.11"}
 
 
 [tool.poetry.group.lint]
