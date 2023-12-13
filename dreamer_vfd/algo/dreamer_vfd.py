@@ -4,7 +4,6 @@ Adapted from the original implementation from https://github.com/danijar/dreamer
 
 import copy
 import os
-import pathlib
 import warnings
 from functools import partial
 from typing import Any, Dict, Sequence
@@ -16,14 +15,14 @@ import torch
 import torch.nn.functional as F
 from lightning.fabric import Fabric
 from lightning.fabric.wrappers import _FabricModule
-from omegaconf import OmegaConf
 from tensordict import TensorDict
 from tensordict.tensordict import TensorDictBase
 from torch import Tensor
 from torch.distributions import Bernoulli, Distribution, Independent
+from torch.distributions.utils import logits_to_probs
 from torch.optim import Optimizer
 from torch.utils.data import BatchSampler
-from torchmetrics import SumMetric
+from torchmetrics import SumMetric, MeanMetric
 
 from sheeprl.data.buffers import AsyncReplayBuffer
 from sheeprl.envs.wrappers import RestartOnException
@@ -37,7 +36,7 @@ from sheeprl.utils.logger import create_tensorboard_logger, get_log_dir
 from sheeprl.utils.metric import MetricAggregator
 from sheeprl.utils.registry import register_algorithm
 from sheeprl.utils.timer import timer
-from sheeprl.utils.utils import dotdict, polynomial_decay
+from sheeprl.utils.utils import polynomial_decay
 
 from dreamer_vfd.algo.agent import PlayerDV3, WorldModel, build_models
 from dreamer_vfd.algo.loss import reconstruction_loss
@@ -49,8 +48,8 @@ from dreamer_vfd.algo.component_reward_utils import (
 from dreamer_vfd.utils.env import make_vfd_env
 
 # Decomment the following two lines if you cannot start an experiment with DMC environments
-# os.environ["PYOPENGL_PLATFORM"] = ""
-# os.environ["MUJOCO_GL"] = "osmesa"
+os.environ["PYOPENGL_PLATFORM"] = ""
+os.environ["MUJOCO_GL"] = "osmesa"
 
 
 def train(
@@ -153,7 +152,6 @@ def train(
     decomposed_pr = {
         k: TwoHotEncodingDistribution(v, dims=1) for k, v in decomposed_logits.items()
     }
-    # pr = TwoHotEncodingDistribution(world_model.reward_model(latent_states), dims=1)
 
     # Compute the distribution over the terminal steps, if required
     pc = Independent(
@@ -207,6 +205,7 @@ def train(
         aggregator.update("Grads/world_model", world_model_grads.mean().detach())
         aggregator.update("Loss/world_model_loss", rec_loss.detach())
         aggregator.update("Loss/observation_loss", observation_loss.detach())
+        # add original reward and decomposed reward losses to metrics
         if "original_rewards" in reward_loss_dict:
             aggregator.update("Loss/reward_loss", reward_loss_dict["original_rewards"].detach())
         for component_reward in cfg.env.component_reward_config:
@@ -279,23 +278,48 @@ def train(
         imagined_actions[i] = actions
 
     # Predict values, rewards and continues
-    predicted_values = TwoHotEncodingDistribution(critic(imagined_trajectories), dims=1).mean
-    predicted_rewards = TwoHotEncodingDistribution(world_model.reward_model(imagined_trajectories), dims=1).mean
+    decomposed_predicted_values_dict = critic(imagined_trajectories)
+    decomposed_predicted_values = {
+        k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
+    }
+    decomposed_predicted_rewards_dict = world_model.reward_model(imagined_trajectories)
+    # decomposed reward dict distributions
+    decomposed_predicted_rewards = {
+        k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_rewards_dict.items()
+    }
+
+    # taking the mode later on will result in nans if any logit value is 0 (> -eps or < eps).
+    # Issue when the logit being zero forces the probability to 0.5 (based on bernoulli.probs which calles the
+    # logits_to_probs method in torch.distributions.utils.py on the logits), which is then changed to nan in the
+    # mode function of torch.distributions.bernoulli.py. This ended up in actor parameters being nan.
+    cont_bernoulli = Bernoulli(logits=world_model.continue_model(imagined_trajectories), validate_args=validate_args)
+    # get the eps value for the specific logits dtype
+    cont_eps = torch.finfo(cont_bernoulli.logits.dtype).eps
+    # change any value between -eps to eps in logits to eps
+    cont_bernoulli.logits = torch.where(
+        (cont_bernoulli.logits < -cont_eps) | (cont_bernoulli.logits > cont_eps),
+        cont_bernoulli.logits,
+        cont_eps
+    )
+    # recalc and set probs since it is a lazy property
+    cont_bernoulli.probs = logits_to_probs(cont_bernoulli.logits, is_binary=True)
     continues = Independent(
-        Bernoulli(logits=world_model.continue_model(imagined_trajectories), validate_args=validate_args),
+        cont_bernoulli,
         1,
         validate_args=validate_args,
     ).mode
     true_done = (1 - data["dones"]).flatten().reshape(1, -1, 1)
     continues = torch.cat((true_done, continues[1:]))
 
-    # Estimate lambda-values
-    lambda_values = compute_lambda_values(
-        predicted_rewards[1:],
-        predicted_values[1:],
-        continues[1:] * cfg.algo.gamma,
-        lmbda=cfg.algo.lmbda,
-    )
+    # Estimate decomposed lambda-values
+    decomposed_lambda_values_dict = {
+        k: compute_lambda_values(
+            decomposed_predicted_rewards[k][1:],
+            predicted_value[1:],
+            continues[1:] * cfg.algo.gamma,
+            lmbda=cfg.algo.lmbda,
+        ) for k, predicted_value in decomposed_predicted_values.items()
+    }
 
     # Compute the discounts to multiply the lambda values to
     with torch.no_grad():
@@ -313,12 +337,18 @@ def train(
     # Entropies:    [e'0]   [e'1]    [e'2]
     actor_optimizer.zero_grad(set_to_none=True)
     policies: Sequence[Distribution] = actor(imagined_trajectories.detach())[1]
+    decomposed_baselines_dict = { k:v[:-1] for k,v in decomposed_predicted_values.items() }
 
-    baseline = predicted_values[:-1]
-    offset, invscale = moments(lambda_values)
-    normed_lambda_values = (lambda_values - offset) / invscale
-    normed_baseline = (baseline - offset) / invscale
-    advantage = normed_lambda_values - normed_baseline
+    advantage = None
+    for reward_component, lambda_values in decomposed_lambda_values_dict.items():
+        offset, invscale = moments(lambda_values)
+        normed_lambda_values = (lambda_values - offset) / invscale
+        normed_baseline = (decomposed_baselines_dict[reward_component] - offset) / invscale
+        if advantage is None:
+            advantage = normed_lambda_values - normed_baseline
+        else:
+            advantage += normed_lambda_values - normed_baseline
+
     if is_continuous:
         objective = advantage
     else:
@@ -348,16 +378,27 @@ def train(
         aggregator.update("Loss/policy_loss", policy_loss.detach())
 
     # Predict the values
-    qv = TwoHotEncodingDistribution(critic(imagined_trajectories.detach()[:-1]), dims=1)
-    predicted_target_values = TwoHotEncodingDistribution(
-        target_critic(imagined_trajectories.detach()[:-1]), dims=1
-    ).mean
+    decomposed_qv = critic(imagined_trajectories.detach()[:-1])
+    decomposed_predicted_target_values = target_critic(imagined_trajectories.detach()[:-1])
+    decomposed_qv_dist_dict = {
+        k: TwoHotEncodingDistribution(v, dims=1) for k, v in decomposed_qv.items()
+    }
+    decomposed_predicted_target_values_dict = {
+        k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_target_values.items()
+    }
 
     # Critic optimization. Eq. 10 in the paper
     critic_optimizer.zero_grad(set_to_none=True)
-    value_loss = -qv.log_prob(lambda_values.detach())
-    value_loss = value_loss - qv.log_prob(predicted_target_values.detach())
-    value_loss = torch.mean(value_loss * discount[:-1].squeeze(-1))
+    value_loss_dict = {k: -decomposed_qv_dist_dict[k].log_prob(lambda_values.detach()) for k, lambda_values in decomposed_lambda_values_dict.items() }
+    value_loss_dict = {k: value_loss - decomposed_qv_dist_dict[k].log_prob(decomposed_predicted_target_values_dict[k].detach()) for k, value_loss in value_loss_dict.items() }
+
+    value_loss = None
+    for reward_component, component_value_loss in value_loss_dict.items():
+        if value_loss is None:
+            value_loss = component_value_loss * discount[:-1].squeeze(-1)
+        else:
+            value_loss += component_value_loss * discount[:-1].squeeze(-1)
+    value_loss = torch.mean(value_loss)
 
     fabric.backward(value_loss)
     if cfg.algo.critic.clip_gradients is not None and cfg.algo.critic.clip_gradients > 0:
@@ -384,15 +425,8 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
     torch.backends.cudnn.deterministic = cfg.torch_deterministic
 
     if cfg.checkpoint.resume_from:
-        root_dir = cfg.root_dir
-        run_name = cfg.run_name
         state = fabric.load(cfg.checkpoint.resume_from)
-        ckpt_path = pathlib.Path(cfg.checkpoint.resume_from)
-        cfg = dotdict(OmegaConf.load(ckpt_path.parent.parent.parent / ".hydra" / "config.yaml"))
-        cfg.checkpoint.resume_from = str(ckpt_path)
         cfg.per_rank_batch_size = state["batch_size"] // fabric.world_size
-        cfg.root_dir = root_dir
-        cfg.run_name = run_name
 
     # These arguments cannot be changed
     cfg.env.frame_stack = -1
@@ -511,6 +545,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
     # Metrics
     aggregator = None
     if not MetricAggregator.disabled:
+        # programatically add VFD metrics
         add_component_rewards_metrics(cfg)
         aggregator: MetricAggregator = hydra.utils.instantiate(cfg.metric.aggregator).to(device)
 
@@ -584,6 +619,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
         obs[k] = torch_obs
     step_data["dones"] = torch.zeros(cfg.env.num_envs, 1).float()
     step_data["rewards"] = torch.zeros(cfg.env.num_envs, 1).float()
+    # add component rewards as zero to the step data
     for k in cfg.env.component_reward_config:
         step_data[k] = torch.zeros(cfg.env.num_envs, 1).float()
     step_data["is_first"] = torch.ones_like(step_data["dones"]).float()
@@ -654,6 +690,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
                     if aggregator and not aggregator.disabled:
                         aggregator.update("Rewards/rew_avg", ep_rew)
                         aggregator.update("Game/ep_len_avg", ep_len)
+                        # add component reward values to metrics
                         for reward_name in cfg.env.component_reward_config:
                             aggregator.update(f"Rewards/{reward_name}_rew_avg", agent_ep_info['episode'][f'{reward_name}_r'])
                     fabric.print(f"Rank-0: policy_step={policy_step}, reward_env_{i}={ep_rew[-1]}")
@@ -704,6 +741,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
             reset_data["dones"] = torch.ones(reset_envs, 1).float()
             reset_data["actions"] = torch.zeros(reset_envs, np.sum(actions_dim)).float()
             reset_data["rewards"] = step_data["rewards"][dones_idxes].float()
+            # save the component rewards to the reset data
             for k in cfg.env.component_reward_config:
                 reset_data[k] = step_data[k][dones_idxes].float()
             reset_data["is_first"] = torch.zeros_like(reset_data["dones"]).float()
@@ -711,6 +749,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
 
             # Reset already inserted step data
             step_data["rewards"][dones_idxes] = torch.zeros_like(reset_data["rewards"]).float()
+            # reset component rewards to zeros
             for k in cfg.env.component_reward_config:
                 step_data[k][dones_idxes] = torch.zeros_like(reset_data[k]).float()
             step_data["dones"][dones_idxes] = torch.zeros_like(step_data["dones"][dones_idxes]).float()
@@ -729,7 +768,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
                 else cfg.algo.per_rank_gradient_steps,
             ).to(device)
             distributed_sampler = BatchSampler(range(local_data.shape[0]), batch_size=1, drop_last=False)
-            with timer("Time/train_time", SumMetric(sync_on_compute=cfg.metric.sync_on_compute)):
+            with timer("Time/train_time", MeanMetric(sync_on_compute=cfg.metric.sync_on_compute)):
                 for i in distributed_sampler:
                     if per_rank_gradient_steps % cfg.algo.critic.target_network_update_freq == 0:
                         tau = 1 if per_rank_gradient_steps == 0 else cfg.algo.critic.tau
@@ -777,9 +816,14 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
             if not timer.disabled:
                 timer_metrics = timer.compute()
                 if "Time/train_time" in timer_metrics:
+                    # fabric.log(
+                    #     "Time/sps_train",
+                    #     (train_step - last_train) / timer_metrics["Time/train_time"],
+                    #     policy_step,
+                    # )
                     fabric.log(
-                        "Time/sps_train",
-                        (train_step - last_train) / timer_metrics["Time/train_time"],
+                        "Time/train_time",
+                        timer_metrics["Time/train_time"],
                         policy_step,
                     )
                 if "Time/env_interaction_time" in timer_metrics:

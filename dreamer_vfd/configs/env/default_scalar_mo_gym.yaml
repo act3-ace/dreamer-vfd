@@ -1,0 +1,5 @@
+defaults:
+  - default
+  - _self_
+
+capture_video: False

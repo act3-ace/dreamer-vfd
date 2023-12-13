@@ -1,0 +1,77 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Python: Current File",
+            "type": "python",
+            "request": "launch",
+            "program": "${file}",
+            "console": "integratedTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "DV3 Walker Walk",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "env": {
+                "MUJOCO_GL": "egl"
+            },
+            "args": [
+                "exp=dreamer_v3_dmc_walker_walk",
+                "algo=dreamer_v3"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DVFD MO-LL",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_lunar_lander",
+                "algo=dreamer_vfd"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DV3 Scalar MO-LL",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_v3_scalar_mo_lunar_lander",
+                "algo=dreamer_v3"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DV3/DVFD MO-LL Eval",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "program": "dreamer_v3_eval.py",
+            // "args": [
+            //     "--config_name",
+            //     // "dreamer_v3_eval_config"
+            //     "dreamer_vfd_eval_config"
+            // ],
+            // change experiment_path in eval config
+            "console": "integratedTerminal",
+            "justMyCode": false
+        }
+    ]
+}

@@ -41,7 +41,6 @@ def transfer_component_rewards(
         transformation_fn: Optional[Callable]
 ) -> None:
     component_reward_cfg = env_cfg.component_reward_config
-    num_envs = env_cfg.num_envs
     for k in component_reward_cfg:
         dict_to[k] = transformation_fn(dict_from[k])
 
@@ -50,7 +49,7 @@ def reconcile_final_infos(
         env_cfg: Dict[str, Any]
 ) -> Dict[str, Any]:
     """Forms a dict of all env's last component rewards.
-    
+
     The gymnasium async_vector_env will move the info dict of an env's last step to the
     'final_info' key in the info dict. This means when an episode ends, we need to get the
     component rewards from the final_info key. This is complicated when running multiple
@@ -93,7 +92,7 @@ def sum_and_scale_reward_loss(
     value will do nothing. The "num_rewards" value will divide the sum of all the reward
     losses by the number of reward predictions in reward_loss_dict. That will either be the
     number of component rewards or the number of component rewards + 1 if also predicting the
-    original reward. 
+    original reward.
 
     Args:
         reward_loss_scale (Union[str, float]): scale to use

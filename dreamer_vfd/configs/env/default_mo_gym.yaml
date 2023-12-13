@@ -1,0 +1,7 @@
+defaults:
+  - default
+  - _self_
+
+component_reward_config: ???
+
+capture_video: False
