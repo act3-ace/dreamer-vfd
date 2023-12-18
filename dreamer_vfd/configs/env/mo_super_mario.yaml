@@ -1,0 +1,25 @@
+defaults:
+  - default_mo_gym
+  - _self_
+
+# Override from default config
+id: mo-supermario-v0
+
+# Wrapper to be instantiated
+wrapper:
+  _target_: dreamer_vfd.envs.mo_gym.MOGymWrapper
+  id: ${env.id}
+  render_mode: rgb_array
+  reward_config: ${env.component_reward_config}
+
+component_reward_config:
+  x_distance:
+    index: 0
+  time_penalty:
+    index: 1
+  mario_death:
+    index: 2
+  collect_coin:
+    index: 3
+  kill_enemy:
+    index: 4
