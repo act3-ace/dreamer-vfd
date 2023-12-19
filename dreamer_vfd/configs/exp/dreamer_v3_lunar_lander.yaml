@@ -6,12 +6,12 @@ defaults:
   - _self_
 
 # Experiment
-exp_name: "2_mlp_layers"
+exp_name: "du_256_ts_500k_te_8"
 run_name: ${exp_name}/seed_${seed}
 seed: 5
 per_rank_batch_size: 32
-per_rank_sequence_length: 64
-total_steps: 200000
+per_rank_sequence_length: 32
+total_steps: 500000
 mlp_keys:
   encoder:
     - obs
@@ -31,14 +31,14 @@ checkpoint:
 
 # Buffer
 buffer:
-  size: 100000
+  size: 250000
   checkpoint: True
   memmap: True
 
 # Algorithm
 algo:
   learning_starts: 2000
-  train_every: 16
+  train_every: 8
   dense_units: 256
   mlp_layers: 2
   world_model:
