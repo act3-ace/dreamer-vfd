@@ -1,3 +1,21 @@
+# [1.3.0](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.2.0...v1.3.0) (2023-12-19)
+
+
+### Bug Fixes
+
+* **configs/exp:** update lunar lander exp name ([81f431b](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/81f431b40cf8a07c6655ca3fb4348154838c67bd))
+* **dreamer_vfd.yaml:** update actor class ([bcae5ac](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/bcae5ac07360539cb2df0e9b627b4455d6f6676e))
+* **mo_gym.py:** some mo-gym envs don't have original_reward key ([360848f](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/360848f99541d31a8e6845995770c3d4302f6880))
+* **pyproject.toml:** add super mario group install ([289b023](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/289b023d1ff505fbc9be1be75feaa5fb8083d9f1))
+* **scripts:** make install scripts executable ([54f2002](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/54f20021dfeb0c1c70e1a4f1c8cd3c33cb6d3cfe))
+
+
+### Features
+
+* **configs/env:** add hopper, half-cheetah, super mario env configs, untested ([4a77ab6](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/4a77ab6e9590e8fb625406a5ebbbda445a344589))
+* **configs/exp:** add hopper, half-cheetah and super mario exp configs ([751f731](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/751f731e432fe94ee64128ac07f57f5a0eca0b21))
+* **configs:** add four room exp configs v3/vfd ([afe6438](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/afe64383c905a77c90f342e6d724633de3e11b97))
+
 # [1.2.0](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.1.1...v1.2.0) (2023-12-13)
 
 
