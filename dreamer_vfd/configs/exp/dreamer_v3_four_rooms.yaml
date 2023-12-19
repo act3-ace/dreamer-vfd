@@ -2,16 +2,16 @@
 
 defaults:
   - dreamer_v3
-  - override /env: scalar_mo_lunar_lander
+  - override /env: scalar_mo_four_rooms
   - _self_
 
 # Experiment
-exp_name: "2_mlp_layers"
+exp_name: "ds_8_ss_8_bs_32_sl_32_te_5"
 run_name: ${exp_name}/seed_${seed}
 seed: 5
 per_rank_batch_size: 32
-per_rank_sequence_length: 64
-total_steps: 200000
+per_rank_sequence_length: 32
+total_steps: 500000
 mlp_keys:
   encoder:
     - obs
@@ -23,7 +23,7 @@ fabric:
 
 # Environment
 env:
-  num_envs: 4
+  num_envs: 2
 
 # Checkpoint
 checkpoint:
@@ -37,11 +37,13 @@ buffer:
 
 # Algorithm
 algo:
-  learning_starts: 2000
-  train_every: 16
+  learning_starts: 10000
+  train_every: 5
   dense_units: 256
   mlp_layers: 2
   world_model:
+    discrete_size: 8
+    stochastic_size: 8
     encoder:
       cnn_channels_multiplier: 32
     recurrent_model:
@@ -50,7 +52,14 @@ algo:
       hidden_size: 256
     representation_model:
       hidden_size: 256
+  # actor:
+  #   min_std: 0.03
+  # player:
+  #   expl_min: 0.0
+  # expl_amount: 0.05  # set to 1
+  #   expl_decay: True  # set to True?
+  #   max_step_expl_decay: 5000
 
 # Metric
 metric:
-  log_every: 1000
+  log_every: 500
