@@ -125,17 +125,6 @@ def test(
         metric = getattr(sys.modules[__name__], metric_config["class"])(metric_config["name"], **metric_config.get("kwargs", {}))
         metrics.append(metric)
 
-    # set up data collection
-    eval_data = {
-        "Experiment": [],
-        "Seed": [],
-        "Total Eval Episodes": [],
-        "Checkpoint": [],
-        "Last Checkpoint": [],
-        "Checkpoint Path": [],
-        "Eval Episode Index": [],
-    }
-
     # init vars from config
     log_level = cfg.get('log_level', 1)
     ckpt_num = cfg.ckpt_num
@@ -145,6 +134,18 @@ def test(
     # print initial info
     if log_level > 0:
         print(f"Evaluation model seed {seed} checkpoint {ckpt_num} for {num_eps} episodes with env seed {env_seed}.")
+
+    # set up data collection
+    eval_data = {
+        "Experiment": [cfg.exp_name] * num_eps,
+        "Seed": [cfg.seed] * num_eps,
+        "Total Eval Episodes": [num_eps] * num_eps,
+        "Checkpoint": [ckpt_num] * num_eps,
+        "Last Checkpoint": [cfg.last_ckpt] * num_eps,
+        "Checkpoint Path": [cfg.checkpoint_path] * num_eps,
+        "Eval Episode Index": [],
+        "Episode Steps": []
+    }
 
     # create the env
     env: gym.Env = make_env(cfg, env_seed, 0, log_dir, f"videos/seed_{seed}/ckpt_{cfg.ckpt_num}/test")()
@@ -157,15 +158,10 @@ def test(
     # run agent over num_eps
     for i in range(num_eps):
         # store episode index
-        eval_data["Experiment"].append(cfg.exp_name)
-        eval_data["Seed"].append(cfg.seed)
-        eval_data["Total Eval Episodes"].append(num_eps)
-        eval_data["Checkpoint"].append(ckpt_num)
-        eval_data["Last Checkpoint"].append(cfg.last_ckpt)
-        eval_data["Checkpoint Path"].append(cfg.checkpoint_path)
         eval_data["Eval Episode Index"].append(i)
 
         # variable resets
+        steps = 0
         done = False
         cumulative_rew = 0
         next_obs = env.reset()[0]
@@ -195,11 +191,14 @@ def test(
                 next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
             done = done or truncated or cfg.dry_run
             cumulative_rew += reward
+            steps += 1
 
             # process metrics each step
             for metric in metrics:
                 metric.process(fabric, cfg, models, player, env, preprocessed_obs, real_actions, reward, done, info)
 
+        # record episode steps metric
+        eval_data["Episode Steps"].append(steps)
         # logging and print info
         episode_rewards[i] = cumulative_rew
         if log_level == 1:
