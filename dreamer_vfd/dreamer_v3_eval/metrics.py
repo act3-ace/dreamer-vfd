@@ -3,18 +3,16 @@ from typing import Dict, Sequence
 import gymnasium as gym
 import torch
 from torch.distributions.utils import logits_to_probs
-from tensordict import TensorDict
 from torch.distributions import Bernoulli, Distribution, Independent
-from sheeprl.algos.dreamer_v3.loss import reconstruction_loss
+from tensordict import TensorDict
 from sheeprl.algos.dreamer_v3.utils import Moments, compute_lambda_values
 from sheeprl.utils.distribution import (
     MSEDistribution,
     SymlogDistribution,
     TwoHotEncodingDistribution,
 )
-
 from sheeprl.algos.dreamer_v3.loss import reconstruction_loss as v3_reconstruction_loss
-
+from dreamer_vfd.algo.loss import reconstruction_loss
 
 class Metric(abc.ABC):
     """
