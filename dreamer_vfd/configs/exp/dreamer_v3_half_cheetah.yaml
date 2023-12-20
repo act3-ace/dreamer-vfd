@@ -1,7 +1,7 @@
 # @package _global_
 
 defaults:
-  - dreamer_v3
+  - dreamer_v3_opt
   - override /env: scalar_mo_half_cheetah
   - _self_
 
