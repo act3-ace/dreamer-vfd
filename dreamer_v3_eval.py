@@ -115,8 +115,7 @@ if __name__ == '__main__':
                 )
                 ckpt_cfg.run_name = str(run_name)
                 ckpt_cfg.ckpt_num = ckpt[1]
-                cfg.eval_file_path = eval_file_path
-                cfg.last_ckpt = ckpt[3]
+                ckpt_cfg.last_ckpt = ckpt[3]
 
             # Check the validity of the configuration and run the evaluation
             check_configs_evaluation(ckpt_cfg)
