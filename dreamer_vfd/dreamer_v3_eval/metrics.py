@@ -1,45 +1,18 @@
 import abc
-import copy
-import os
-import warnings
-from functools import partial
-from typing import Any, Dict, Sequence
+from typing import Dict, Sequence
 import gymnasium as gym
-import hydra
-import numpy as np
 import torch
-import torch.nn.functional as F
-from lightning.fabric import Fabric
-from lightning.fabric.wrappers import _FabricModule
+from torch.distributions.utils import logits_to_probs
 from tensordict import TensorDict
-from tensordict.tensordict import TensorDictBase
-from torch import Tensor
 from torch.distributions import Bernoulli, Distribution, Independent
-from torch.optim import Optimizer
-from torch.utils.data import BatchSampler
-from torchmetrics import SumMetric
-from sheeprl.algos.dreamer_v3.agent import PlayerDV3, WorldModel, build_models
 from sheeprl.algos.dreamer_v3.loss import reconstruction_loss
-from sheeprl.algos.dreamer_v3.utils import Moments, compute_lambda_values, test
-from sheeprl.data.buffers import AsyncReplayBuffer
-from sheeprl.envs.wrappers import RestartOnException
+from sheeprl.algos.dreamer_v3.utils import Moments, compute_lambda_values
 from sheeprl.utils.distribution import (
     MSEDistribution,
-    OneHotCategoricalValidateArgs,
     SymlogDistribution,
     TwoHotEncodingDistribution,
 )
-from sheeprl.utils.env import make_env
-from sheeprl.utils.logger import create_tensorboard_logger, get_log_dir
-from sheeprl.utils.metric import MetricAggregator
-from sheeprl.utils.registry import register_algorithm
-from sheeprl.utils.timer import timer
-from sheeprl.utils.utils import polynomial_decay
 
-from tensordict import TensorDict
-from dreamer_vfd.algo.loss import reconstruction_loss
-from torch.distributions.utils import logits_to_probs
-from dreamer_vfd.algo.utils import Moments
 from sheeprl.algos.dreamer_v3.loss import reconstruction_loss as v3_reconstruction_loss
 
 
