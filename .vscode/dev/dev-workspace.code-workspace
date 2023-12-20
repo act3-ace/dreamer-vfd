@@ -1,7 +1,10 @@
 {
-	"folders": [
+    "folders": [
         {
             "path": "/opt/project"
+        },
+        {
+            "path": "/opt/data/dreamer_vfd"
         }
     ],
     "extensions": {
@@ -31,60 +34,65 @@
             "yzhang.markdown-all-in-one"
         ]
     },
-	"settings": {
-		"workbench.colorTheme": "Default Dark+",
+    "settings": {
+        "workbench.colorTheme": "Default Dark+",
         // "security.workspace.trust.untrustedFiles": "open",
-		// "docwriter.style": "NumPy",
-		// "docwriter.progress.trackTypes": true,
-		// "docwriter.progress.trackClasses": true,
-		"terminal.integrated.gpuAcceleration": "canvas",
+        // "docwriter.style": "NumPy",
+        // "docwriter.progress.trackTypes": true,
+        // "docwriter.progress.trackClasses": true,
+        "terminal.integrated.gpuAcceleration": "canvas",
         // "terminal.integrated.inheritEnv": false,
         "terminal.integrated.tabs.title": "${process}${separator}${cwdFolder}",
-		"explorer.confirmDelete": false,
-		"explorer.confirmDragAndDrop": false,
+        "explorer.confirmDelete": false,
+        "explorer.confirmDragAndDrop": false,
         "explorer.fileNesting.enabled": true,
         "editor.formatOnSave": true,
         "editor.formatOnType": true,
+        "explorer.autoRevealExclude": {
+            "**/node_modules": true,
+            "**/bower_components": true,
+            ".venv": true
+        },
         "editor.renderWhitespace": "trailing",
         "editor.quickSuggestions": {
             "strings": "inline"
         },
-		"autoDocstring.includeExtendedSummary": true,
-		"autoDocstring.includeName": true,
-		"autoDocstring.startOnNewLine": true,
+        "autoDocstring.includeExtendedSummary": true,
+        "autoDocstring.includeName": true,
+        "autoDocstring.startOnNewLine": true,
         "diffEditor.codeLens": true,
         "git.autoStash": true,
         "git.branchRandomName.enable": true,
-		"git.confirmSync": false,
+        "git.confirmSync": false,
         "git.enableSmartCommit": true,
-		"git.mergeEditor": true,
-		"git.showPushSuccessNotification": true,
+        "git.mergeEditor": true,
+        "git.showPushSuccessNotification": true,
         "git.useCommitInputAsStashMessage": true,
         "git.useIntegratedAskPass": false,
-		// "gitblame.ignoreWhitespace": true,
+        // "gitblame.ignoreWhitespace": true,
         "gitlens.blame.ignoreWhitespace": true,
-		"gitlens.fileAnnotations.command": "heatmap",
-		"gitlens.showWelcomeOnInstall": false,
-		"merge-conflict.autoNavigateNextConflict.enabled": true,
-		"trailing-spaces.highlightCurrentLine": false,
-		"projectManager.groupList": true,
+        "gitlens.fileAnnotations.command": "heatmap",
+        "gitlens.showWelcomeOnInstall": false,
+        "merge-conflict.autoNavigateNextConflict.enabled": true,
+        "trailing-spaces.highlightCurrentLine": false,
+        "projectManager.groupList": true,
         "projectManager.git.baseFolders": [
             "/opt/project"
         ],
         "projectManager.vscode.baseFolders": [
             "/opt/project"
         ],
-		"debug.allowBreakpointsEverywhere": true,
-		"debug.showBreakpointsInOverviewRuler": true,
-		"yaml.format.enable": true,
-		"yaml.customTags": [
-			"!include",
-			"!include-direct",
-			"!include-extend",
-			"!function",
-			"tag:yaml.org,2002:python/tuple",
-			"!include_arr"
-		],
+        "debug.allowBreakpointsEverywhere": true,
+        "debug.showBreakpointsInOverviewRuler": true,
+        "yaml.format.enable": true,
+        "yaml.customTags": [
+            "!include",
+            "!include-direct",
+            "!include-extend",
+            "!function",
+            "tag:yaml.org,2002:python/tuple",
+            "!include_arr"
+        ],
         "files.insertFinalNewline": true,
         "cSpell.allowCompoundWords": true,
         "cSpell.diagnosticLevel": "Hint",
@@ -115,6 +123,6 @@
             "editor.renderWhitespace": "trailing",
             "editor.defaultFormatter": "ms-python.python"
         },
-		"pythonIndent.trimLinesWithOnlyWhitespace": true,
+        "pythonIndent.trimLinesWithOnlyWhitespace": true,
     }
 }
