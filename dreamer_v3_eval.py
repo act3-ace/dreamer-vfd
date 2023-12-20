@@ -139,7 +139,7 @@ if __name__ == '__main__':
             checkpoint_dataframe = fabric.launch(command, ckpt_cfg, state)
             dataframes.append(checkpoint_dataframe)
 
-            dataframe = pd.concat(dataframes).reset_index()
+            dataframe = pd.concat(dataframes, ignore_index=True)
             dataframe.to_pickle(output_path)
 
     # Call high level evaluation function
