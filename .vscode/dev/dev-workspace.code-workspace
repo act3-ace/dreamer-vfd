@@ -2,6 +2,9 @@
 	"folders": [
         {
             "path": "/opt/project"
+        },
+        {
+            "path": "/opt/data/dreamer_vfd"
         }
     ],
     "extensions": {
