@@ -1,12 +1,13 @@
 import sys
-import pandas as pd
 from typing import TYPE_CHECKING, Any, Dict
+import pandas as pd
 import gymnasium as gym
 import numpy as np
 import torch
 from lightning import Fabric
-from dreamer_vfd.dreamer_v3_eval.metrics import ScalarReward, Losses, LunarLanderSuccessReward # pylint: disable=W0406
 from sheeprl.utils.env import make_env
+from dreamer_vfd.dreamer_v3_eval.metrics import ScalarReward, Losses, LunarLanderSuccessReward # pylint: disable=W0406,W0611
+
 
 if TYPE_CHECKING:
     from sheeprl.algos.dreamer_v3.agent import PlayerDV3
