@@ -199,6 +199,7 @@ def test(
                     add_metric_to_data_dict(eval_data, name, v)
             else:
                 add_metric_to_data_dict(eval_data, metric.name, value)
+            metric.reset()
 
     # create checkpoint dataframe
     checkpoint_dataframe = pd.DataFrame(eval_data)

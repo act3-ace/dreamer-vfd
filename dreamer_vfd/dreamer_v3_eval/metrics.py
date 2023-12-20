@@ -76,6 +76,12 @@ class Metric(abc.ABC):
             data (float | str | dict): the calculated metric for the evaluation episode.
         """
 
+    @abc.abstractmethod
+    def reset(self):
+        """
+        Method responsible for reinitializing any relevant values after an episode.
+        """
+
 
 class ScalarReward(Metric):
     """
@@ -109,6 +115,9 @@ class ScalarReward(Metric):
 
     def get_results(self):
         return self.reward
+
+    def reset(self):
+        self.reward = 0.0
 
 
 class LunarLanderSuccessReward(Metric):
@@ -145,6 +154,10 @@ class LunarLanderSuccessReward(Metric):
     def get_results(self):
         return self.is_success
 
+    def reset(self):
+        self.is_success = False
+
+
 class Losses(Metric):
     """
     Class responsible for calculation of reward model loss for an evaluation episode.
@@ -164,6 +177,18 @@ class Losses(Metric):
             "is_first": None
         }
         self.reward_components = kwargs["reward_components"] if "reward_components" in kwargs else []
+        for reward_component in self.reward_components:
+            self.data[reward_component] = None
+
+    def reset(self):
+        self.losses_dict = {}
+        self.data = {
+            "obs": None,
+            "actions": None,
+            "rewards": None,
+            "dones" : None,
+            "is_first": None
+        }
         for reward_component in self.reward_components:
             self.data[reward_component] = None
 
