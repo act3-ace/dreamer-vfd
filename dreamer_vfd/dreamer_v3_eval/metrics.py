@@ -129,6 +129,37 @@ class LunarLanderSuccessReward(Metric):
         self.is_success = False
 
 
+class ComponentRewards(Metric):
+    """
+    Class that provides a dictionary of the component rewards for an episode.
+
+    Args:
+        cfg (dict): run configuration
+        name (str): The name of the metric for storage
+    """
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+
+        assert 'component_reward_config' in cfg.env, 'No "component_reward_config" in env config.'
+
+        self.reward_names = list(cfg.env['component_reward_config'])
+        self.component_rewards = {
+            k: 0.0 for k in self.reward_names
+        }
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        for rew in self.component_rewards:
+            self.component_rewards[rew] += info[rew]
+
+    def get_results(self):
+        return self.component_rewards
+
+    def reset(self):
+        self.component_rewards = {
+            k: 0.0 for k in self.reward_names
+        }
+
+
 class Losses(Metric):
     """
     Class responsible for calculation of reward model loss for an evaluation episode.

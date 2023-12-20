@@ -6,7 +6,13 @@ import numpy as np
 import torch
 from lightning import Fabric
 from sheeprl.utils.env import make_env
-from dreamer_vfd.dreamer_v3_eval.metrics import ScalarReward, Losses, LunarLanderSuccessReward # pylint: disable=W0406,W0611
+# pylint: disable=W0406,W0611
+from dreamer_vfd.dreamer_v3_eval.metrics import (
+    ScalarReward,
+    Losses,
+    LunarLanderSuccessReward,
+    ComponentRewards
+)
 
 
 if TYPE_CHECKING:

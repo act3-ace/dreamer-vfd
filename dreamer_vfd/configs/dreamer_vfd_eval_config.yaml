@@ -24,3 +24,5 @@ metrics:
     class: "Losses"
   - name: "success"
     class: "LunarLanderSuccessReward"
+  - name: "reward_components"
+    class: "ComponentRewards"
