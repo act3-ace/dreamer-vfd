@@ -181,7 +181,6 @@ def test(
                 preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}
             )
             actions = torch.cat(actions, -1).cpu().numpy()
-            actions = torch.from_numpy(actions).view(cfg.env.num_envs, -1).float()
             if player.actor.is_continuous:
                 real_actions = torch.cat(real_actions, -1).cpu().numpy()
             else:
