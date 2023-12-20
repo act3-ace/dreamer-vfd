@@ -22,11 +22,11 @@ class Metric(abc.ABC):
         name (str): The name of the metric for storage
     """
 
-    def __init__(self, name, **kwargs):
+    def __init__(self, cfg, name, **kwargs):
         self.name = name
 
     @abc.abstractmethod
-    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
@@ -61,11 +61,11 @@ class ScalarReward(Metric):
     Args:
         name (str): The name of the metric for storage
     """
-    def __init__(self, name, **kwargs):
-        super().__init__(name, **kwargs)
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
         self.reward = 0.0
 
-    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
@@ -98,11 +98,11 @@ class LunarLanderSuccessReward(Metric):
     Args:
         name (str): The name of the metric for storage
     """
-    def __init__(self, name, **kwargs):
-        super().__init__(name, **kwargs)
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
         self.is_success = False
 
-    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
@@ -136,8 +136,8 @@ class Losses(Metric):
     Args:
         name (str): The name of the metric for storage
     """
-    def __init__(self, name, **kwargs):
-        super().__init__(name, **kwargs)
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
 
         self.losses_dict = {}
         self.data = {
@@ -147,9 +147,10 @@ class Losses(Metric):
             "dones" : None,
             "is_first": None
         }
-        self.reward_components = kwargs["reward_components"] if "reward_components" in kwargs else []
+        self.reward_components = list(cfg.env["component_reward_config"]) if "component_reward_config" in cfg.env else []
         for reward_component in self.reward_components:
             self.data[reward_component] = None
+        self.cfg = cfg
 
     def reset(self):
         self.losses_dict = {}
@@ -163,7 +164,7 @@ class Losses(Metric):
         for reward_component in self.reward_components:
             self.data[reward_component] = None
 
-    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
@@ -219,7 +220,7 @@ class Losses(Metric):
             actions_dim = (
                 action_space.shape if is_continuous else (action_space.nvec.tolist() if is_multidiscrete else [action_space.n])
             )
-            self._post_process(cfg, fabric, models, is_continuous, actions_dim)
+            self._post_process(self.cfg, fabric, models, is_continuous, actions_dim)
 
     def get_results(self):
         return self.losses_dict

@@ -122,7 +122,7 @@ def test(
     metrics = []
     for metric_config in cfg.metrics:
         assert "class" in metric_config and "name" in metric_config, f"Missing 'class' or 'name' in metric_config: {metric_config}"
-        metric = getattr(sys.modules[__name__], metric_config["class"])(metric_config["name"], **metric_config.get("kwargs", {}))
+        metric = getattr(sys.modules[__name__], metric_config["class"])(cfg, metric_config["name"], **metric_config.get("kwargs", {}))
         metrics.append(metric)
 
     # init vars from config
