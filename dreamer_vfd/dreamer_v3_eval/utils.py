@@ -13,17 +13,25 @@ if TYPE_CHECKING:
     from sheeprl.algos.dreamer_v3.agent import PlayerDV3
 
 
-# def draw_progress_bar(percent, avg_rew, bar_len = 20):
-#     sys.stdout.write("\r")
-#     progress = ""
-#     for i in range(bar_len):
-#         if i < int(bar_len * percent):
-#             progress += "="
-#         else:
-#             progress += " "
-#     # sys.stdout.write("[ %s ] %.2f%%" % (progress, percent * 100))
-#     sys.stdout.write(f"[{progress}] - {percent*100:.2f}% - Avg Rew {avg_rew:.4f}")
-#     sys.stdout.flush()
+def draw_progress_bar(percent: float, avg_rew: float, bar_len: int = 20):
+    """Prints a progress bar to console. Shows some percentage of a process.
+    Re
+
+    Args:
+        percent (_type_): Percentage of process done.
+        avg_rew (_type_): Avg reward to display with percentage done.
+        bar_len (int, optional): _description_. Defaults to 20.
+    """
+    sys.stdout.write("\r")
+    progress = ""
+    for i in range(bar_len):
+        if i < int(bar_len * percent):
+            progress += "="
+        else:
+            progress += " "
+    # sys.stdout.write("[ %s ] %.2f%%" % (progress, percent * 100))
+    sys.stdout.write(f"[{progress}] - {percent*100:.2f}% - Avg Rew {avg_rew:.4f}")
+    sys.stdout.flush()
 
 # @torch.no_grad()
 # def test_one_ep(
@@ -145,6 +153,7 @@ def test(
     # do some one time var init
     device = fabric.device
     player.num_envs = 1
+    episode_rewards = np.zeros((num_eps,), dtype=np.float32)
     # run agent over num_eps
     for i in range(num_eps):
         # store episode index
@@ -191,6 +200,13 @@ def test(
             for metric in metrics:
                 metric.process(fabric, cfg, models, player, env, preprocessed_obs, real_actions, reward, done, info)
 
+        # logging and print info
+        episode_rewards[i] = cumulative_rew
+        if log_level == 1:
+            draw_progress_bar((i + 1) / num_eps, np.mean(episode_rewards[0:i + 1]))
+        elif log_level == 2:
+            fabric.print(f"Test Ep {i}, {((i + 1) / num_eps) * 100:.0f}% - Reward: {cumulative_rew}")
+
         # store metrics
         for metric in metrics:
             value = metric.get_results()
@@ -205,25 +221,9 @@ def test(
     # create checkpoint dataframe
     checkpoint_dataframe = pd.DataFrame(eval_data)
 
-    # TODO: readd progress bar and reward std dev
-    # print info
-    # if log_level == 1:
-        # avg_reward = np.mean(eval_data["Reward"])
-        # draw_progress_bar(((i + 1) / num_eps), avg_reward)
-    # elif log_level == 2:
-    #     fabric.print(f"Test Ep {i}, {((i + 1) / num_eps) * 100:.0f}% - Reward: {cumulative_rew}")
-
-    # if using draw_progress_bar, we have to manually go to the next line
-    # if log_level == 1:
-    #     print()
+    # if using draw_progress_bar, manually go to the next line for nice formatting
+    if log_level == 1:
+        print()
     # permanently close the environment
-
-    # calculate metrics
-    # avg_rew = np.mean(eval_data['Reward'])
-    # std_rew = np.std(eval_data['Reward'])
-    # eval_data['Reward'] = avg_rew
-    # eval_data['Reward Std Dev'] = std_rew
-    # add data to the eval file
-
     env.close()
     return checkpoint_dataframe
