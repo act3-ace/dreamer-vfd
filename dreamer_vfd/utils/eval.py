@@ -23,7 +23,7 @@ def get_seed_paths(exp_path: Path) -> List[Path]:
             exp_seeds.append(Path(os.path.join(exp_path, subdir)))
     return exp_seeds
 
-def get_checkpoint_data(seed_paths: List[str]) -> List[Tuple[int, int, str, bool]]:
+def get_checkpoint_data(seed_paths: List[str]) -> List[Tuple[int, int, Path, bool]]:
     """For each seed directory, find all checkpoint files and their paths in the
     version_0/checkpoint directory. Returns a list containing relevant checkpoint
     data sorted by seed number and checkpoint number.
@@ -32,7 +32,7 @@ def get_checkpoint_data(seed_paths: List[str]) -> List[Tuple[int, int, str, bool
         seed_paths (List[str]): Paths to each seed run of an experiment.
 
     Returns:
-        List[Tuple[int, int, str, bool]]: list of tuples with seed number, ckpt number, ckpt
+        List[Tuple[int, int, Path, bool]]: list of tuples with seed number, ckpt number, ckpt
         path, and bool for final checkpoint or not.
     """
     # init checkpoint path list
@@ -51,7 +51,7 @@ def get_checkpoint_data(seed_paths: List[str]) -> List[Tuple[int, int, str, bool
                 seed_ckpt_list.append((
                     int(seed_dir.name.replace("seed_", "")),
                     int(ckpt_subdir.split("_")[1]),
-                    os.path.join(ckpt_dir, ckpt_subdir),
+                    Path(os.path.join(ckpt_dir, ckpt_subdir)),
                     False
                 ))
         print(f"Found {num_ckpts} checkpoints in {ckpt_dir}.")

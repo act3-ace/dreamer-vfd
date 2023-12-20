@@ -1,47 +1,18 @@
 import abc
-import copy
-import os
-import warnings
-from functools import partial
-from typing import Any, Dict, Sequence
+from typing import Dict, Sequence
 import gymnasium as gym
-import hydra
-import numpy as np
 import torch
-import torch.nn.functional as F
-from lightning.fabric import Fabric
-from lightning.fabric.wrappers import _FabricModule
-from tensordict import TensorDict
-from tensordict.tensordict import TensorDictBase
-from torch import Tensor
+from torch.distributions.utils import logits_to_probs
 from torch.distributions import Bernoulli, Distribution, Independent
-from torch.optim import Optimizer
-from torch.utils.data import BatchSampler
-from torchmetrics import SumMetric
-from sheeprl.algos.dreamer_v3.agent import PlayerDV3, WorldModel, build_models
-from sheeprl.algos.dreamer_v3.loss import reconstruction_loss
-from sheeprl.algos.dreamer_v3.utils import Moments, compute_lambda_values, test
-from sheeprl.data.buffers import AsyncReplayBuffer
-from sheeprl.envs.wrappers import RestartOnException
+from tensordict import TensorDict
+from sheeprl.algos.dreamer_v3.utils import Moments, compute_lambda_values
 from sheeprl.utils.distribution import (
     MSEDistribution,
-    OneHotCategoricalValidateArgs,
     SymlogDistribution,
     TwoHotEncodingDistribution,
 )
-from sheeprl.utils.env import make_env
-from sheeprl.utils.logger import create_tensorboard_logger, get_log_dir
-from sheeprl.utils.metric import MetricAggregator
-from sheeprl.utils.registry import register_algorithm
-from sheeprl.utils.timer import timer
-from sheeprl.utils.utils import polynomial_decay
-
-from tensordict import TensorDict
-from dreamer_vfd.algo.loss import reconstruction_loss
-from torch.distributions.utils import logits_to_probs
-from dreamer_vfd.algo.utils import Moments
 from sheeprl.algos.dreamer_v3.loss import reconstruction_loss as v3_reconstruction_loss
-
+from dreamer_vfd.algo.loss import reconstruction_loss
 
 class Metric(abc.ABC):
     """
@@ -51,11 +22,11 @@ class Metric(abc.ABC):
         name (str): The name of the metric for storage
     """
 
-    def __init__(self, name, **kwargs):
+    def __init__(self, cfg, name, **kwargs):
         self.name = name
 
     @abc.abstractmethod
-    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
@@ -76,6 +47,12 @@ class Metric(abc.ABC):
             data (float | str | dict): the calculated metric for the evaluation episode.
         """
 
+    @abc.abstractmethod
+    def reset(self):
+        """
+        Method responsible for reinitializing any relevant values after an episode.
+        """
+
 
 class ScalarReward(Metric):
     """
@@ -84,11 +61,11 @@ class ScalarReward(Metric):
     Args:
         name (str): The name of the metric for storage
     """
-    def __init__(self, name, **kwargs):
-        super().__init__(name, **kwargs)
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
         self.reward = 0.0
 
-    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
@@ -110,6 +87,9 @@ class ScalarReward(Metric):
     def get_results(self):
         return self.reward
 
+    def reset(self):
+        self.reward = 0.0
+
 
 class LunarLanderSuccessReward(Metric):
     """
@@ -118,11 +98,11 @@ class LunarLanderSuccessReward(Metric):
     Args:
         name (str): The name of the metric for storage
     """
-    def __init__(self, name, **kwargs):
-        super().__init__(name, **kwargs)
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
         self.is_success = False
 
-    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
@@ -145,6 +125,41 @@ class LunarLanderSuccessReward(Metric):
     def get_results(self):
         return self.is_success
 
+    def reset(self):
+        self.is_success = False
+
+
+class ComponentRewards(Metric):
+    """
+    Class that provides a dictionary of the component rewards for an episode.
+
+    Args:
+        cfg (dict): run configuration
+        name (str): The name of the metric for storage
+    """
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+
+        assert 'component_reward_config' in cfg.env, 'No "component_reward_config" in env config.'
+
+        self.reward_names = list(cfg.env['component_reward_config'])
+        self.component_rewards = {
+            k: 0.0 for k in self.reward_names
+        }
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        for rew in self.component_rewards:
+            self.component_rewards[rew] += info[rew]
+
+    def get_results(self):
+        return self.component_rewards
+
+    def reset(self):
+        self.component_rewards = {
+            k: 0.0 for k in self.reward_names
+        }
+
+
 class Losses(Metric):
     """
     Class responsible for calculation of reward model loss for an evaluation episode.
@@ -152,8 +167,8 @@ class Losses(Metric):
     Args:
         name (str): The name of the metric for storage
     """
-    def __init__(self, name, **kwargs):
-        super().__init__(name, **kwargs)
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
 
         self.losses_dict = {}
         self.data = {
@@ -163,11 +178,24 @@ class Losses(Metric):
             "dones" : None,
             "is_first": None
         }
-        self.reward_components = kwargs["reward_components"] if "reward_components" in kwargs else []
+        self.reward_components = list(cfg.env["component_reward_config"]) if "component_reward_config" in cfg.env else []
+        for reward_component in self.reward_components:
+            self.data[reward_component] = None
+        self.cfg = cfg
+
+    def reset(self):
+        self.losses_dict = {}
+        self.data = {
+            "obs": None,
+            "actions": None,
+            "rewards": None,
+            "dones" : None,
+            "is_first": None
+        }
         for reward_component in self.reward_components:
             self.data[reward_component] = None
 
-    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
@@ -223,7 +251,7 @@ class Losses(Metric):
             actions_dim = (
                 action_space.shape if is_continuous else (action_space.nvec.tolist() if is_multidiscrete else [action_space.n])
             )
-            self._post_process(cfg, fabric, models, is_continuous, actions_dim)
+            self._post_process(self.cfg, fabric, models, is_continuous, actions_dim)
 
     def get_results(self):
         return self.losses_dict

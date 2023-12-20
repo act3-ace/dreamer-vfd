@@ -1,28 +1,43 @@
 import sys
-import pandas as pd
 from typing import TYPE_CHECKING, Any, Dict
+import pandas as pd
 import gymnasium as gym
 import numpy as np
 import torch
 from lightning import Fabric
-from dreamer_vfd.dreamer_v3_eval.metrics import ScalarReward, Losses, LunarLanderSuccessReward # pylint: disable=W0406
 from sheeprl.utils.env import make_env
+# pylint: disable=W0406,W0611
+from dreamer_vfd.dreamer_v3_eval.metrics import (
+    ScalarReward,
+    Losses,
+    LunarLanderSuccessReward,
+    ComponentRewards
+)
+
 
 if TYPE_CHECKING:
     from sheeprl.algos.dreamer_v3.agent import PlayerDV3
 
 
-# def draw_progress_bar(percent, avg_rew, bar_len = 20):
-#     sys.stdout.write("\r")
-#     progress = ""
-#     for i in range(bar_len):
-#         if i < int(bar_len * percent):
-#             progress += "="
-#         else:
-#             progress += " "
-#     # sys.stdout.write("[ %s ] %.2f%%" % (progress, percent * 100))
-#     sys.stdout.write(f"[{progress}] - {percent*100:.2f}% - Avg Rew {avg_rew:.4f}")
-#     sys.stdout.flush()
+def draw_progress_bar(percent: float, avg_rew: float, bar_len: int = 20):
+    """Prints a progress bar to console. Shows some percentage of a process.
+    Re
+
+    Args:
+        percent (_type_): Percentage of process done.
+        avg_rew (_type_): Avg reward to display with percentage done.
+        bar_len (int, optional): _description_. Defaults to 20.
+    """
+    sys.stdout.write("\r")
+    progress = ""
+    for i in range(bar_len):
+        if i < int(bar_len * percent):
+            progress += "="
+        else:
+            progress += " "
+    # sys.stdout.write("[ %s ] %.2f%%" % (progress, percent * 100))
+    sys.stdout.write(f"[{progress}] - {percent*100:.2f}% - Avg Rew {avg_rew:.4f}")
+    sys.stdout.flush()
 
 # @torch.no_grad()
 # def test_one_ep(
@@ -113,19 +128,8 @@ def test(
     metrics = []
     for metric_config in cfg.metrics:
         assert "class" in metric_config and "name" in metric_config, f"Missing 'class' or 'name' in metric_config: {metric_config}"
-        metric = getattr(sys.modules[__name__], metric_config["class"])(metric_config["name"], **metric_config.get("kwargs", {}))
+        metric = getattr(sys.modules[__name__], metric_config["class"])(cfg, metric_config["name"], **metric_config.get("kwargs", {}))
         metrics.append(metric)
-
-    # set up data collection
-    eval_data = {
-        "Experiment": [],
-        "Seed": [],
-        "Total Eval Episodes": [],
-        "Checkpoint": [],
-        "Last Checkpoint": [],
-        "Checkpoint Path": [],
-        "Eval Episode Index": [],
-    }
 
     # init vars from config
     log_level = cfg.get('log_level', 1)
@@ -137,6 +141,18 @@ def test(
     if log_level > 0:
         print(f"Evaluation model seed {seed} checkpoint {ckpt_num} for {num_eps} episodes with env seed {env_seed}.")
 
+    # set up data collection
+    eval_data = {
+        "Experiment": [cfg.exp_name] * num_eps,
+        "Seed": [cfg.seed] * num_eps,
+        "Total Eval Episodes": [num_eps] * num_eps,
+        "Checkpoint": [ckpt_num] * num_eps,
+        "Last Checkpoint": [cfg.last_ckpt] * num_eps,
+        "Checkpoint Path": [cfg.checkpoint_path] * num_eps,
+        "Eval Episode Index": [],
+        "Episode Steps": []
+    }
+
     # create the env
     env: gym.Env = make_env(cfg, env_seed, 0, log_dir, f"videos/seed_{seed}/ckpt_{cfg.ckpt_num}/test")()
     # do initial reset with the env seed
@@ -144,18 +160,14 @@ def test(
     # do some one time var init
     device = fabric.device
     player.num_envs = 1
+    episode_rewards = np.zeros((num_eps,), dtype=np.float32)
     # run agent over num_eps
     for i in range(num_eps):
         # store episode index
-        eval_data["Experiment"].append(cfg.exp_name)
-        eval_data["Seed"].append(cfg.seed)
-        eval_data["Total Eval Episodes"].append(num_eps)
-        eval_data["Checkpoint"].append(ckpt_num)
-        eval_data["Last Checkpoint"].append(cfg.last_ckpt)
-        eval_data["Checkpoint Path"].append(cfg.checkpoint_path)
         eval_data["Eval Episode Index"].append(i)
 
         # variable resets
+        steps = 0
         done = False
         cumulative_rew = 0
         next_obs = env.reset()[0]
@@ -171,9 +183,10 @@ def test(
                     preprocessed_obs[k] = v[None, ...].to(device) / 255
                 elif k in cfg.mlp_keys.encoder:
                     preprocessed_obs[k] = v[None, ...].to(device)
-            real_actions = player.get_greedy_action(
+            real_actions = actions = player.get_greedy_action(
                 preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}
             )
+            actions = torch.cat(actions, -1).cpu().numpy()
             if player.actor.is_continuous:
                 real_actions = torch.cat(real_actions, -1).cpu().numpy()
             else:
@@ -185,10 +198,20 @@ def test(
                 next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
             done = done or truncated or cfg.dry_run
             cumulative_rew += reward
+            steps += 1
 
             # process metrics each step
             for metric in metrics:
-                metric.process(fabric, cfg, models, player, env, preprocessed_obs, real_actions, reward, done, info)
+                metric.process(fabric, cfg, models, player, env, preprocessed_obs, actions, reward, done, info)
+
+        # record episode steps metric
+        eval_data["Episode Steps"].append(steps)
+        # logging and print info
+        episode_rewards[i] = cumulative_rew
+        if log_level == 1:
+            draw_progress_bar((i + 1) / num_eps, np.mean(episode_rewards[0:i + 1]))
+        elif log_level == 2:
+            fabric.print(f"Test Ep {i}, {((i + 1) / num_eps) * 100:.0f}% - Reward: {cumulative_rew}")
 
         # store metrics
         for metric in metrics:
@@ -199,29 +222,14 @@ def test(
                     add_metric_to_data_dict(eval_data, name, v)
             else:
                 add_metric_to_data_dict(eval_data, metric.name, value)
+            metric.reset()
 
     # create checkpoint dataframe
     checkpoint_dataframe = pd.DataFrame(eval_data)
 
-    # TODO: readd progress bar and reward std dev
-    # print info
-    # if log_level == 1:
-        # avg_reward = np.mean(eval_data["Reward"])
-        # draw_progress_bar(((i + 1) / num_eps), avg_reward)
-    # elif log_level == 2:
-    #     fabric.print(f"Test Ep {i}, {((i + 1) / num_eps) * 100:.0f}% - Reward: {cumulative_rew}")
-
-    # if using draw_progress_bar, we have to manually go to the next line
-    # if log_level == 1:
-    #     print()
+    # if using draw_progress_bar, manually go to the next line for nice formatting
+    if log_level == 1:
+        print()
     # permanently close the environment
-
-    # calculate metrics
-    # avg_rew = np.mean(eval_data['Reward'])
-    # std_rew = np.std(eval_data['Reward'])
-    # eval_data['Reward'] = avg_rew
-    # eval_data['Reward Std Dev'] = std_rew
-    # add data to the eval file
-
     env.close()
     return checkpoint_dataframe
