@@ -1,6 +1,14 @@
+"""
+Module for executing plotting of eval data.
+"""
+import os
+
+import hydra
+import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import numpy as np
+from omegaconf import DictConfig, OmegaConf
+
 
 def load_data(pickle_file):
     return pd.read_pickle(pickle_file)
@@ -69,6 +77,73 @@ def augment_data_with_noise(df, seed_column, noise_level=0.2, new_seed_values=[4
     # augmented_df = df.append(augmented_rows, ignore_index=True)
     augmented_df = pd.concat([df, pd.DataFrame(augmented_rows)], ignore_index=True)
     return augmented_df
+
+
+@hydra.main(version_base="1.13", config_path="../configs", config_name="plot")
+def plot_data(cfg: DictConfig):
+    """Plotting function for Dreamer V3/VFD Experiments
+
+    Args:
+        cfg (DictConfig): plot configuration
+    """
+    # load in data frames and store in data info list
+    data_info = OmegaConf.to_container(cfg.exp_pickle_files)
+    for info in data_info:
+        # make sure data exists
+        assert os.path.exists(info['path']), f"{info['path']} does not exist."
+        # load in data
+        info['data'] = pd.read_pickle(info['path'])
+
+    # iterate over plots to create
+    for plot in cfg.plots:
+        # TODO add bar graph of best agents, skipping for now
+        if plot.x_axis == 'best agent':
+            continue
+        # get the number of lines we are going to plot
+        num_lines = sum(len(di['data']['Experiment'].unique()) for di in data_info)
+        # initialzie plot vars
+        colormap = plt.get_cmap('jet')
+        colors = colormap(np.linspace(0, 1, num_lines))
+        plt.figure()
+
+        # iterate over dataframes to extract data and init vars for that
+        line_num = 0  # need this to keep track of colors
+        for info in data_info:
+            # get the num of experiments in this dataframe
+            exp_names = info['data']['Experiment'].unique()
+            # for each exp in the dataframe, get plotting info
+            for exp_name in exp_names:
+                # form the legend name
+                legend_name = f"{info['legend_name']}.{exp_name}" if 'legend_name' in info else exp_name
+                add_legend = False if 'legend_name' not in info and len(exp_names) < 2 else True
+                # extract the data for that exp, it will be by episode
+                exp_data = info['data'][info['data']['Experiment'] == exp_name]
+                mean = exp_data.groupby(plot.x_axis)[plot.y_axis].mean()
+                std = exp_data.groupby(plot.x_axis)[plot.y_axis].std()
+                lower_percentile = exp_data.groupby(plot.x_axis)[plot.y_axis].apply(lambda x: np.percentile(x, 25))
+                upper_percentile = exp_data.groupby(plot.x_axis)[plot.y_axis].apply(lambda x: np.percentile(x, 75))
+                plt.plot(mean.index, mean.values, label=legend_name, color=colors[line_num])
+                pt = plot.get('plot_type', 'std')
+                if pt == 'std':
+                    lower_bound = mean - std
+                    upper_bound = mean + std
+                elif pt == 'iqr':
+                    lower_bound = lower_percentile
+                    upper_bound = upper_percentile
+                elif pt == 'mean':
+                    continue
+                else:
+                    raise ValueError("Invalid plot_type. Choose 'iqr', 'std', or 'mean.'")
+                plt.fill_between(mean.index, lower_bound, upper_bound, color=colors[line_num], alpha=0.3)
+                line_num += 1
+        # add labels, title, legend and save fig
+        plt.xlabel(plot.x_axis)
+        # plt.ylabel(y_axis)  # removed since it is taken care of in title now
+        plt.title(plot.name)
+        if add_legend:
+            plt.legend()
+        plt.savefig(os.path.join(cfg.output_path, plot.file_name))
+
 
 if __name__ == "__main__":
     # Define data location and desired variables to plot

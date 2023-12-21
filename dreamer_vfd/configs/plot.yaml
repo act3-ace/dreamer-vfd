@@ -1,0 +1,19 @@
+exp_pickle_files:
+  - path: /home/jsaurine/git/dreamer-vfd/logs/runs/dreamer_v3/four-room-v0/ds_8_ss_8_bs_32_sl_32_te_5/eval_data.pkl
+    legend_name: Dreamer V3
+  - path: /home/jsaurine/git/dreamer-vfd/logs/runs/dreamer_vfd/four-room-v0/ds_8_ss_8_bs_32_sl_32_te_5/eval_data.pkl
+    legend_name: Dreamer VFD
+
+output_path: /home/jsaurine/git/dreamer-vfd/logs/runs/
+
+plots:
+  - name: Total Reward
+    x_axis: Checkpoint
+    y_axis: scalar reward
+    plot_type: std
+    file_name: four_room_v3_vfd_total_reward.png
+  - name: Best Agent Total Reward
+    x_axis: best agent
+    y_axis: scalar reward
+    plot_type: std
+    file_name: four_room_v3_vfd_best_agent_total_reward.png
