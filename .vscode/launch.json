@@ -67,6 +67,17 @@
             // change experiment_path in eval config
             "console": "integratedTerminal",
             "justMyCode": false
-        }
+        },
+        {
+            "name": "DV3/DVFD Plot",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "program": "dreamer_vfd_plot.py",
+            // change experiment_path in eval config
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
     ]
 }
