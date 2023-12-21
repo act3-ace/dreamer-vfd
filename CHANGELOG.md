@@ -1,3 +1,11 @@
+# [1.4.0](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.3.1...v1.4.0) (2023-12-21)
+
+
+### Features
+
+* **plot.py, dreamer_vfd_plot.py:** add additional plotting functionality ([34185c1](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/34185c1240b2b86048f768ed4511d332ff61b30f))
+* **plot.py:** add violin plots of best agents by diff metrics ([0d0cdc7](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/0d0cdc7a3cd8402313af989f07e03073d3611939))
+
 ## [1.3.1](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.3.0...v1.3.1) (2023-12-20)
 
 
