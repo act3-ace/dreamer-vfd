@@ -2,6 +2,7 @@
 Module for executing plotting of eval data.
 """
 import os
+from typing import List, Dict
 
 import hydra
 import numpy as np
@@ -96,54 +97,120 @@ def plot_data(cfg: DictConfig):
 
     # iterate over plots to create
     for plot in cfg.plots:
-        # TODO add bar graph of best agents, skipping for now
+        plot_args = [plot, data_info, os.path.join(cfg.output_path, plot.file_name)]
         if plot.x_axis == 'best agent':
-            continue
-        # get the number of lines we are going to plot
-        num_lines = sum(len(di['data']['Experiment'].unique()) for di in data_info)
-        # initialzie plot vars
-        colormap = plt.get_cmap('jet')
-        colors = colormap(np.linspace(0, 1, num_lines))
-        plt.figure()
+            violin_plot(*plot_args)
+        else:
+            plot_line_graph(*plot_args)
 
-        # iterate over dataframes to extract data and init vars for that
-        line_num = 0  # need this to keep track of colors
-        for info in data_info:
-            # get the num of experiments in this dataframe
-            exp_names = info['data']['Experiment'].unique()
-            # for each exp in the dataframe, get plotting info
-            for exp_name in exp_names:
-                # form the legend name
+def violin_plot(plot: DictConfig, data_infos: List[Dict], output_path: str):
+    """Creates and saves a violin plot of the best agent according to the plot configuration.
+
+    Args:
+        plot (DictConfig): config of the plot with title, axes
+        data_infos (List[Dict]): list of dictionaries containing info of pickle files
+        output_path (str): absolute path of graph ong
+    """
+    # get number of items to plot
+    num_items = sum(len(di['data']['Experiment'].unique()) for di in data_infos)
+    # iterate over dataframes to extract data and init vars for that
+    data = []
+    labels = []
+    ckpts = []
+    seeds = []
+    for info in data_infos:
+        # get the num of experiments in this dataframe
+        exp_names = info['data']['Experiment'].unique()
+        # for each exp in the dataframe, get plotting info
+        for exp_name in exp_names:
+            # form the legend name
+            if len(exp_names) < 2:
+                legend_name = info['legend_name'] if 'legend_name' in info else exp_name
+            else:
                 legend_name = f"{info['legend_name']}.{exp_name}" if 'legend_name' in info else exp_name
-                add_legend = False if 'legend_name' not in info and len(exp_names) < 2 else True
-                # extract the data for that exp, it will be by episode
-                exp_data = info['data'][info['data']['Experiment'] == exp_name]
-                mean = exp_data.groupby(plot.x_axis)[plot.y_axis].mean()
-                std = exp_data.groupby(plot.x_axis)[plot.y_axis].std()
-                lower_percentile = exp_data.groupby(plot.x_axis)[plot.y_axis].apply(lambda x: np.percentile(x, 25))
-                upper_percentile = exp_data.groupby(plot.x_axis)[plot.y_axis].apply(lambda x: np.percentile(x, 75))
-                plt.plot(mean.index, mean.values, label=legend_name, color=colors[line_num])
-                pt = plot.get('plot_type', 'std')
-                if pt == 'std':
-                    lower_bound = mean - std
-                    upper_bound = mean + std
-                elif pt == 'iqr':
-                    lower_bound = lower_percentile
-                    upper_bound = upper_percentile
-                elif pt == 'mean':
-                    continue
-                else:
-                    raise ValueError("Invalid plot_type. Choose 'iqr', 'std', or 'mean.'")
-                plt.fill_between(mean.index, lower_bound, upper_bound, color=colors[line_num], alpha=0.3)
-                line_num += 1
-        # add labels, title, legend and save fig
-        plt.xlabel(plot.x_axis)
-        # plt.ylabel(y_axis)  # removed since it is taken care of in title now
-        plt.title(plot.name)
-        if add_legend:
-            plt.legend()
-        plt.savefig(os.path.join(cfg.output_path, plot.file_name))
+            add_legend = False if 'legend_name' not in info and len(exp_names) < 2 else True
+            # extract the data for that exp, it will be by episode
+            exp_data = info['data'][info['data']['Experiment'] == exp_name]
+            # get the row of the mean of the best metric to determine best agent by, use y_axis by default
+            method = plot.get('method', 'max')
+            if method == 'max':
+                best_metric_ckpt, best_metric_seed = exp_data.groupby(
+                    ['Checkpoint', 'Seed'])[plot.get('best_metric', plot.y_axis)].mean().idxmax()
+            elif method == 'min':
+                best_metric_ckpt, best_metric_seed = exp_data.groupby(
+                    ['Checkpoint', 'Seed'])[plot.get('best_metric', plot.y_axis)].mean().idxmin()
+            best_agent_rows = exp_data.loc[
+                (
+                    exp_data['Checkpoint'] == best_metric_ckpt
+                ) &
+                (
+                    exp_data['Seed'] == best_metric_seed
+                )
+            ]
+            data.append(best_agent_rows[plot.y_axis].to_numpy())
+            labels.append(f"{legend_name}\nCkpt {best_metric_ckpt}\nSeed {best_metric_seed}")
+            ckpts.append(best_metric_ckpt)
+            seeds.append(best_metric_seed)
+    axs = plt.subplot()
+    axs.violinplot(data, showmeans=True, showextrema=True)
+    axs.set_xticks([i + 1 for i in range(len(labels))], labels)
+    axs.set_title(plot.name)
+    plt.savefig(output_path)
+    plt.close()
 
+def plot_line_graph(plot: DictConfig, data_infos: List[Dict], output_path: str):
+    """Plots a line graph.
+
+    Args:
+        plot (DictConfig): config of the plot with title, axes
+        data_infos (List[Dict]): list of dictionaries containing info of pickle files
+        output_path (str): abosulte path of graph png
+    """
+    # get the number of lines we are going to plot
+    num_lines = sum(len(di['data']['Experiment'].unique()) for di in data_infos)
+    # initialzie plot vars
+    colormap = plt.get_cmap('jet')
+    colors = colormap(np.linspace(0, 1, num_lines))
+    plt.figure()
+
+    # iterate over dataframes to extract data and init vars for that
+    line_num = 0  # need this to keep track of colors
+    for info in data_infos:
+        # get the num of experiments in this dataframe
+        exp_names = info['data']['Experiment'].unique()
+        # for each exp in the dataframe, get plotting info
+        for exp_name in exp_names:
+            # form the legend name
+            legend_name = f"{info['legend_name']}.{exp_name}" if 'legend_name' in info else exp_name
+            add_legend = False if 'legend_name' not in info and len(exp_names) < 2 else True
+            # extract the data for that exp, it will be by episode
+            exp_data = info['data'][info['data']['Experiment'] == exp_name].groupby(plot.x_axis)
+            mean = exp_data[plot.y_axis].mean()
+            std = exp_data[plot.y_axis].std()
+            lower_percentile = exp_data[plot.y_axis].apply(lambda x: np.percentile(x, 25))
+            upper_percentile = exp_data[plot.y_axis].apply(lambda x: np.percentile(x, 75))
+            plt.plot(mean.index, mean.values, label=legend_name, color=colors[line_num])
+            pt = plot.get('plot_type', 'std')
+            if pt == 'std':
+                lower_bound = mean - std
+                upper_bound = mean + std
+            elif pt == 'iqr':
+                lower_bound = lower_percentile
+                upper_bound = upper_percentile
+            elif pt == 'mean':
+                continue
+            else:
+                raise ValueError("Invalid plot_type. Choose 'iqr', 'std', or 'mean.'")
+            plt.fill_between(mean.index, lower_bound, upper_bound, color=colors[line_num], alpha=0.3)
+            line_num += 1
+    # add labels, title, legend and save fig
+    plt.xlabel(plot.x_axis)
+    # plt.ylabel(y_axis)  # removed since it is taken care of in title now
+    plt.title(plot.name)
+    if add_legend:
+        plt.legend()
+    plt.savefig(output_path)
+    plt.close()
 
 if __name__ == "__main__":
     # Define data location and desired variables to plot
