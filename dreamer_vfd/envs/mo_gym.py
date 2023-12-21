@@ -50,7 +50,7 @@ class MOGymWrapper(gym.Wrapper):
             info[k] = reward[v['index']] * v.get(scale_key, 1.0)
 
         # set reward to actual reward
-        reward = info['original_reward']
+        reward = info.get('original_reward', sum(reward))
 
         return obs, reward, terminated, truncated, info
 
