@@ -7,6 +7,12 @@ buildkitd.toml
 reg_with_tags.txt
 tags.txt
 
+# Mujoco log
+MUJOCO_LOG.TXT
+
+# Hydra eval output
+outputs/
+
 # Distribution / packaging
 .Python
 build/
