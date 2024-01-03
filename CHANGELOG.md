@@ -1,3 +1,30 @@
+# [1.4.0](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.3.1...v1.4.0) (2023-12-21)
+
+
+### Features
+
+* **plot.py, dreamer_vfd_plot.py:** add additional plotting functionality ([34185c1](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/34185c1240b2b86048f768ed4511d332ff61b30f))
+* **plot.py:** add violin plots of best agents by diff metrics ([0d0cdc7](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/0d0cdc7a3cd8402313af989f07e03073d3611939))
+
+## [1.3.1](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.3.0...v1.3.1) (2023-12-20)
+
+
+### Bug Fixes
+
+* **dreamer_v3_eval.py, eval.py:** fix loading of previous ckpts and removal from ckpts to run ([98196b2](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/98196b2af61d5ca013598fde3c9e694e8363a3c2))
+* **dreamer_v3_eval.py:** clean up DF indices ([440c579](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/440c57989bb1f7cdf379933efee9894a5df51634))
+* **dreamer_v3_eval.py:** fix Last Checkpoint column being None for first checkpoint ([23d9386](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/23d9386dd4c26890fc30062691c955e67c222219))
+* **dreamer_v3_eval.py:** save dataframe every ckpt ([dd969af](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/dd969af9388d935b377afe9f26b9408cedd6ae7a))
+* **metrics.py, utils.py:** add metric reset ([a3ef7ef](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/a3ef7efb4c5a9223ba51dff6e0b1e22ae64ee052))
+* **metrics.py:** add cfg to Metrics init and get reward components from cfg in Losses ([2353ea2](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/2353ea26150e22ec97bf15c2d0c4840518e9d154))
+* **metrics.py:** add component rewards eval metric ([168b6d5](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/168b6d5dc6ac270e785142053ee1c8ba28024671))
+* **metrics.py:** clean up imports ([0cef2ef](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/0cef2ef344a9e4af0f6d5f405798bfaff1c9df7a))
+* **metrics.py:** minor import organization ([a6a92ec](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/a6a92ecf216a34d5671d06522664876a1108de08))
+* **utils.py:** add progress bar and logging back ([2c46d1b](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/2c46d1bdebd137e3d3980fa67e62998b8659f326))
+* **utils.py:** pass one hot encoded actions to metrics ([403514e](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/403514eeb28d60c9034bf99944082daa6b3390da))
+* **utils.py:** remove line causing a batch size error ([b142ec6](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/b142ec69ff51613e2dbb4c8d6f2d05cfb0f8bbe3))
+* **utils.py:** reorder imports ([0dc27a0](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/0dc27a0dc146bdb92403ebd8ccaee660548979d4))
+
 # [1.3.0](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.2.0...v1.3.0) (2023-12-19)
 
 

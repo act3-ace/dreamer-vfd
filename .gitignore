@@ -2,6 +2,9 @@
 *.pyc
 __pycache__
 
+# Hydra plotting config outputs
+outputs
+
 # Image files
 buildkitd.toml
 reg_with_tags.txt
