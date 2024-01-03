@@ -160,7 +160,6 @@ class ComponentRewards(Metric):
         }
 
 
-
 class FourRoomsSuccessReward(Metric):
     """
     Class responsible for the calculation of a successful landing in the Four Room environment.
@@ -194,6 +193,9 @@ class FourRoomsSuccessReward(Metric):
 
     def get_results(self):
         return self.is_success
+
+    def reset(self):
+        self.is_success = False
 
 
 class Losses(Metric):
