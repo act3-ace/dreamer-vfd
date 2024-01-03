@@ -13,9 +13,6 @@ tags.txt
 # Mujoco log
 MUJOCO_LOG.TXT
 
-# Hydra eval output
-outputs/
-
 # Distribution / packaging
 .Python
 build/
