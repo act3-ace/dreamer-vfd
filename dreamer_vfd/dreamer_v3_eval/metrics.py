@@ -167,11 +167,11 @@ class FourRoomsSuccessReward(Metric):
     Args:
         name (str): The name of the metric for storage
     """
-    def __init__(self, name, **kwargs):
-        super().__init__(name, **kwargs)
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
         self.is_success = False
 
-    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         """
         Method responsible for the collection and processing of evaluation episode data.
 
