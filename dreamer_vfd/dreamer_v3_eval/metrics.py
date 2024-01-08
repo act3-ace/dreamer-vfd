@@ -1,6 +1,7 @@
 import abc
 from typing import Dict, Sequence
 import gymnasium as gym
+import numpy as np
 import torch
 from torch.distributions.utils import logits_to_probs
 from torch.distributions import Bernoulli, Distribution, Independent
@@ -159,6 +160,118 @@ class ComponentRewards(Metric):
             k: 0.0 for k in self.reward_names
         }
 
+
+class RewardAccuracy(Metric):
+    """
+    Class that provides a dictionary of the average accuracy for reward predictions by the reward
+    model.
+
+    Args:
+        cfg (dict): run configuration
+        name (str): The name of the metric for storage
+    """
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+
+        self.cfg = cfg
+
+        assert 'component_reward_config' in cfg.env, 'No "component_reward_config" in env config.'
+
+        self.reward_names = list(self.cfg.env['component_reward_config'])
+        self.rewards = {
+            k: [] for k in self.reward_names
+        }
+        self.rewards.update({'original_rewards': []})
+        self.predicted_rewards = {
+            k: [] for k in self.reward_names
+        }
+        self.predicted_rewards.update({'original_rewards': []})
+
+        # init vars used for reward prediction calculations
+        self.posterior = torch.zeros(
+            1, 1, cfg.algo.world_model.stochastic_size, cfg.algo.world_model.discrete_size
+        )
+        self.recurrent_state = torch.zeros(
+            1, 1, cfg.algo.world_model.recurrent_model.recurrent_state_size
+        )
+        self.is_first = True
+        self.latent_states = []
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """Predict the component rewards from the reward model"""
+        ### Add the real rewards from the env
+        for rew in self.rewards:
+            # get components from info, if 'original_reward' not in info, use the reward arg
+            # assumes all components WILL BE in info and only 'original_reward' may not
+            self.rewards[rew].append(info.get(rew, reward))
+
+        ### Calculate the reward prediction distributions
+        # get the embedded obs, from the encoder
+        embedded_obs = models['world_model'].encoder(obs)
+        device = embedded_obs.device
+
+        # calculate the new recurrent_state and posterior
+        self.recurrent_state, self.posterior, _, _, _ = models['world_model'].rssm.dynamic(
+            self.posterior.to(device),
+            self.recurrent_state.to(device),
+            torch.Tensor(actions).to(device),
+            embedded_obs,
+            self.is_first
+        )
+        self.is_first = False
+        # calculate component reward logits
+        decomposed_reward_logits = models['world_model'].reward_model(
+            torch.cat((self.posterior.view(*self.posterior.shape[:-2], -1), self.recurrent_state), -1)
+        )
+        # calc component reward dist
+        decomposed_reward_dists = {
+            k: TwoHotEncodingDistribution(v, dims=1) for k, v in decomposed_reward_logits.items()
+        }
+
+        ### Get the "accuracy" from the real rewards and distributions
+        # softmax(logits) = probs
+        # Option 1: mean func - symexp(sum(probs*bins))
+        # Option 2: symexp(bins value at indx of max probs)
+        # verify the log_probs method is == probs
+        for rew_key, rew_dist in decomposed_reward_dists.items():
+            self.predicted_rewards[rew_key].append(rew_dist.mean.item())
+
+    def get_results(self):
+        # init return dict
+        reward_acc_avg = {}
+        # get the differences b/w the rewards and predicted rewards
+        for rew_key in self.predicted_rewards:
+            difference = np.array(self.rewards[rew_key]) - np.array(self.predicted_rewards[rew_key])
+            # difference_avg = self._moving_average(self.rewards[rew_key]) - self._moving_average(self.predicted_rewards[rew_key])
+            reward_acc_avg[f"{rew_key}_diff_avg"] = np.mean(difference)
+            reward_acc_avg[f"{rew_key}_diff_std"] = np.std(difference)
+
+        return reward_acc_avg
+
+    def reset(self):
+        self.posterior = torch.zeros(
+            1, 1, self.cfg.algo.world_model.stochastic_size, self.cfg.algo.world_model.discrete_size
+        )
+        self.recurrent_state = torch.zeros(
+            1, 1, self.cfg.algo.world_model.recurrent_model.recurrent_state_size
+        )
+        self.is_first = True
+        self.latent_states = []
+        self.rewards = {
+            k: [] for k in self.reward_names
+        }
+        self.rewards.update({'original_rewards': []})
+        self.predicted_rewards = {
+            k: [] for k in self.reward_names
+        }
+        self.predicted_rewards.update({'original_rewards': []})
+
+    def _moving_average(self, rewards, frame=3):
+        if not rewards or frame <= 0:
+            return []
+
+        averages = [np.mean(rewards[i:i+frame]) for i in range(len(rewards) - frame + 1)]
+        return np.array(averages)
 
 class FourRoomsSuccessReward(Metric):
     """

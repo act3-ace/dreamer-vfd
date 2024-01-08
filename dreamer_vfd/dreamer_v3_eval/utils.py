@@ -11,7 +11,9 @@ from dreamer_vfd.dreamer_v3_eval.metrics import (
     ScalarReward,
     Losses,
     LunarLanderSuccessReward,
-    ComponentRewards
+    ComponentRewards,
+    FourRoomsSuccessReward,
+    RewardAccuracy
 )
 
 
@@ -202,7 +204,7 @@ def test(
 
             # process metrics each step
             for metric in metrics:
-                metric.process(fabric, cfg, models, player, env, preprocessed_obs, actions, reward, done, info)
+                metric.process(fabric, models, player, env, preprocessed_obs, actions, reward, done, info)
 
         # record episode steps metric
         eval_data["Episode Steps"].append(steps)
