@@ -6,12 +6,12 @@ defaults:
   - _self_
 
 # Experiment
-exp_name: "du_256_ts_500k_te_8"
+exp_name: "ds_32_ss_32_bs_32_sl_32_te_8"
 run_name: ${exp_name}/seed_${seed}
 seed: 5
 per_rank_batch_size: 32
 per_rank_sequence_length: 32
-total_steps: 500000
+total_steps: 1000000
 mlp_keys:
   encoder:
     - obs
@@ -27,7 +27,7 @@ env:
 
 # Checkpoint
 checkpoint:
-  every: 5000
+  every: 10000
 
 # Buffer
 buffer:
@@ -42,6 +42,8 @@ algo:
   dense_units: 256
   mlp_layers: 2
   world_model:
+    discrete_size: 32
+    stochastic_size: 32
     encoder:
       cnn_channels_multiplier: 32
     recurrent_model:
@@ -53,4 +55,4 @@ algo:
 
 # Metric
 metric:
-  log_every: 500
+  log_every: 1000
