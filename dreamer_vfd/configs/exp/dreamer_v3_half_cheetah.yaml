@@ -1,14 +1,14 @@
 # @package _global_
 
 defaults:
-  - dreamer_v3_opt
+  - dreamer_v3
   - override /env: scalar_mo_half_cheetah
   - _self_
 
 # Experiment
 exp_name: "ds_32_ss_32"
 run_name: ${exp_name}/seed_${seed}
-seed: 25
+seed: 5
 per_rank_batch_size: 32
 per_rank_sequence_length: 32
 total_steps: 1000000

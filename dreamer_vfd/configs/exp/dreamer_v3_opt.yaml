@@ -1,7 +1,0 @@
-defaults:
-  - dreamer_v3
-  - _self_
-
-hydra:
-  run:
-    dir: /opt/data/dreamer_vfd/${root_dir}/${run_name}
