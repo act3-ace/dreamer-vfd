@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "dreamer-vfd"
-version = "1.4.1-beta.1"
+version = "1.4.1-beta.2"
 description = "Combining Value Function Decomposition with DreamerV3."
 authors = [
     "John McCarroll <jtm5356@rit.edu>",

@@ -1,3 +1,10 @@
+## [1.4.1-beta.2](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.4.1-beta.1...v1.4.1-beta.2) (2024-1-11)
+
+
+### Bug Fixes
+
+* **.gitlab-ci.yml:** clean up ci/cd file ([25b3683](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/25b3683c876ce456260fc3118a82e01f48b7daa9))
+
 ## [1.4.1-beta.1](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.4.0...v1.4.1-beta.1) (2024-01-11)
 
 
