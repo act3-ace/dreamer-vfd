@@ -13,7 +13,7 @@ from dreamer_vfd.dreamer_v3_eval.metrics import (
     LunarLanderSuccessReward,
     ComponentRewards,
     FourRoomsSuccessReward,
-    RewardAccuracy
+    PredictionAccuracy
 )
 
 
