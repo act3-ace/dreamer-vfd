@@ -95,6 +95,9 @@ def plot_data(cfg: DictConfig):
         # load in data
         info['data'] = pd.read_pickle(info['path'])
 
+    # make plot dir if it doesn't exist
+    os.makedirs(cfg.output_path, exist_ok=True)
+
     # iterate over plots to create
     for plot in cfg.plots:
         plot_args = [plot, data_info, os.path.join(cfg.output_path, plot.file_name)]
