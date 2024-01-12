@@ -1,17 +1,17 @@
 # @package _global_
 
 defaults:
-  - dreamer_v3_opt
+  - dreamer_v3
   - override /env: scalar_mo_half_cheetah
   - _self_
 
 # Experiment
-exp_name: "ds_8_ss_8_bs_32_sl_32_te_5"
+exp_name: "ds_32_ss_32"
 run_name: ${exp_name}/seed_${seed}
 seed: 5
 per_rank_batch_size: 32
 per_rank_sequence_length: 32
-total_steps: 500000
+total_steps: 1000000
 mlp_keys:
   encoder:
     - obs
@@ -27,7 +27,7 @@ env:
 
 # Checkpoint
 checkpoint:
-  every: 5000
+  every: 10000
 
 # Buffer
 buffer:
@@ -39,19 +39,19 @@ buffer:
 algo:
   learning_starts: 10000
   train_every: 5
-  dense_units: 256
+  dense_units: 512
   mlp_layers: 2
   world_model:
-    discrete_size: 8
-    stochastic_size: 8
+    discrete_size: 32
+    stochastic_size: 32
     encoder:
       cnn_channels_multiplier: 32
     recurrent_model:
-      recurrent_state_size: 256
+      recurrent_state_size: 512
     transition_model:
-      hidden_size: 256
+      hidden_size: 512
     representation_model:
-      hidden_size: 256
+      hidden_size: 512
   # actor:
   #   min_std: 0.03
   # player:
@@ -62,4 +62,4 @@ algo:
 
 # Metric
 metric:
-  log_every: 500
+  log_every: 1000

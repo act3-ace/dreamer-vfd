@@ -6,12 +6,12 @@ defaults:
   - _self_
 
 # Experiment
-exp_name: "ds_8_ss_8_bs_32_sl_32_te_5"
+exp_name: "ds_32_ss_32"
 run_name: ${exp_name}/seed_${seed}
 seed: 5
 per_rank_batch_size: 32
 per_rank_sequence_length: 32
-total_steps: 500000
+total_steps: 1000000
 mlp_keys:
   encoder:
     - obs
@@ -27,7 +27,7 @@ env:
 
 # Checkpoint
 checkpoint:
-  every: 5000
+  every: 10000
 
 # Buffer
 buffer:
@@ -37,27 +37,27 @@ buffer:
 
 # Algorithm
 algo:
-  learning_starts: 2000
+  learning_starts: 200
   train_every: 5
-  dense_units: 256
+  dense_units: 512
   mlp_layers: 2
   world_model:
-    discrete_size: 8
-    stochastic_size: 8
+    discrete_size: 32
+    stochastic_size: 32
     encoder:
       cnn_channels_multiplier: 32
     recurrent_model:
-      recurrent_state_size: 256
+      recurrent_state_size: 512
     transition_model:
-      hidden_size: 256
+      hidden_size: 512
     representation_model:
-      hidden_size: 256
-  # Reward model
-  reward_model:
-    # keys for the higher level model
-    separate_mlps: False # MLP for each component or not
-    original_rewards: True # have an MLP for the scalar reward
-    reward_loss_scale: num_rewards # none, num_rewards, float
+      hidden_size: 512
+    # Reward model
+    reward_model:
+      # keys for the higher level model
+      separate_mlps: False # MLP for each component or not
+      original_rewards: True # have an MLP for the scalar reward
+      reward_loss_scale: num_rewards # none, num_rewards, float
   # Critic
   critic:
     # keys for the higher level model
@@ -67,4 +67,4 @@ algo:
 
 # Metric
 metric:
-  log_every: 500
+  log_every: 1000
