@@ -1,3 +1,10 @@
+## [1.4.1-beta.3](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.4.1-beta.2...v1.4.1-beta.3) (2024-1-16)
+
+
+### Bug Fixes
+
+* **Dockerfile:** update ace-dt version ([4c61207](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/4c61207143f12d09183fe1b14b4e3c3dec27ab23))
+
 ## [1.4.1-beta.2](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.4.1-beta.1...v1.4.1-beta.2) (2024-1-11)
 
 
