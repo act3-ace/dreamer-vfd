@@ -60,7 +60,11 @@ class LunarLanderVisualizer(Visualizor):
             ax_annot.axis('off')
 
             # Function to add annotations in the annotation panel
-            def add_annotation(data_list, y_pos, color_iter):
+            def add_annotation(data_list, y_pos, color_iter, label):
+                # Label section of text
+                ax_annot.text(0.1, y_pos, f"{label}", fontsize=9, color="black")
+                y_pos -= 0.05
+
                 if i < len(data_list):
                     for key, value in data_list[i].items():
                         # Check if value is an array and format appropriately
@@ -73,16 +77,16 @@ class LunarLanderVisualizer(Visualizor):
 
             y_pos = 0.95  # Start at the top of the annotation panel
             color_iter = itertools.cycle(color_cycle)  # Reset color iterator for each frame
-            y_pos = add_annotation(imagined_actions, y_pos, color_iter)
-            y_pos = add_annotation(imagined_rewards, y_pos, color_iter)
-            add_annotation(imagined_values, y_pos, color_iter)
+            y_pos = add_annotation(imagined_actions, y_pos, color_iter, "ACTIONS")
+            y_pos = add_annotation(imagined_rewards, y_pos, color_iter, "REWARDS")
+            add_annotation(imagined_values, y_pos, color_iter, "VALUES")
 
         def animate(i):
             ax_img.imshow(frames[i])
             annotate_frame(i)
 
         anim = animation.FuncAnimation(fig, animate, frames=len(frames), interval=50)
-        anim.save(path + filename, writer='imagemagick', fps=60)
+        anim.save(path + filename, writer='imagemagick', fps=2)
         plt.close(fig)
 
     def visualize(self, imagined_observations, imagined_actions, imagined_rewards, imagined_values, **kwargs):
