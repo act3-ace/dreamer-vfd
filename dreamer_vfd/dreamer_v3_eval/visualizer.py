@@ -5,6 +5,8 @@ import gymnasium as gym
 from gymnasium.envs.box2d.lunar_lander import VIEWPORT_W, VIEWPORT_H, SCALE, LEG_DOWN, FPS, LEG_AWAY
 from Box2D import b2Vec2
 import pickle
+import itertools
+import numpy as np
 
 # TODO: convert to correct env
 import mo_gymnasium
@@ -36,24 +38,44 @@ class LunarLanderVisualizer(Visualizor):
         ax_annot.set_ylim(0, 1)
 
         def annotate_frame(i):
+            # Define a list of colors to cycle through
+            colors = [
+                'red',
+                'green',
+                'blue',
+                'cyan',
+                'magenta',
+                'gold',
+                'orange',
+                'purple',
+                'brown',
+                'crimson',
+                'lime',
+                'navy'
+            ]
+            color_cycle = itertools.cycle(colors)
+
             # Clear previous annotations
             ax_annot.clear()
             ax_annot.axis('off')
 
             # Function to add annotations in the annotation panel
-            def add_annotation(data_dict, y_pos):
-                for key, value in data_dict.items():
-                    ax_annot.text(0.1, y_pos, f"{key}: {value:.2f}", fontsize=9)
-                    y_pos -= 0.05
+            def add_annotation(data_list, y_pos, color_iter):
+                if i < len(data_list):
+                    for key, value in data_list[i].items():
+                        # Check if value is an array and format appropriately
+                        if isinstance(value, np.ndarray) and value.size == 1:
+                            value = value.item()  # Convert single-value array to scalar
+                        color = next(color_iter)
+                        ax_annot.text(0.1, y_pos, f"{key}: {value:.2f}", fontsize=9, color=color)
+                        y_pos -= 0.05
                 return y_pos
 
             y_pos = 0.95  # Start at the top of the annotation panel
-            if i < len(imagined_actions):
-                y_pos = add_annotation(imagined_actions[i], y_pos)
-            if i < len(imagined_rewards):
-                y_pos = add_annotation(imagined_rewards[i], y_pos)
-            if i < len(imagined_values):
-                add_annotation(imagined_values[i], y_pos)
+            color_iter = itertools.cycle(color_cycle)  # Reset color iterator for each frame
+            y_pos = add_annotation(imagined_actions, y_pos, color_iter)
+            y_pos = add_annotation(imagined_rewards, y_pos, color_iter)
+            add_annotation(imagined_values, y_pos, color_iter)
 
         def animate(i):
             ax_img.imshow(frames[i])
@@ -140,7 +162,8 @@ def load_pickle_file(file_path):
 
 
 if __name__ == "__main__":
-    pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/2024-01-16_16-38-53_default_5/eval_data.pkl'
+    # pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/2024-01-16_16-38-53_default_5/eval_data.pkl'
+    pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/pretrained/du_256_ts_500k_te_8/eval_data.pkl'
     data = load_pickle_file(pickle_file_path)
     visualizor = LunarLanderVisualizer()
     # Visualize one of the evaluation episodes
