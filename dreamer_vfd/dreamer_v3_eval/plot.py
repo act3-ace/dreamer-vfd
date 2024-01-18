@@ -194,8 +194,8 @@ def plot_line_graph(plot: DictConfig, data_infos: List[Dict], output_path: str):
             exp_data = info['data'][info['data']['Experiment'] == exp_name].groupby(plot.x_axis)
             mean = exp_data[plot.y_axis].mean()
             std = exp_data[plot.y_axis].std()
-            lower_percentile = exp_data[plot.y_axis].apply(lambda x: np.percentile(x, 25))
-            upper_percentile = exp_data[plot.y_axis].apply(lambda x: np.percentile(x, 75))
+            lower_percentile = exp_data[plot.y_axis].apply(lambda x: np.percentile(x.astype(np.float32), 25))
+            upper_percentile = exp_data[plot.y_axis].apply(lambda x: np.percentile(x.astype(np.float32), 75))
             plt.plot(mean.index, mean.values, label=legend_name, color=colors[line_num])
             pt = plot.get('plot_type', 'std')
             if pt == 'std':
