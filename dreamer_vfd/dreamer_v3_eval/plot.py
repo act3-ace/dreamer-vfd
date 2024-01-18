@@ -184,8 +184,12 @@ def plot_line_graph(plot: DictConfig, data_infos: List[Dict], output_path: str):
         # for each exp in the dataframe, get plotting info
         for exp_name in exp_names:
             # form the legend name
-            legend_name = f"{info['legend_name']}.{exp_name}" if 'legend_name' in info else exp_name
-            add_legend = False if 'legend_name' not in info and len(exp_names) < 2 else True
+            if len(exp_names) == 1:
+                legend_name = info.get('legend_name', '')
+                add_legend = len(legend_name) > 0
+            else:
+                legend_name = f"{info['legend_name']}.{exp_name}" if 'legend_name' in info else exp_name
+                add_legend = False if 'legend_name' not in info and len(exp_names) < 2 else True
             # extract the data for that exp, it will be by episode
             exp_data = info['data'][info['data']['Experiment'] == exp_name].groupby(plot.x_axis)
             mean = exp_data[plot.y_axis].mean()
