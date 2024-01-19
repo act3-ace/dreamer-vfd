@@ -322,6 +322,10 @@ class PredictionAccuracy(Metric):
                 # sum the discounted rewards to get value for this time step
                 values[rew_key].append(torch.sum(discount * torch.Tensor(rewards[i:])).item())
 
+        # last value is zero since episode is over
+        for val_key in values:
+            values[val_key][-1] = 0
+
         return values
 
 
