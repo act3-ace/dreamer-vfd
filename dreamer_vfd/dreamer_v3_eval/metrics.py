@@ -262,6 +262,7 @@ class PredictionAccuracy(Metric):
         # get the differences b/w the rewards and predicted rewards
         for rew_key in self.predicted_rewards:
             difference = np.abs(np.array(self.rewards[rew_key]) - np.array(self.predicted_rewards[rew_key]))
+            acc_avg[f"{rew_key}_avg"] = np.mean(np.abs(self.rewards[rew_key]))
             acc_avg[f"{rew_key}_diff_avg"] = np.mean(difference)
             acc_avg[f"{rew_key}_diff_std"] = np.std(difference)
 
@@ -270,6 +271,7 @@ class PredictionAccuracy(Metric):
         # get the differences b/w the values and predicted values
         for rew_key in self.predicted_values:
             difference = np.abs(np.array(values[rew_key]) - np.array(self.predicted_values[rew_key]))
+            acc_avg[f"{rew_key}_value_avg"] = np.mean(np.abs(values[rew_key]))
             acc_avg[f"{rew_key}_value_diff_avg"] = np.mean(difference)
             acc_avg[f"{rew_key}_value_diff_std"] = np.std(difference)
 
