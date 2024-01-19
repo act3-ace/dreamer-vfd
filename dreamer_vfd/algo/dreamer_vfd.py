@@ -47,6 +47,8 @@ from dreamer_vfd.algo.component_reward_utils import (
 )
 from dreamer_vfd.utils.env import make_vfd_env
 
+import dreamer_vfd.algo.action_strategies as action_strategies
+
 # Decomment the following two lines if you cannot start an experiment with DMC environments
 os.environ["PYOPENGL_PLATFORM"] = ""
 os.environ["MUJOCO_GL"] = "osmesa"
@@ -508,6 +510,12 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
         state["critic"] if cfg.checkpoint.resume_from else None,
         state["target_critic"] if cfg.checkpoint.resume_from else None,
     )
+
+    # Construct action strategy
+    cls = getattr(action_strategies, cfg.algo.player.action_strategy.class_name)
+    action_strategy_config = cfg.algo.player.action_strategy.config if cfg.algo.player.action_strategy.config is not None else {}
+    action_strategy = cls(**action_strategy_config)
+
     player = PlayerDV3(
         world_model.encoder.module,
         world_model.rssm,
@@ -517,6 +525,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
         cfg.env.num_envs,
         cfg.algo.world_model.stochastic_size,
         cfg.algo.world_model.recurrent_model.recurrent_state_size,
+        action_strategy,
         fabric.device,
         discrete_size=cfg.algo.world_model.discrete_size,
     )
@@ -658,7 +667,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
                     mask = {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}
                     if len(mask) == 0:
                         mask = None
-                    real_actions = actions = player.get_exploration_action(preprocessed_obs, is_continuous, mask)
+                    real_actions= actions = player.get_action(preprocessed_obs, True, mask, is_continuous=is_continuous)
                     actions = torch.cat(actions, -1).cpu().numpy()
                     if is_continuous:
                         real_actions = torch.cat(real_actions, dim=-1).cpu().numpy()

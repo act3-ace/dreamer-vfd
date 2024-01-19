@@ -8,6 +8,7 @@ from lightning import Fabric
 
 from sheeprl.utils.env import make_env
 from dreamer_vfd.dreamer_v3_eval.utils import test
+import dreamer_vfd.algo.action_strategies as action_strategies
 
 
 def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
@@ -56,6 +57,12 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
         state["world_model"],
         state["actor"],
     )
+
+    # Construct action strategy
+    cls = getattr(action_strategies, cfg.algo.player.action_strategy.class_name)
+    action_strategy_config = cfg.algo.player.action_strategy.config if cfg.algo.player.action_strategy.config is not None else {}
+    action_strategy = cls(**action_strategy_config)
+
     player = PlayerDV3(
         world_model.encoder.module,
         world_model.rssm,
@@ -65,6 +72,7 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
         cfg.env.num_envs,
         cfg.algo.world_model.stochastic_size,
         cfg.algo.world_model.recurrent_model.recurrent_state_size,
+        action_strategy,
         fabric.device,
         discrete_size=cfg.algo.world_model.discrete_size,
     )

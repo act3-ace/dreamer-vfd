@@ -12,13 +12,13 @@ import numpy as np
 import mo_gymnasium
 
 
-class Visualizor:
+class Visualizer:
 
     def visualize(self, imagined_observations, imagined_actions, imagined_rewards, imagined_values, **kwargs):
         raise NotImplementedError("Subclasses must implement the `visualize` method")
 
 
-class LunarLanderVisualizer(Visualizor):
+class LunarLanderVisualizer(Visualizer):
     def __init__(self):
         self.env = gym.make('LunarLander-v2', render_mode='rgb_array')
         self.env.reset()
@@ -169,6 +169,6 @@ if __name__ == "__main__":
     # pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/2024-01-16_16-38-53_default_5/eval_data.pkl'
     pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/pretrained/du_256_ts_500k_te_8/eval_data.pkl'
     data = load_pickle_file(pickle_file_path)
-    visualizor = LunarLanderVisualizer()
+    visualizer = LunarLanderVisualizer()
     # Visualize one of the evaluation episodes
-    visualizor.visualize(data["visualize.imagined_obs"][0], data["visualize.imagined_actions"][0], data["visualize.imagined_rewards"][0], data["visualize.imagined_values"][0])
+    visualizer.visualize(data["visualize.imagined_obs"][0], data["visualize.imagined_actions"][0], data["visualize.imagined_rewards"][0], data["visualize.imagined_values"][0])

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import copy
 from typing import Any, Dict, List, Callable, Optional, Sequence, Tuple, Union, no_type_check
 
@@ -24,6 +26,9 @@ from sheeprl.utils.model import LayerNormChannelLast, ModuleType, cnn_forward
 from sheeprl.utils.utils import symlog
 
 from dreamer_vfd.algo.utils import init_weights, uniform_init_weights
+
+import dreamer_vfd.algo.action_strategies as action_strategies
+
 
 
 class CNNEncoder(nn.Module):
@@ -487,6 +492,7 @@ class PlayerDV3(nn.Module):
         num_envs: int,
         stochastic_size: int,
         recurrent_state_size: int,
+        action_strategy: action_strategies.BaseActionStrategy,
         device: device = "cpu",
         discrete_size: int = 32,
     ) -> None:
@@ -509,6 +515,8 @@ class PlayerDV3(nn.Module):
         self.recurrent_state_size = recurrent_state_size
         self.num_envs = num_envs
         self.validate_args = self.actor.distribution_cfg.validate_args
+
+        self.action_strategy = action_strategy
 
     @torch.no_grad()
     def init_states(self, reset_envs: Optional[Sequence[int]] = None) -> None:
@@ -534,70 +542,100 @@ class PlayerDV3(nn.Module):
                 self.recurrent_state[:, reset_envs], sample_state=False
             )[1].reshape(1, len(reset_envs), -1)
 
-    def get_exploration_action(
-        self,
-        obs: Dict[str, Tensor],
-        is_continuous: bool,
-        mask: Optional[Dict[str, np.ndarray]] = None,
-    ) -> Tensor:
-        """
-        Return the actions with a certain amount of noise for exploration.
+    # def get_exploration_action(
+    #     self,
+    #     obs: Dict[str, Tensor],
+    #     is_continuous: bool,
+    #     mask: Optional[Dict[str, np.ndarray]] = None,
+    # ) -> Tensor:
+    #     """
+    #     Return the actions with a certain amount of noise for exploration.
 
-        Args:
-            obs (Dict[str, Tensor]): the current observations.
-            is_continuous (bool): whether or not the actions are continuous.
+    #     Args:
+    #         obs (Dict[str, Tensor]): the current observations.
+    #         is_continuous (bool): whether or not the actions are continuous.
 
-        Returns:
-            The actions the agent has to perform.
-        """
-        actions = self.get_greedy_action(obs, mask=mask)
-        if is_continuous:
-            self.actions = torch.cat(actions, -1)
-            if self.expl_amount > 0.0:
-                self.actions = torch.clip(Normal(self.actions, self.expl_amount).sample(), -1, 1)
-            expl_actions = [self.actions]
-        else:
-            expl_actions = []
-            for act in actions:
-                sample = (
-                    OneHotCategoricalValidateArgs(logits=torch.zeros_like(act), validate_args=False)
-                    .sample()
-                    .to(self.device)
-                )
-                expl_actions.append(
-                    torch.where(torch.rand(act.shape[:1], device=self.device) < self.expl_amount, sample, act)
-                )
-            self.actions = torch.cat(expl_actions, -1)
-        return tuple(expl_actions)
+    #     Returns:
+    #         The actions the agent has to perform.
+    #     """
+    #     actions = self.get_greedy_action(obs, mask=mask)
+    #     if is_continuous:
+    #         self.actions = torch.cat(actions, -1)
+    #         if self.expl_amount > 0.0:
+    #             self.actions = torch.clip(Normal(self.actions, self.expl_amount).sample(), -1, 1)
+    #         expl_actions = [self.actions]
+    #     else:
+    #         expl_actions = []
+    #         for act in actions:
+    #             sample = (
+    #                 OneHotCategoricalValidateArgs(logits=torch.zeros_like(act), validate_args=False)
+    #                 .sample()
+    #                 .to(self.device)
+    #             )
+    #             expl_actions.append(
+    #                 torch.where(torch.rand(act.shape[:1], device=self.device) < self.expl_amount, sample, act)
+    #             )
+    #         self.actions = torch.cat(expl_actions, -1)
+    #     return tuple(expl_actions)
 
-    def get_greedy_action(
+    # def get_greedy_action(
+    #     self,
+    #     obs: Dict[str, Tensor],
+    #     is_training: bool = True,
+    #     mask: Optional[Dict[str, np.ndarray]] = None,
+    # ) -> Sequence[Tensor]:
+    #     """
+    #     Return the greedy actions.
+
+    #     Args:
+    #         obs (Dict[str, Tensor]): the current observations.
+    #         is_training (bool): whether it is training.
+    #             Default to True.
+
+    #     Returns:
+    #         The actions the agent has to perform.
+    #     """
+    #     embedded_obs = self.encoder(obs)
+    #     self.recurrent_state = self.rssm.recurrent_model(
+    #         torch.cat((self.stochastic_state, self.actions), -1), self.recurrent_state
+    #     )
+    #     _, self.stochastic_state = self.rssm._representation(self.recurrent_state, embedded_obs)
+    #     self.stochastic_state = self.stochastic_state.view(
+    #         *self.stochastic_state.shape[:-2], self.stochastic_size * self.discrete_size
+    #     )
+    #     actions, _ = self.actor(torch.cat((self.stochastic_state, self.recurrent_state), -1), is_training, mask)
+    #     self.actions = torch.cat(actions, -1)
+    #     return actions
+
+    def get_action(
         self,
         obs: Dict[str, Tensor],
         is_training: bool = True,
         mask: Optional[Dict[str, np.ndarray]] = None,
-    ) -> Sequence[Tensor]:
+        **kwargs
+    ) -> Tuple:
         """
-        Return the greedy actions.
+        get_action is responsible for calling the appropriate action selection strategy
+
+        _extended_summary_
 
         Args:
-            obs (Dict[str, Tensor]): the current observations.
-            is_training (bool): whether it is training.
-                Default to True.
+            obs (Dict[str, Tensor]): _description_
+            is_training (bool, optional): _description_. Defaults to True.
+            mask (Optional[Dict[str, np.ndarray]], optional): _description_. Defaults to None.
 
         Returns:
-            The actions the agent has to perform.
+            Tuple: (Sequence[Tensor], imagination_data)
         """
-        embedded_obs = self.encoder(obs)
-        self.recurrent_state = self.rssm.recurrent_model(
-            torch.cat((self.stochastic_state, self.actions), -1), self.recurrent_state
+
+        # Delegate to Strategy Pattern
+        return self.action_strategy.get_action(
+            self,
+            obs,
+            is_training,
+            mask,
+            **kwargs
         )
-        _, self.stochastic_state = self.rssm._representation(self.recurrent_state, embedded_obs)
-        self.stochastic_state = self.stochastic_state.view(
-            *self.stochastic_state.shape[:-2], self.stochastic_size * self.discrete_size
-        )
-        actions, _ = self.actor(torch.cat((self.stochastic_state, self.recurrent_state), -1), is_training, mask)
-        self.actions = torch.cat(actions, -1)
-        return actions
 
 
 class Actor(nn.Module):

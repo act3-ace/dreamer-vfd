@@ -924,28 +924,28 @@ class VisualizeImagination(Metric):
                 k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_rewards_dict.items()
             }
 
-            # taking the mode later on will result in nans if any logit value is 0 (> -eps or < eps).
-            # Issue when the logit being zero forces the probability to 0.5 (based on bernoulli.probs which calles the
-            # logits_to_probs method in torch.distributions.utils.py on the logits), which is then changed to nan in the
-            # mode function of torch.distributions.bernoulli.py. This ended up in actor parameters being nan.
-            cont_bernoulli = Bernoulli(logits=world_model.continue_model(imagined_trajectories), validate_args=validate_args)
-            # get the eps value for the specific logits dtype
-            cont_eps = torch.finfo(cont_bernoulli.logits.dtype).eps
-            # change any value between -eps to eps in logits to eps
-            cont_bernoulli.logits = torch.where(
-                (cont_bernoulli.logits < -cont_eps) | (cont_bernoulli.logits > cont_eps),
-                cont_bernoulli.logits,
-                cont_eps
-            )
-            # recalc and set probs since it is a lazy property
-            cont_bernoulli.probs = logits_to_probs(cont_bernoulli.logits, is_binary=True)
-            continues = Independent(
-                cont_bernoulli,
-                1,
-                validate_args=validate_args,
-            ).mode
-            true_done = (1 - data["dones"]).flatten().reshape(1, -1, 1)
-            continues = torch.cat((true_done, continues[1:]))
+            # # taking the mode later on will result in nans if any logit value is 0 (> -eps or < eps).
+            # # Issue when the logit being zero forces the probability to 0.5 (based on bernoulli.probs which calles the
+            # # logits_to_probs method in torch.distributions.utils.py on the logits), which is then changed to nan in the
+            # # mode function of torch.distributions.bernoulli.py. This ended up in actor parameters being nan.
+            # cont_bernoulli = Bernoulli(logits=world_model.continue_model(imagined_trajectories), validate_args=validate_args)
+            # # get the eps value for the specific logits dtype
+            # cont_eps = torch.finfo(cont_bernoulli.logits.dtype).eps
+            # # change any value between -eps to eps in logits to eps
+            # cont_bernoulli.logits = torch.where(
+            #     (cont_bernoulli.logits < -cont_eps) | (cont_bernoulli.logits > cont_eps),
+            #     cont_bernoulli.logits,
+            #     cont_eps
+            # )
+            # # recalc and set probs since it is a lazy property
+            # cont_bernoulli.probs = logits_to_probs(cont_bernoulli.logits, is_binary=True)
+            # continues = Independent(
+            #     cont_bernoulli,
+            #     1,
+            #     validate_args=validate_args,
+            # ).mode
+            # true_done = (1 - data["dones"]).flatten().reshape(1, -1, 1)
+            # continues = torch.cat((true_done, continues[1:]))
 
         #     # Estimate decomposed lambda-values
         #     decomposed_lambda_values_dict = {
@@ -1004,15 +1004,15 @@ class VisualizeImagination(Metric):
         #         entropy = torch.zeros_like(objective)
         #     policy_loss = -torch.mean(discount[:-1].detach() * (objective + entropy.unsqueeze(dim=-1)[:-1]))
 
-            # Predict the values
-            decomposed_qv = critic(imagined_trajectories.detach()[:-1])
-            decomposed_predicted_target_values = target_critic(imagined_trajectories.detach()[:-1])
-            decomposed_qv_dist_dict = {
-                k: TwoHotEncodingDistribution(v, dims=1) for k, v in decomposed_qv.items()
-            }
-            decomposed_predicted_target_values_dict = {
-                k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_target_values.items()
-            }
+            # # Predict the values
+            # decomposed_qv = critic(imagined_trajectories.detach()[:-1])
+            # decomposed_predicted_target_values = target_critic(imagined_trajectories.detach()[:-1])
+            # decomposed_qv_dist_dict = {
+            #     k: TwoHotEncodingDistribution(v, dims=1) for k, v in decomposed_qv.items()
+            # }
+            # decomposed_predicted_target_values_dict = {
+            #     k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_target_values.items()
+            # }
 
             # # Critic optimization. Eq. 10 in the paper
             # value_loss_dict = {k: -decomposed_qv_dist_dict[k].log_prob(lambda_values.detach()) for k, lambda_values in decomposed_lambda_values_dict.items() }
