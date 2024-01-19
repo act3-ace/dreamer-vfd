@@ -56,6 +56,8 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
         observation_space,
         state["world_model"],
         state["actor"],
+        state["critic"],
+        state["target_critic"]
     )
 
     # Construct action strategy
