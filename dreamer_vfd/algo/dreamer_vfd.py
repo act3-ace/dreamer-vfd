@@ -514,7 +514,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
     # Construct action strategy
     cls = getattr(action_strategies, cfg.algo.player.action_strategy.class_name)
     action_strategy_config = cfg.algo.player.action_strategy.config if cfg.algo.player.action_strategy.config is not None else {}
-    action_strategy = cls(**action_strategy_config)
+    action_strategy = cls(**action_strategy_config, world_model=world_model, critic=critic)
 
     player = PlayerDV3(
         world_model.encoder.module,
@@ -667,7 +667,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
                     mask = {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}
                     if len(mask) == 0:
                         mask = None
-                    real_actions= actions = player.get_action(preprocessed_obs, True, mask, is_continuous=is_continuous)
+                    real_actions = actions = player.get_action(preprocessed_obs, True, mask, is_continuous=is_continuous)
                     actions = torch.cat(actions, -1).cpu().numpy()
                     if is_continuous:
                         real_actions = torch.cat(real_actions, dim=-1).cpu().numpy()

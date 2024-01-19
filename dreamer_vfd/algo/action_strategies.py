@@ -26,8 +26,15 @@ from sheeprl.utils.distribution import (
     SymlogDistribution,
     TwoHotEncodingDistribution,
 )
+from lightning.fabric.wrappers import _FabricModule
+import math
+from operator import add
+
 
 class BaseActionStrategy(abc.ABC):
+
+    def __init__(self, **kwargs):
+        pass
 
     @abc.abstractmethod
     def get_action(
@@ -83,7 +90,7 @@ class DefaultExplorationActionStrategy(BaseActionStrategy):
     DefaultExplorationActionStrategy implements the original sheeprl exploration action strategy.
     """
 
-    def __init__(self):
+    def __init__(self, **kwargs):
         self.greedy_strategy = DefaultGreedyActionStrategy()
 
     def get_action(
@@ -105,7 +112,7 @@ class DefaultExplorationActionStrategy(BaseActionStrategy):
             The actions the agent has to perform.
         """
         assert 'is_continuous' in kwargs, "Required kwarg `is_continuous` not provided"
-        actions, _ = self.greedy_strategy.get_action(player, obs, mask=mask)
+        actions = self.greedy_strategy.get_action(player, obs, mask=mask)
         if kwargs['is_continuous']:
             player.actions = torch.cat(actions, -1)
             if player.expl_amount > 0.0:
@@ -133,11 +140,13 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
     horizon).
     """
 
-    def __init__(self, recurrent_state_size: int, stochastic_size: int, discrete_size: int):
+    def __init__(self, recurrent_state_size: int, stochastic_size: int, discrete_size: int, world_model: _FabricModule, critic: _FabricModule):
         self.imagination_horizon = 16
         self.noise_level = 0.5 #? I think we can get this from config...?
         self.num_trajectories = 10 # TODO: thread these*
-
+        self.world_model = world_model
+        self.critic = critic
+        self.exploration_strategy = DefaultExplorationActionStrategy()
         self.recurrent_state_size = recurrent_state_size
         self.stochastic_size = stochastic_size
         self.discrete_size = discrete_size
@@ -146,108 +155,104 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
     def get_visualization_data(self):
         return self.visualization_data
 
-    def imagine_trajectory(self, player, obs):
+    def imagine_trajectory(self, player, obs, is_training, mask, is_continuous):
         """
         imagine_trajectory is responsible for using the player's world model to imagine
         a forward trajectory and return the predicted rewards and visualization data
         """
-        batch_size = 1
-        sequence_length = 1
-        stoch_state_size = self.stochastic_size * self.discrete_size
-        recurrent_state = torch.zeros(1, batch_size, self.recurrent_state_size, device=player.device)
-        posterior = torch.zeros(1, batch_size, self.stochastic_size, self.discrete_size, device=player.device)
-        recurrent_states = torch.empty(sequence_length, batch_size, self.recurrent_state_size, device=player.device)
-        priors_logits = torch.empty(sequence_length, batch_size, stoch_state_size, device=player.device)
-        posteriors = torch.empty(sequence_length, batch_size, self.stochastic_size, self.discrete_size, device=player.device)
-        posteriors_logits = torch.empty(sequence_length, batch_size, stoch_state_size, device=player.device)
+        with torch.no_grad():   # TODO: do we want gradients of any of these trajectories?
+            # batch_size = 1
+            sequence_length = 1
+            stoch_state_size = self.stochastic_size * self.discrete_size
+            # recurrent_state = torch.zeros(1, batch_size, self.recurrent_state_size, device=player.device)
+            # posterior = torch.zeros(1, batch_size, self.stochastic_size, self.discrete_size, device=player.device)
+            # recurrent_states = torch.empty(sequence_length, batch_size, self.recurrent_state_size, device=player.device)
+            # priors_logits = torch.empty(sequence_length, batch_size, stoch_state_size, device=player.device)
+            # posteriors = torch.empty(sequence_length, batch_size, self.stochastic_size, self.discrete_size, device=player.device)
+            # posteriors_logits = torch.empty(sequence_length, batch_size, stoch_state_size, device=player.device)
 
-        # Embed observations from the environment
-        embedded_obs = player.world_model.encoder(obs)
-        # # Embed observations # TODO: recurrent_state + stochastic_state setting
-        # embedded_obs = player.encoder(obs)
-        # player.recurrent_state = player.rssm.recurrent_model(
-        #     torch.cat((player.stochastic_state, player.actions), -1), player.recurrent_state
-        # )
-        # _, player.stochastic_state = player.rssm._representation(player.recurrent_state, embedded_obs)
-        # player.stochastic_state = player.stochastic_state.view(
-        #     *player.stochastic_state.shape[:-2], player.stochastic_size * player.discrete_size
-        # )
+            # Get first action
+            # if obs['obs'].shape[1] > 1:
+            #     # if multiple actions passed, choose one
+            #     obs['obs'] = obs['obs'][0][1].unsqueeze(0).unsqueeze(0)
 
-        # TODO: exploration action
-        first_action = torch.cat(player.actor(embedded_obs.detach()), dim=-1) # exploration action strat
-        is_first = []   # TODO
+            first_action = self.exploration_strategy.get_action(player, obs, is_training, mask, is_continuous=is_continuous)[0]
+            embedded_obs = player.encoder(obs)
+            is_first = torch.Tensor([0.0]).to(player.device) #TODO: fix: defaulting to 'not' first step
 
-        recurrent_state, posterior, _, posterior_logits, prior_logits = player.world_model.rssm.dynamic(
-            posterior, recurrent_state, first_action, embedded_obs, is_first
-        )
-        # recurrent_states[i] = recurrent_state
-        # priors_logits[i] = prior_logits
-        # posteriors[i] = posterior
-        # posteriors_logits[i] = posterior_logits
-        # latent_states = torch.cat((posteriors.view(*posteriors.shape[:-2], -1), recurrent_states), -1)
+            # Get posterior from RSSM
+            recurrent_state = player.recurrent_state
+            num_envs = recurrent_state.shape[1] # handle weird 2 obs from reset issue
+            posterior = torch.zeros(1, num_envs, self.stochastic_size, self.discrete_size, device=player.device)
+            recurrent_state, posterior, _, posterior_logits, prior_logits = self.world_model.rssm.dynamic(
+                posterior, recurrent_state, first_action, embedded_obs, is_first
+            )
 
-        # Behaviour Learning
-        imagined_prior = posteriors.detach().reshape(1, -1, stoch_state_size)
-        recurrent_state = recurrent_states.detach().reshape(1, -1, self.recurrent_state_size)
-        imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
-        imagined_trajectories = torch.empty(
-            self.imagination_horizon + 1,
-            1,  # sequence length * batch size...
-            stoch_state_size + self.recurrent_state_size,
-            device=player.device,
-        )
-        imagined_trajectories[0] = imagined_latent_state
-        imagined_actions = torch.empty(
-            self.imagination_horizon + 1,
-            1,  # sequence length * batch size...
-            2,  # action space length TODO: get from actor output? or other source
-            device=player.device,
-        )
-        action = torch.cat(player.actor(imagined_latent_state.detach())[0], dim=-1)
-        imagined_actions[0] = action
-
-        # Imagine trajectory in the latent space
-        for i in range(1, self.imagination_horizon + 1):
-            imagined_prior, recurrent_state = player.world_model.rssm.imagination(imagined_prior, recurrent_state, action)
-            imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
+            # Set up for imagined trajectory
+            imagined_prior = posterior.detach().reshape(1, -1, stoch_state_size)
+            recurrent_state = recurrent_state.detach().reshape(1, -1, self.recurrent_state_size)
             imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
-            imagined_trajectories[i] = imagined_latent_state
-            action = torch.cat(player.actor(imagined_latent_state.detach())[0], dim=-1) # exploration action strat
-            imagined_actions[i] = action
+            imagined_trajectories = torch.empty(
+                self.imagination_horizon + 1,
+                sequence_length * num_envs,
+                stoch_state_size + self.recurrent_state_size,
+                device=player.device,
+            )
+            imagined_trajectories[0] = imagined_latent_state
+            imagined_actions = torch.empty(
+                self.imagination_horizon + 1,
+                sequence_length * num_envs,
+                2,  # action space length TODO: get from actor output? or other source
+                device=player.device,
+            )
+            action = torch.cat(player.actor(imagined_latent_state.detach())[0], dim=-1) # TODO: action should explore
+            imagined_actions[0] = action
 
-        # Predict values, rewards and continues
-        decomposed_predicted_values_dict = player.critic(imagined_trajectories)
-        decomposed_predicted_values = {
-            k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
-        }
-        decomposed_predicted_rewards_dict = player.world_model.reward_model(imagined_trajectories)
-        # decomposed reward dict distributions
-        decomposed_predicted_rewards = {
-            k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_rewards_dict.items()
-        }
+            # Imagine trajectory in the latent space
+            for i in range(1, self.imagination_horizon + 1):
+                imagined_prior, recurrent_state = player.rssm.imagination(imagined_prior, recurrent_state, action)
+                imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
+                imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
+                imagined_trajectories[i] = imagined_latent_state
+                action = torch.cat(player.actor(imagined_latent_state.detach())[0], dim=-1) #TODO: exploration action strat
+                imagined_actions[i] = action
 
-        # Collect predicted rewards, action, and visualization data
-        # TODO: sum rewards over trajectory or take final state's rewards?
-        predicted_reward = 0 # DEBUG
+            # Predict values, rewards and continues
+            decomposed_predicted_values_dict = self.critic(imagined_trajectories)
+            decomposed_predicted_values = {
+                k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
+            }
+            decomposed_predicted_rewards_dict = self.world_model.reward_model(imagined_trajectories)
+            # decomposed reward dict distributions
+            decomposed_predicted_rewards = {
+                k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_rewards_dict.items()
+            }
 
-        for tensor in decomposed_predicted_values.values():
-            tensor.to("cpu")
+            # Collect predicted rewards, action, and visualization data
+            # TODO: take final state's rewards instead of sum?
+            predicted_rewards = [0.0] * num_envs
+            for component, tensor in decomposed_predicted_rewards.items():
+                step_rewards = [tensor[:, env_index:env_index+1, :].sum().item() for env_index in range(0, num_envs)]
+                predicted_rewards = list(map(add, predicted_rewards, step_rewards))
 
-        for tensor in decomposed_predicted_rewards.values():
-            tensor.to("cpu")
+            for tensor in decomposed_predicted_values.values():
+                tensor.to("cpu")
 
-        # Pass imagined latent trajetory to observation model to decode into obs
-        imagined_obs = player.world_model.observation_model(imagined_trajectories)['obs']
+            for tensor in decomposed_predicted_rewards.values():
+                tensor.to("cpu")
 
-        imagination_data = {
-            "imagined_obs": imagined_obs.to('cpu'),
-            "imagined_actions": imagined_actions.to('cpu'),
-            "imagined_values": decomposed_predicted_values,
-            "imagined_rewards": decomposed_predicted_rewards,
-        }
-        # TODO: extend to non VFD dreamer
+            # Pass imagined latent trajetory to observation model to decode into obs
+            imagined_obs = self.world_model.observation_model(imagined_trajectories)['obs']
 
-        return first_action, predicted_reward, imagination_data
+            imagination_data = {
+                "imagined_obs": imagined_obs.to('cpu'),
+                "imagined_actions": imagined_actions.to('cpu'),
+                "imagined_values": decomposed_predicted_values,
+                "imagined_rewards": decomposed_predicted_rewards,
+            }
+            # TODO: extend to non VFD dreamer
+
+            return first_action, predicted_rewards, imagination_data
 
     def get_action(
         self,
@@ -277,15 +282,18 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
         # with Pool(self.num_trajectories) as pool:
         #     # Start multiple processes, each imagining a single trajectory
         #     results = pool.map(self.imagine_trajectory, [(player,obs)] * self.num_trajectories)
-        action = None
-        best_predicted_reward = 0.0
-        best_visualization_data = {}
+        assert 'is_continuous' in kwargs, "Required kwarg `is_continuous` not provided"
+        num_envs = obs['obs'].shape[1]
+        actions = [None] * num_envs
+        best_predicted_rewards = [-math.inf] * num_envs
+        best_visualization_data = [{}] * num_envs
         for _ in range(0, self.num_trajectories):
-            first_action, predicted_reward, imagined_data = self.imagine_trajectory(player, obs)
-            if predicted_reward > best_predicted_reward:
-                action = first_action
-                best_predicted_reward = predicted_reward
-                best_visualization_data = imagined_data
+            first_action, predicted_rewards, imagined_data = self.imagine_trajectory(player, obs, is_training, mask, kwargs['is_continuous'])
+            for env_index in range(0, num_envs):
+                if predicted_rewards[env_index] > best_predicted_rewards[env_index]:
+                    actions[env_index] = first_action[:, env_index:env_index+1, :]
+                    best_predicted_rewards[env_index] = predicted_rewards[env_index]
+                    best_visualization_data[env_index] = {key: tensor[:, env_index:env_index+1, :] if not isinstance(tensor, dict) else {component: subtensor[:, env_index:env_index+1, :] for component, subtensor in tensor.items()} for key, tensor in imagined_data.items()}
 
         # Select the action and data from the best performing imagined trajectory
 
@@ -294,4 +302,6 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
 
         # actions, _ = player.actor(torch.cat((player.stochastic_state, player.recurrent_state), -1), is_training, mask)
         # player.actions = torch.cat(actions, -1)
-        return action
+        if is_training:
+            actions = tuple(actions)
+        return actions
