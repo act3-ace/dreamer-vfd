@@ -419,7 +419,7 @@ class Losses(Metric):
         # shape: [1, sequence_length, batch_size, value]
         obs = obs['obs'].unsqueeze(0)
         device = obs.device
-        actions = torch.Tensor([actions]).to(device)  # TODO: convert to ndarray for performance
+        actions = torch.Tensor(np.array(actions)).to(device)
         rewards = torch.Tensor([[[[reward]]]]).to(device)
         is_first = torch.Tensor([[[[0.0]]]]).to(device)
         dones = torch.Tensor([[[[done]]]]).to(device)
