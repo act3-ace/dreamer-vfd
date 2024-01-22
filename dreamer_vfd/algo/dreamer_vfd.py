@@ -297,9 +297,9 @@ def train(
     cont_eps = torch.finfo(cont_bernoulli.logits.dtype).eps
     # change any value between -eps to eps in logits to eps
     cont_bernoulli.logits = torch.where(
-        (cont_bernoulli.logits < -cont_eps) | (cont_bernoulli.logits > cont_eps),
+        (cont_bernoulli.logits < -2 * cont_eps) | (cont_bernoulli.logits > 2 * cont_eps),
         cont_bernoulli.logits,
-        cont_eps
+        cont_eps * 2
     )
     # recalc and set probs since it is a lazy property
     cont_bernoulli.probs = logits_to_probs(cont_bernoulli.logits, is_binary=True)

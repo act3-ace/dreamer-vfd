@@ -55,6 +55,8 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
         observation_space,
         state["world_model"],
         state["actor"],
+        state["critic"],
+        state["target_critic"]
     )
     player = PlayerDV3(
         world_model.encoder.module,
@@ -68,14 +70,13 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
         fabric.device,
         discrete_size=cfg.algo.world_model.discrete_size,
     )
-    reward_model = world_model.reward_model
 
     models = {
         'player': player,
         'world_model': world_model,
         'critic': critic,
         'target_critic': target_critic,
-        'reward_model': reward_model,
+        'reward_model': world_model.reward_model,
         'actor': actor
     }
 

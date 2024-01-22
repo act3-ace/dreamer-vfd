@@ -11,7 +11,7 @@ run_name: ${exp_name}/seed_${seed}
 seed: 5
 per_rank_batch_size: 32
 per_rank_sequence_length: 32
-total_steps: 500000
+total_steps: 1000000
 mlp_keys:
   encoder:
     - obs
@@ -27,7 +27,7 @@ env:
 
 # Checkpoint
 checkpoint:
-  every: 5000
+  every: 10000
 
 # Buffer
 buffer:
@@ -62,4 +62,4 @@ algo:
 
 # Metric
 metric:
-  log_every: 500
+  log_every: 1000

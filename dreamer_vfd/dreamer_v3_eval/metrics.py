@@ -1,6 +1,7 @@
 import abc
-from typing import Dict, Sequence
+from typing import Dict, Sequence, List
 import gymnasium as gym
+import numpy as np
 import torch
 from torch.distributions.utils import logits_to_probs
 from torch.distributions import Bernoulli, Distribution, Independent
@@ -160,6 +161,214 @@ class ComponentRewards(Metric):
         }
 
 
+class PredictionAccuracy(Metric):
+    """
+    Class that provides the average accuracy for reward and value predictions for a Dreamer V3 or
+    Dreamer VFD agent.
+
+    Args:
+        cfg (dict): run configuration
+        name (str): The name of the metric for storage
+    """
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+
+        self.cfg = cfg
+
+        self.is_vfd = 'component_reward_config' in cfg.env
+
+        self.reward_names = list(self.cfg.env['component_reward_config']) if self.is_vfd else []
+
+        # to store real rewards
+        self.rewards = {
+            k: [] for k in self.reward_names
+        }
+        self.rewards.update({'original_rewards': []})
+        # to store predicted rewards
+        self.predicted_rewards = {
+            k: [] for k in self.reward_names
+        }
+        self.predicted_rewards.update({'original_rewards': []})
+        # to store predicted values
+        self.predicted_values = {
+            k: [] for k in self.reward_names
+        }
+        self.predicted_values.update({'original_rewards': []})
+
+        # init vars used for reward prediction calculations
+        self.posterior = torch.zeros(
+            1, 1, cfg.algo.world_model.stochastic_size, cfg.algo.world_model.discrete_size
+        )
+        self.recurrent_state = torch.zeros(
+            1, 1, cfg.algo.world_model.recurrent_model.recurrent_state_size
+        )
+        self.is_first = True
+        self.len = 0
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """Predict the component rewards from the reward model"""
+        # increment len
+        self.len += 1
+        ### Add the real rewards from the env
+        for rew in self.rewards:
+            # get components from info, if 'original_reward' not in info, use the reward arg
+            # assumes all components WILL BE in info and only 'original_reward' may not
+            self.rewards[rew].append(info.get(rew, reward))
+
+        ### Calculate the reward prediction distributions
+        # get the embedded obs, from the encoder
+        embedded_obs = models['world_model'].encoder(obs)
+        device = embedded_obs.device
+
+        # calculate the new recurrent_state and posterior
+        self.recurrent_state, self.posterior, _, _, _ = models['world_model'].rssm.dynamic(
+            self.posterior.to(device),
+            self.recurrent_state.to(device),
+            torch.Tensor(actions).to(device),
+            embedded_obs,
+            self.is_first
+        )
+        self.is_first = False
+        # calculate reward/value logits (dict if vfd, tensor if V3)
+        reward_logits = models['world_model'].reward_model(
+            torch.cat((self.posterior.view(*self.posterior.shape[:-2], -1), self.recurrent_state), -1)
+        )
+        value_logits = models['critic'](
+            torch.cat((self.posterior.view(*self.posterior.shape[:-2], -1), self.recurrent_state), -1)
+        )
+        # calc reward/value dists and predictions
+        if self.is_vfd:
+            decomposed_reward_dists = {
+                k: TwoHotEncodingDistribution(v, dims=1) for k, v in reward_logits.items()
+            }
+            decomposed_value_dists = {
+                k: TwoHotEncodingDistribution(v, dims=1) for k, v in value_logits.items()
+            }
+            ### Get the "accuracy" from the real rewards and distributions
+            for rew_key, rew_dist in decomposed_reward_dists.items():
+                self.predicted_rewards[rew_key].append(rew_dist.mean.item())
+            ### Get the "accuracy" from the real values and distributions
+            for rew_key, val_dist in decomposed_value_dists.items():
+                self.predicted_values[rew_key].append(val_dist.mean.item())
+        else:
+            reward_dist = TwoHotEncodingDistribution(reward_logits, dims=1)
+            self.predicted_rewards['original_rewards'].append(reward_dist.mean.item())
+            value_dist = TwoHotEncodingDistribution(value_logits, dims=1)
+            self.predicted_values['original_rewards'].append(value_dist.mean.item())
+
+    def get_results(self):
+        # init return dict
+        acc_avg = {}
+        # get the differences b/w the rewards and predicted rewards
+        for rew_key in self.predicted_rewards:
+            difference = np.abs(np.array(self.rewards[rew_key]) - np.array(self.predicted_rewards[rew_key]))
+            acc_avg[f"{rew_key}_avg"] = np.mean(np.abs(self.rewards[rew_key]))
+            acc_avg[f"{rew_key}_diff_avg"] = np.mean(difference)
+            acc_avg[f"{rew_key}_diff_std"] = np.std(difference)
+
+        # calculate the actual values
+        values = self._calculate_values()
+        # get the differences b/w the values and predicted values
+        for rew_key in self.predicted_values:
+            difference = np.abs(np.array(values[rew_key]) - np.array(self.predicted_values[rew_key]))
+            acc_avg[f"{rew_key}_value_avg"] = np.mean(np.abs(values[rew_key]))
+            acc_avg[f"{rew_key}_value_diff_avg"] = np.mean(difference)
+            acc_avg[f"{rew_key}_value_diff_std"] = np.std(difference)
+
+        return acc_avg
+
+    def reset(self):
+        self.posterior = torch.zeros(
+            1, 1, self.cfg.algo.world_model.stochastic_size, self.cfg.algo.world_model.discrete_size
+        )
+        self.recurrent_state = torch.zeros(
+            1, 1, self.cfg.algo.world_model.recurrent_model.recurrent_state_size
+        )
+        self.is_first = True
+        self.rewards = {
+            k: [] for k in self.reward_names
+        }
+        self.rewards.update({'original_rewards': []})
+        self.predicted_rewards = {
+            k: [] for k in self.reward_names
+        }
+        self.predicted_rewards.update({'original_rewards': []})
+        self.predicted_values = {
+            k: [] for k in self.reward_names
+        }
+        self.predicted_values.update({'original_rewards': []})
+        self.len = 0
+
+    def _calculate_values(self) -> Dict[str, List]:
+        """Calculates the values for each step of the episode.[]
+
+        Returns:
+            Dict[Tensor]: dictionary of real values for an episode calculated from self.rewards
+        """
+
+        values = { k: [] for k in self.predicted_values }
+
+        # do calculations
+        for i in range(self.len):
+            discount = torch.cumprod(
+                torch.ones((self.len - i,)) * self.cfg.algo.gamma, dim=0
+            ) / self.cfg.algo.gamma
+            for rew_key, rewards in self.rewards.items():
+                if rew_key not in values:
+                    continue
+                # # calc undiscounted returns
+                # undisc_returns = torch.flip(torch.cumsum(reversed(rewards[i:]), dim=0), dims=(0,))
+                # # calc discounted returns
+                # returns = discount * undisc_returns
+
+                # sum the discounted rewards to get value for this time step
+                values[rew_key].append(torch.sum(discount * torch.Tensor(rewards[i:])).item())
+
+        # last value is zero since episode is over
+        for val_key in values:
+            values[val_key][-1] = 0
+
+        return values
+
+
+class FourRoomsSuccessReward(Metric):
+    """
+    Class responsible for the calculation of a successful landing in the Four Room environment.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.is_success = False
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        if done:
+            if isinstance(reward, dict):
+                if 'original_reward' in reward:
+                    reward = reward['original_reward']
+                else:
+                    reward = sum(reward.values()) # TODO: degub for VFD
+
+            self.is_success = reward == 3
+
+    def get_results(self):
+        return self.is_success
+
+    def reset(self):
+        self.is_success = False
+
+
 class Losses(Metric):
     """
     Class responsible for calculation of reward model loss for an evaluation episode.
@@ -210,7 +419,7 @@ class Losses(Metric):
         # shape: [1, sequence_length, batch_size, value]
         obs = obs['obs'].unsqueeze(0)
         device = obs.device
-        actions = torch.Tensor([actions]).to(device)  # TODO: convert to ndarray for performance
+        actions = torch.Tensor([actions]).to(device)
         rewards = torch.Tensor([[[[reward]]]]).to(device)
         is_first = torch.Tensor([[[[0.0]]]]).to(device)
         dones = torch.Tensor([[[[done]]]]).to(device)

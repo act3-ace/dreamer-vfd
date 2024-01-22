@@ -95,6 +95,9 @@ def plot_data(cfg: DictConfig):
         # load in data
         info['data'] = pd.read_pickle(info['path'])
 
+    # make plot dir if it doesn't exist
+    os.makedirs(cfg.output_path, exist_ok=True)
+
     # iterate over plots to create
     for plot in cfg.plots:
         plot_args = [plot, data_info, os.path.join(cfg.output_path, plot.file_name)]
@@ -181,14 +184,18 @@ def plot_line_graph(plot: DictConfig, data_infos: List[Dict], output_path: str):
         # for each exp in the dataframe, get plotting info
         for exp_name in exp_names:
             # form the legend name
-            legend_name = f"{info['legend_name']}.{exp_name}" if 'legend_name' in info else exp_name
-            add_legend = False if 'legend_name' not in info and len(exp_names) < 2 else True
+            if len(exp_names) == 1:
+                legend_name = info.get('legend_name', '')
+                add_legend = len(legend_name) > 0
+            else:
+                legend_name = f"{info['legend_name']}.{exp_name}" if 'legend_name' in info else exp_name
+                add_legend = False if 'legend_name' not in info and len(exp_names) < 2 else True
             # extract the data for that exp, it will be by episode
             exp_data = info['data'][info['data']['Experiment'] == exp_name].groupby(plot.x_axis)
             mean = exp_data[plot.y_axis].mean()
             std = exp_data[plot.y_axis].std()
-            lower_percentile = exp_data[plot.y_axis].apply(lambda x: np.percentile(x, 25))
-            upper_percentile = exp_data[plot.y_axis].apply(lambda x: np.percentile(x, 75))
+            lower_percentile = exp_data[plot.y_axis].apply(lambda x: np.percentile(x.astype(np.float32), 25))
+            upper_percentile = exp_data[plot.y_axis].apply(lambda x: np.percentile(x.astype(np.float32), 75))
             plt.plot(mean.index, mean.values, label=legend_name, color=colors[line_num])
             pt = plot.get('plot_type', 'std')
             if pt == 'std':

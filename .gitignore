@@ -10,6 +10,9 @@ buildkitd.toml
 reg_with_tags.txt
 tags.txt
 
+# Mujoco log
+MUJOCO_LOG.TXT
+
 # Distribution / packaging
 .Python
 build/
