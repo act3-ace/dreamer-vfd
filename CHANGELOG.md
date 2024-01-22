@@ -1,3 +1,11 @@
+## [1.4.2](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.4.1...v1.4.2) (2024-01-22)
+
+
+### Bug Fixes
+
+* **deps:** update dependency devsecops/cicd/pipeline to v14.0.21 ([ef7d25c](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/ef7d25c432e45db00232162f4472fbb602bc3bec))
+* **deps:** update reg.git.act3-ace.com/ace/hub/vscode-server docker tag to v0.13.6 ([4a85482](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/4a854822a44feda9fcacafdc5866843b441bd46a))
+
 ## [1.4.1](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.4.0...v1.4.1) (2024-01-11)
 
 
