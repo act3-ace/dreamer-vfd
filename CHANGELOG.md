@@ -1,3 +1,47 @@
+# [1.5.0](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.4.2...v1.5.0) (2024-1-22)
+
+
+### Bug Fixes
+
+* **.gitignore:** add some ignores for mujoco install/eval ([3bd700c](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/3bd700ceefab3ea2d8d1a758dfe87824c5a1bfd3))
+* **.gitignore:** remove duplicate ([0afed8e](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/0afed8e7ad5f39adee85a014aea28270d7c0bfbc))
+* **.gitlab-ci.yml:** clean up ci/cd file ([25b3683](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/25b3683c876ce456260fc3118a82e01f48b7daa9))
+* **.releaserc:** add beta prerelease ([db33dbd](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/db33dbdc2f89be301164cdfc1b88cfac0b74dab1))
+* **configs/exp:** indent reward model portion ([a7e3291](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/a7e329102fec0222f61bde90e87641f4754c161c))
+* **configs/exp:** set base save dir to /opt/data/dreamer_vfd ([065b3e5](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/065b3e5dca5dfe7802c8b01598dedcca0280d722))
+* **configs/exp:** update lunar lander exps ([3814412](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/3814412dd19937ce29aa41543971180fafaa31a7))
+* **configs/exp:** update v3 configs ([b71b246](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/b71b2467db2a054c91da782b13b154b6c930d652))
+* **dev-workspace.code-workspace:** add log dir to workspace ([6cacebe](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/6cacebe081d02ae274bf40c52cd9b30b74c4ca22))
+* **dev-workspace.code-workspace:** change opt/data to opt/home ([c54ec66](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/c54ec667151acbe8e9813a05f09639154a596040))
+* **dev-workspace.code-workspace:** exclude .venv from autoreveal ([82b9bcf](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/82b9bcfae896cd0e77b0bb46144d38c6439b8d5c))
+* **Dockerfile:** update ace-dt version ([4c61207](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/4c61207143f12d09183fe1b14b4e3c3dec27ab23))
+* **dreamer_v3_half_cheetah.yaml:** update config ([14f3295](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/14f329522f9ff747ed9ac86f8fd3007059aa5f50))
+* **dreamer_vfd_four_rooms.yaml:** update num steps ([da664d9](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/da664d99e8e36db24c34d88fa807064ab9f738bc))
+* **dreamer_vfd_half_cheetah.yaml:** update config ([928ad22](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/928ad22fd60c4b2ce878c503ff0cc4ba93379ef7))
+* **dreamer_vfd_hopper.yaml:** update exp config ([f4a7368](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/f4a7368d7b74c0359fd9399ea427ec58595875f4))
+* **dreamer_vfd.py:** expand range for continue dist ([ea152d1](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/ea152d1cb1399a4944b9cecde9e2dd7a1193bb01))
+* **dreamer_vfd.yaml:** remove hyrda dir to opt/data ([a13583a](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/a13583a017b62ca33ca6c4f4b09d74c75da15ad0))
+* **evaluate.py:** actually load the critic network ([cd639d3](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/cd639d307362ade8e4958745ec2083ee6b41bfca))
+* **metrics.py:** add avg step reward for metric ([98d53fb](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/98d53fbc23a1f22f76e6bb2668c0838a23f79093))
+* **metrics.py:** add reset method to FourRoomsSuccessReward metric ([57e4c17](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/57e4c17f2892cc007372f96e73a344e51b0eb635))
+* **metrics.py:** convert actions to np array in Losses process func for performance ([523d339](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/523d339cfd1d78b6fc935694a1677c0fb7d00f24))
+* **metrics.py:** issue with speed up, reverting ([ce0581b](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/ce0581b404f686ed78ee02693f9f42dad5703cdf))
+* **metrics.py:** last value should be 0 in _calculate_values func ([5581654](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/558165496dccd34544eb12e95a9349ac9add5dbc))
+* **metrics.py:** take np.abs of diff in acc metric ([f06e8a0](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/f06e8a0cbd702e3f961dbae49de90223e3e9c0ac))
+* **metrics.py:** update FourRoomsSuccessReward metric ([4a37d4e](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/4a37d4e4756bcd6c3d59a068d48160086d7a84eb))
+* **plot.py:** edit legend name ([ab54b8d](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/ab54b8d60474f3d61235c2d33edb7740bedf4255))
+* **plot.py:** fix percentile calc with bools ([2ecb304](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/2ecb304222106d68496cc038dc15992c2ee195c9))
+* **plot.py:** make plot dir if it doesn't exist ([de40a15](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/de40a15d68362d7975352a98d92f6175c15b68b5))
+
+
+### Features
+
+* **docs/example_videos:** add example videos ([43e29c8](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/43e29c820dfc351fd37d5af286a54475363bb743))
+* **docs/example_videos:** add half-cheetah video ([7c17377](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/7c1737788dc03aee12dc073f456b841e2f2ced71))
+* **metrics.py:** add Four Room env success metric ([60cd74b](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/60cd74be0c867aef988fbc875f59be1d3f1b2998))
+* **metrics.py:** add RewardAccuracy eval metric ([561ae17](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/561ae1761d09b4014fdfc0a683ef76371ff98f66))
+* **metrics.py:** add value accuracy to eval metric ([52660bb](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/52660bb9143292c68894eaebede49d942af76987))
+
 ## [1.4.2](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.4.1...v1.4.2) (2024-01-22)
 
 
