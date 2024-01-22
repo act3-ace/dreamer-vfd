@@ -13,6 +13,28 @@
 
 * add file VERSION (created by act3-pt) ([275cf98](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/275cf9856e8ec246c83274cbacacf56cfcd508b0))
 
+## [1.4.1-beta.3](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.4.1-beta.2...v1.4.1-beta.3) (2024-1-16)
+
+
+### Bug Fixes
+
+* **Dockerfile:** update ace-dt version ([4c61207](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/4c61207143f12d09183fe1b14b4e3c3dec27ab23))
+
+## [1.4.1-beta.2](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.4.1-beta.1...v1.4.1-beta.2) (2024-1-11)
+
+
+### Bug Fixes
+
+* **.gitlab-ci.yml:** clean up ci/cd file ([25b3683](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/25b3683c876ce456260fc3118a82e01f48b7daa9))
+
+## [1.4.1-beta.1](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.4.0...v1.4.1-beta.1) (2024-01-11)
+
+
+### Bug Fixes
+
+* **.releaserc:** add beta prerelease ([db33dbd](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/db33dbdc2f89be301164cdfc1b88cfac0b74dab1))
+* add file VERSION (created by act3-pt) ([275cf98](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/275cf9856e8ec246c83274cbacacf56cfcd508b0))
+
 # [1.4.0](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.3.1...v1.4.0) (2023-12-21)
 
 
