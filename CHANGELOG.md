@@ -1,3 +1,10 @@
+## [1.4.1](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.4.0...v1.4.1) (2024-01-11)
+
+
+### Bug Fixes
+
+* add file VERSION (created by act3-pt) ([275cf98](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/275cf9856e8ec246c83274cbacacf56cfcd508b0))
+
 # [1.4.0](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.3.1...v1.4.0) (2023-12-21)
 
 
