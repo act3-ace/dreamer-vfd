@@ -161,20 +161,8 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
         a forward trajectory and return the predicted rewards and visualization data
         """
         with torch.no_grad():   # TODO: do we want gradients of any of these trajectories?
-            # batch_size = 1
             sequence_length = 1
             stoch_state_size = self.stochastic_size * self.discrete_size
-            # recurrent_state = torch.zeros(1, batch_size, self.recurrent_state_size, device=player.device)
-            # posterior = torch.zeros(1, batch_size, self.stochastic_size, self.discrete_size, device=player.device)
-            # recurrent_states = torch.empty(sequence_length, batch_size, self.recurrent_state_size, device=player.device)
-            # priors_logits = torch.empty(sequence_length, batch_size, stoch_state_size, device=player.device)
-            # posteriors = torch.empty(sequence_length, batch_size, self.stochastic_size, self.discrete_size, device=player.device)
-            # posteriors_logits = torch.empty(sequence_length, batch_size, stoch_state_size, device=player.device)
-
-            # Get first action
-            # if obs['obs'].shape[1] > 1:
-            #     # if multiple actions passed, choose one
-            #     obs['obs'] = obs['obs'][0][1].unsqueeze(0).unsqueeze(0)
 
             first_action = self.exploration_strategy.get_action(player, obs, is_training, mask, is_continuous=is_continuous)[0]
             embedded_obs = player.encoder(obs)
@@ -282,6 +270,8 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
         # with Pool(self.num_trajectories) as pool:
         #     # Start multiple processes, each imagining a single trajectory
         #     results = pool.map(self.imagine_trajectory, [(player,obs)] * self.num_trajectories)
+
+        # TODO: concatenate actions and latent_states -> run imagination in parallel
         assert 'is_continuous' in kwargs, "Required kwarg `is_continuous` not provided"
         num_envs = obs['obs'].shape[1]
         actions = [None] * num_envs
@@ -300,8 +290,6 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
         # Store visualization data
         self.visualization_data = best_visualization_data
 
-        # actions, _ = player.actor(torch.cat((player.stochastic_state, player.recurrent_state), -1), is_training, mask)
-        # player.actions = torch.cat(actions, -1)
         if is_training:
             actions = tuple(actions)
         return actions
