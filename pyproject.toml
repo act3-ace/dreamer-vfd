@@ -34,7 +34,7 @@ fastapi = "^0.92.0"
 httpx = "^0.25.0"
 mo-gymnasium = "^1.0.1"
 sheeprl = { url = "https://github.com/Eclectic-Sheep/sheeprl/archive/refs/tags/v0.4.5.tar.gz" }
-pandas = {version = "^2.1.4", python = ">=3.9,<3.11"}
+pandas = { version = "^2.1.4", python = ">=3.9,<3.11" }
 
 
 [tool.poetry.group.lint]
@@ -51,6 +51,7 @@ velin = "^0.0.11"
 blacken-docs = "^1.12.1"
 detect-secrets = "1.1.0"
 toml = "^0.10.2"
+black = "^23.12.1"
 
 
 [tool.poetry.group.test]

@@ -8,14 +8,19 @@ defaults:
 # num_episodes: 100
 num_episodes: 3
 env_seed: 5
-all_checkpoints: True
+# all_checkpoints: True
+all_checkpoints: False
 log_level: 1
 rerun: False
 name: test_eval_lunar_lander_vfd
 checkpoint_path: none
-experiment_path: /opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/2_mlp_layers
+# experiment_path: /opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/2_mlp_layers
+# experiment_path: /opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/2024-01-16_16-38-53_default_5
+experiment_path: /opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/pretrained/du_256_ts_500k_te_8
+
 # experiment_path: <enter your exp path>
-output_path: /opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/2_mlp_layers/eval_data.pkl
+# output_path: /opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/2024-01-16_16-38-53_default_5/eval_data.pkl
+output_path: /opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/pretrained/du_256_ts_500k_te_8/eval_data.pkl
 
 metrics:
   - name: "scalar reward"
@@ -24,5 +29,7 @@ metrics:
     class: "Losses"
   - name: "success"
     class: "LunarLanderSuccessReward"
+  # - name: "visualize"
+  #   class: "VisualizeImagination"
   - name: "reward_components"
     class: "ComponentRewards"

@@ -69,6 +69,22 @@
             "justMyCode": false
         },
         {
+            "name": "Test Visualize",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "program": "dreamer_vfd/dreamer_v3_eval/unpickle.py",
+            // "args": [
+            //     "--config_name",
+            //     // "dreamer_v3_eval_config"
+            //     "dreamer_vfd_eval_config"
+            // ],
+            // change experiment_path in eval config
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
             "name": "DV3/DVFD Plot",
             "type": "python",
             "python": "${command:python.interpreterPath}",

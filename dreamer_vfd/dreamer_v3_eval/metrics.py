@@ -909,3 +909,22 @@ class Losses(Metric):
                 "observation_loss": observation_loss.item(),
                 "continue_loss": continue_loss.item()
             }
+
+
+class VisualizeImagination(Metric):
+    """
+    Class responsible for visualizing DreamerV3 projected trajectories of an evaluation episode.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+    def __init__(self, name, **kwargs):
+        super().__init__(name, **kwargs)
+        self.imagined_trajectories = []
+
+
+    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+        self.imagined_trajectories.append(player.action_strategy.get_visualization_data())
+
+    def get_results(self):
+        return self.imagined_trajectories
