@@ -5,6 +5,11 @@ defaults:
   - override /env: atari
   - _self_
 
+# # Hydra
+# hydra:
+#   run:
+#     dir: /opt/data/dreamer_vfd/${root_dir}/${run_name}
+
 # Experiment
 total_steps: 5000000
 per_rank_batch_size: 16

@@ -51,24 +51,19 @@
             "request": "launch",
             "module": "dreamer_vfd",
             "args": [
-                "exp=dreamer_v3_scalar_mo_lunar_lander",
+                "exp=dreamer_v3_lunar_lander",
                 "algo=dreamer_v3"
             ],
             "console": "integratedTerminal",
             "justMyCode": false
         },
         {
-            "name": "DV3/DVFD MO-LL Eval",
+            "name": "DV3/DVFD Eval",
             "type": "python",
             "python": "${command:python.interpreterPath}",
             "cwd": "${workspaceFolder}",
             "request": "launch",
             "program": "dreamer_v3_eval.py",
-            // "args": [
-            //     "--config_name",
-            //     // "dreamer_v3_eval_config"
-            //     "dreamer_vfd_eval_config"
-            // ],
             // change experiment_path in eval config
             "console": "integratedTerminal",
             "justMyCode": false
@@ -88,6 +83,17 @@
             // change experiment_path in eval config
             "console": "integratedTerminal",
             "justMyCode": false
-        }
+        },
+        {
+            "name": "DV3/DVFD Plot",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "program": "dreamer_vfd_plot.py",
+            // change experiment_path in eval config
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
     ]
 }

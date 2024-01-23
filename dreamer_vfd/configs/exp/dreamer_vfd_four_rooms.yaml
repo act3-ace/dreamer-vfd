@@ -1,0 +1,70 @@
+# @package _global_
+
+defaults:
+  - dreamer_vfd
+  - override /env: mo_four_rooms
+  - _self_
+
+# Experiment
+exp_name: "ds_8_ss_8_bs_32_sl_32_te_5"
+run_name: ${exp_name}/seed_${seed}
+seed: 5
+per_rank_batch_size: 32
+per_rank_sequence_length: 32
+total_steps: 1000000
+mlp_keys:
+  encoder:
+    - obs
+
+# Fabric
+fabric:
+  accelerator: "gpu"
+  devices: "auto"
+
+# Environment
+env:
+  num_envs: 2
+
+# Checkpoint
+checkpoint:
+  every: 5000
+
+# Buffer
+buffer:
+  size: 100000
+  checkpoint: True
+  memmap: True
+
+# Algorithm
+algo:
+  learning_starts: 10000
+  train_every: 5
+  dense_units: 256
+  mlp_layers: 2
+  world_model:
+    discrete_size: 8
+    stochastic_size: 8
+    encoder:
+      cnn_channels_multiplier: 32
+    recurrent_model:
+      recurrent_state_size: 256
+    transition_model:
+      hidden_size: 256
+    representation_model:
+      hidden_size: 256
+    # Reward model
+    reward_model:
+      # keys for the higher level model
+      separate_mlps: False # MLP for each component or not
+      original_rewards: True # have an MLP for the scalar reward
+      reward_loss_scale: num_rewards # none, num_rewards, float
+  # Critic
+  critic:
+    # keys for the higher level model
+    separate_mlps: False # MLP for each component or not
+    original_rewards: True # have an MLP for the scalar reward
+    reward_loss_scale: num_rewards # none, num_rewards, float
+
+# Metric
+metric:
+  log_every: 500

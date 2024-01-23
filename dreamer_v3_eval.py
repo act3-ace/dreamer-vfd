@@ -58,27 +58,28 @@ if __name__ == '__main__':
         seed_paths = get_seed_paths(exp_path)
         print(f"Found seeds: {[seed_path.name for seed_path in seed_paths]}\nFinding checkpoints.")
         ckpt_data = get_checkpoint_data(seed_paths)
+        dataframes = []
 
-        eval_file_path = os.path.join(exp_path.parent, 'evaluation.csv')
-        if os.path.exists(eval_file_path) and not cfg.get('rerun', False):
+        output_path = cfg.get("output_path", "./test_data.pkl")
+        if os.path.exists(output_path) and not cfg.get('rerun', False):
             # load eval data
-            eval_data_csv = pd.read_csv(eval_file_path)
+            eval_dataframe = pd.read_pickle(output_path)
+            # add current data to dataframes list so it will be concatenated to new data
+            dataframes.append(eval_dataframe)
             # get only rows with current exp name
-            eval_data_csv = eval_data_csv.loc[eval_data_csv['Experiment'] == exp_path.name]
+            eval_dataframe = eval_dataframe.loc[eval_dataframe['Experiment'] == exp_path.name]
             # if the current exp name is not in past evals, skip looking
-            if not eval_data_csv.empty:
+            if not eval_dataframe.empty:
                 # form ckpt_data tuples
                 ckpt_data_columns = ['Seed', 'Checkpoint', 'Checkpoint Path', 'Last Checkpoint']
-                past_eval_data = list(eval_data_csv[ckpt_data_columns].itertuples(index=False))
+                past_eval_data = set(eval_dataframe[ckpt_data_columns].itertuples(index=False, name=None))
                 # remove seeds and ckpts already ran
-                ckpt_data = list(set(ckpt_data).difference(past_eval_data))
+                ckpt_data = sorted(list(set(ckpt_data).difference(past_eval_data)))
 
         if cfg.get("all_checkpoints", True):
             print("The 'all_checkpoints' flag is True, so every checkpoint will be run.")
         else:
             print("The 'all_checkpoints' flag is False, so only the last checkpoint will be run.")
-
-        dataframes = []
 
         for _, ckpt in enumerate(ckpt_data):
             # if we only want the last checkpoint, skip if it isn't last one
@@ -86,7 +87,7 @@ if __name__ == '__main__':
                 continue
 
             # Load the checkpoint configuration
-            checkpoint_path = Path(ckpt[2])
+            checkpoint_path = ckpt[2]
             ckpt_cfg = OmegaConf.load(checkpoint_path.parent.parent.parent / ".hydra" / "config.yaml")
 
             with open_dict(cfg):
@@ -115,8 +116,7 @@ if __name__ == '__main__':
                 )
                 ckpt_cfg.run_name = str(run_name)
                 ckpt_cfg.ckpt_num = ckpt[1]
-                cfg.eval_file_path = eval_file_path
-                cfg.last_ckpt = ckpt[3]
+                ckpt_cfg.last_ckpt = ckpt[3]
 
             # Check the validity of the configuration and run the evaluation
             check_configs_evaluation(ckpt_cfg)
@@ -139,9 +139,8 @@ if __name__ == '__main__':
             checkpoint_dataframe = fabric.launch(command, ckpt_cfg, state)
             dataframes.append(checkpoint_dataframe)
 
-        dataframe = pd.concat(dataframes).reset_index()
-        output_path = cfg.get("output_path", "./test_data.pkl")
-        dataframe.to_pickle(output_path)
+            dataframe = pd.concat(dataframes, ignore_index=True)
+            dataframe.to_pickle(output_path)
 
     # Call high level evaluation function
     evaluation() # pylint: disable=E1120

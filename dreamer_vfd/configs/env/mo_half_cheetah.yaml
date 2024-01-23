@@ -1,0 +1,19 @@
+defaults:
+  - default_mo_gym
+  - _self_
+
+# Override from default config
+id: mo-halfcheetah-v4
+
+# Wrapper to be instantiated
+wrapper:
+  _target_: dreamer_vfd.envs.mo_gym.MOGymWrapper
+  id: ${env.id}
+  render_mode: rgb_array
+  reward_config: ${env.component_reward_config}
+
+component_reward_config:
+  run_forward:
+    index: 0
+  control_cost:
+    index: 1

@@ -1,0 +1,56 @@
+# @package _global_
+
+defaults:
+  - dreamer_v3
+  - override /env: scalar_mo_lunar_lander
+  - _self_
+
+# Experiment
+exp_name: "ds_32_ss_32_bs_32_sl_32_te_8"
+run_name: ${exp_name}/seed_${seed}
+seed: 5
+per_rank_batch_size: 32
+per_rank_sequence_length: 32
+total_steps: 1000000
+mlp_keys:
+  encoder:
+    - obs
+
+# Fabric
+fabric:
+  accelerator: "gpu"
+  devices: "auto"
+
+# Environment
+env:
+  num_envs: 4
+
+# Checkpoint
+checkpoint:
+  every: 10000
+
+# Buffer
+buffer:
+  size: 250000
+  checkpoint: True
+  memmap: True
+
+# Algorithm
+algo:
+  learning_starts: 2000
+  train_every: 8
+  dense_units: 256
+  mlp_layers: 2
+  world_model:
+    encoder:
+      cnn_channels_multiplier: 32
+    recurrent_model:
+      recurrent_state_size: 256
+    transition_model:
+      hidden_size: 256
+    representation_model:
+      hidden_size: 256
+
+# Metric
+metric:
+  log_every: 1000

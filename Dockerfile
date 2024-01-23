@@ -1,8 +1,8 @@
 ARG PIP_INDEX_URL
 ARG POETRY_VERSION=1.6.1
 ARG TENSORFLOW_TAG=2.13.0
-ARG ACE_DT_VERSION=v1.3.8
-ARG ACE_VSCODE_TAG=v0.13.3
+ARG ACE_DT_VERSION=v1.10.0
+ARG ACE_VSCODE_TAG=v0.13.6
 
 FROM reg.git.act3-ace.com/ace/hub/vscode-server:${ACE_VSCODE_TAG} AS vscode
 FROM reg.git.act3-ace.com/ace/data/tool/ace-dt:${ACE_DT_VERSION} as acedt
