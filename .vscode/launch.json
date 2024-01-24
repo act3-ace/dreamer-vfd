@@ -69,6 +69,17 @@
             "justMyCode": false
         },
         {
+            "name": "DV3/DVFD TS Eval",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "program": "dreamer_tree_search_eval.py",
+            // change experiment_path in eval config
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
             "name": "Test Visualize",
             "type": "python",
             "python": "${command:python.interpreterPath}",

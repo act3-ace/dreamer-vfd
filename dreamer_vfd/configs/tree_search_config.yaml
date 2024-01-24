@@ -1,0 +1,25 @@
+exp_eval_file: none
+checkpoint_path: none
+output_folder: ???
+exp_name: none
+num_episodes: 10
+env_seed: 5
+ckpt_num: -1
+seed_num: -1
+
+action_strategy:
+  class_name: GreedyImaginationActionStrategy
+  config:
+    recurrent_state_size: ${algo.world_model.recurrent_model.recurrent_state_size}
+    stochastic_size: ${algo.world_model.stochastic_size}
+    discrete_size: ${algo.world_model.discrete_size}
+
+checkpoint_selection:
+  metric: scalar reward
+  method: max
+
+env:
+  capture_video: True
+
+fabric:
+  accelerator: auto

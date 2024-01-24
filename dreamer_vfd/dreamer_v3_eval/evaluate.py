@@ -7,11 +7,11 @@ import gymnasium as gym
 from lightning import Fabric
 
 from sheeprl.utils.env import make_env
-from dreamer_vfd.dreamer_v3_eval.utils import test
+from dreamer_vfd.dreamer_v3_eval.utils import test, tree_search_test
 import dreamer_vfd.algo.action_strategies as action_strategies
 
 
-def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
+def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any], tree_search: bool = False):
     # dynamic imports for algorithm used in experiment
     algorithm_name = cfg.algo.name
     if algorithm_name == "dreamer_vfd":
@@ -19,7 +19,12 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
     elif algorithm_name == "dreamer_v3":
         from sheeprl.algos.dreamer_v3.agent import PlayerDV3, build_models
 
-    log_dir = os.path.join(Path(cfg.checkpoint_path).parent.parent.parent.parent, 'evaluation')
+        if tree_search:
+            raise NotImplementedError(
+                "Tree search eval for Dreamer V3 has not been implemented. A new PlayerDV3 class must be implemented that accounts for the action strategy."
+            )
+
+    log_dir = os.path.join(Path(cfg.output_folder), "evaluation")
 
     env = make_env(
         cfg,
@@ -57,12 +62,17 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
         state["world_model"],
         state["actor"],
         state["critic"],
-        state["target_critic"]
+        state["target_critic"],
     )
 
     # Construct action strategy
-    cls = getattr(action_strategies, cfg.algo.player.action_strategy.class_name)
-    action_strategy_config = cfg.algo.player.action_strategy.config if cfg.algo.player.action_strategy.config is not None else {}
+    if tree_search:
+        as_config = cfg.action_strategy
+    else:
+        as_config = cfg.algo.player.action_strategy
+
+    cls = getattr(action_strategies, as_config.class_name)
+    action_strategy_config = as_config.get("config", {})
     action_strategy = cls(**action_strategy_config, world_model=world_model, critic=critic)
 
     player = PlayerDV3(
@@ -80,13 +90,17 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any]):
     )
 
     models = {
-        'player': player,
-        'world_model': world_model,
-        'critic': critic,
-        'target_critic': target_critic,
-        'reward_model': world_model.reward_model,
-        'actor': actor
+        "player": player,
+        "world_model": world_model,
+        "critic": critic,
+        "target_critic": target_critic,
+        "reward_model": world_model.reward_model,
+        "actor": actor,
     }
 
-    episode_metrics = test(models, player, fabric, cfg, log_dir, sample_actions=True)
-    return episode_metrics
+    if tree_search:
+        tree_search_test(models, player, fabric, cfg, log_dir)
+        return
+    else:
+        episode_metrics = test(models, player, fabric, cfg, log_dir, sample_actions=True)
+        return episode_metrics
