@@ -15,6 +15,7 @@ from sheeprl.utils.distribution import (
 from sheeprl.algos.dreamer_v3.loss import reconstruction_loss as v3_reconstruction_loss
 from dreamer_vfd.algo.loss import reconstruction_loss
 
+
 class Metric(abc.ABC):
     """
     Class to define basic template for Metrtic class.
@@ -62,6 +63,7 @@ class ScalarReward(Metric):
     Args:
         name (str): The name of the metric for storage
     """
+
     def __init__(self, cfg, name, **kwargs):
         super().__init__(cfg, name, **kwargs)
         self.reward = 0.0
@@ -78,10 +80,10 @@ class ScalarReward(Metric):
             done (function): _description_
         """
         if isinstance(reward, dict):
-            if 'original_reward' in reward:
-                self.reward += reward['original_reward']
+            if "original_reward" in reward:
+                self.reward += reward["original_reward"]
             else:
-                self.reward += sum(reward.values()) # TODO: degub for VFD
+                self.reward += sum(reward.values())  # TODO: degub for VFD
         else:
             self.reward += reward
 
@@ -99,6 +101,7 @@ class LunarLanderSuccessReward(Metric):
     Args:
         name (str): The name of the metric for storage
     """
+
     def __init__(self, cfg, name, **kwargs):
         super().__init__(cfg, name, **kwargs)
         self.is_success = False
@@ -116,10 +119,10 @@ class LunarLanderSuccessReward(Metric):
         """
         if done:
             if isinstance(reward, dict):
-                if 'original_reward' in reward:
-                    reward = reward['original_reward']
+                if "original_reward" in reward:
+                    reward = reward["original_reward"]
                 else:
-                    reward = sum(reward.values()) # TODO: degub for VFD
+                    reward = sum(reward.values())  # TODO: degub for VFD
 
             self.is_success = reward == 100
 
@@ -138,15 +141,14 @@ class ComponentRewards(Metric):
         cfg (dict): run configuration
         name (str): The name of the metric for storage
     """
+
     def __init__(self, cfg, name, **kwargs):
         super().__init__(cfg, name, **kwargs)
 
-        assert 'component_reward_config' in cfg.env, 'No "component_reward_config" in env config.'
+        assert "component_reward_config" in cfg.env, 'No "component_reward_config" in env config.'
 
-        self.reward_names = list(cfg.env['component_reward_config'])
-        self.component_rewards = {
-            k: 0.0 for k in self.reward_names
-        }
+        self.reward_names = list(cfg.env["component_reward_config"])
+        self.component_rewards = {k: 0.0 for k in self.reward_names}
 
     def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         for rew in self.component_rewards:
@@ -156,9 +158,7 @@ class ComponentRewards(Metric):
         return self.component_rewards
 
     def reset(self):
-        self.component_rewards = {
-            k: 0.0 for k in self.reward_names
-        }
+        self.component_rewards = {k: 0.0 for k in self.reward_names}
 
 
 class PredictionAccuracy(Metric):
@@ -170,38 +170,29 @@ class PredictionAccuracy(Metric):
         cfg (dict): run configuration
         name (str): The name of the metric for storage
     """
+
     def __init__(self, cfg, name, **kwargs):
         super().__init__(cfg, name, **kwargs)
 
         self.cfg = cfg
 
-        self.is_vfd = 'component_reward_config' in cfg.env
+        self.is_vfd = "component_reward_config" in cfg.env
 
-        self.reward_names = list(self.cfg.env['component_reward_config']) if self.is_vfd else []
+        self.reward_names = list(self.cfg.env["component_reward_config"]) if self.is_vfd else []
 
         # to store real rewards
-        self.rewards = {
-            k: [] for k in self.reward_names
-        }
-        self.rewards.update({'original_rewards': []})
+        self.rewards = {k: [] for k in self.reward_names}
+        self.rewards.update({"original_rewards": []})
         # to store predicted rewards
-        self.predicted_rewards = {
-            k: [] for k in self.reward_names
-        }
-        self.predicted_rewards.update({'original_rewards': []})
+        self.predicted_rewards = {k: [] for k in self.reward_names}
+        self.predicted_rewards.update({"original_rewards": []})
         # to store predicted values
-        self.predicted_values = {
-            k: [] for k in self.reward_names
-        }
-        self.predicted_values.update({'original_rewards': []})
+        self.predicted_values = {k: [] for k in self.reward_names}
+        self.predicted_values.update({"original_rewards": []})
 
         # init vars used for reward prediction calculations
-        self.posterior = torch.zeros(
-            1, 1, cfg.algo.world_model.stochastic_size, cfg.algo.world_model.discrete_size
-        )
-        self.recurrent_state = torch.zeros(
-            1, 1, cfg.algo.world_model.recurrent_model.recurrent_state_size
-        )
+        self.posterior = torch.zeros(1, 1, cfg.algo.world_model.stochastic_size, cfg.algo.world_model.discrete_size)
+        self.recurrent_state = torch.zeros(1, 1, cfg.algo.world_model.recurrent_model.recurrent_state_size)
         self.is_first = True
         self.len = 0
 
@@ -217,33 +208,29 @@ class PredictionAccuracy(Metric):
 
         ### Calculate the reward prediction distributions
         # get the embedded obs, from the encoder
-        embedded_obs = models['world_model'].encoder(obs)
+        embedded_obs = models["world_model"].encoder(obs)
         device = embedded_obs.device
 
         # calculate the new recurrent_state and posterior
-        self.recurrent_state, self.posterior, _, _, _ = models['world_model'].rssm.dynamic(
+        self.recurrent_state, self.posterior, _, _, _ = models["world_model"].rssm.dynamic(
             self.posterior.to(device),
             self.recurrent_state.to(device),
             torch.Tensor(actions).to(device),
             embedded_obs,
-            self.is_first
+            self.is_first,
         )
         self.is_first = False
         # calculate reward/value logits (dict if vfd, tensor if V3)
-        reward_logits = models['world_model'].reward_model(
+        reward_logits = models["world_model"].reward_model(
             torch.cat((self.posterior.view(*self.posterior.shape[:-2], -1), self.recurrent_state), -1)
         )
-        value_logits = models['critic'](
+        value_logits = models["critic"](
             torch.cat((self.posterior.view(*self.posterior.shape[:-2], -1), self.recurrent_state), -1)
         )
         # calc reward/value dists and predictions
         if self.is_vfd:
-            decomposed_reward_dists = {
-                k: TwoHotEncodingDistribution(v, dims=1) for k, v in reward_logits.items()
-            }
-            decomposed_value_dists = {
-                k: TwoHotEncodingDistribution(v, dims=1) for k, v in value_logits.items()
-            }
+            decomposed_reward_dists = {k: TwoHotEncodingDistribution(v, dims=1) for k, v in reward_logits.items()}
+            decomposed_value_dists = {k: TwoHotEncodingDistribution(v, dims=1) for k, v in value_logits.items()}
             ### Get the "accuracy" from the real rewards and distributions
             for rew_key, rew_dist in decomposed_reward_dists.items():
                 self.predicted_rewards[rew_key].append(rew_dist.mean.item())
@@ -252,9 +239,9 @@ class PredictionAccuracy(Metric):
                 self.predicted_values[rew_key].append(val_dist.mean.item())
         else:
             reward_dist = TwoHotEncodingDistribution(reward_logits, dims=1)
-            self.predicted_rewards['original_rewards'].append(reward_dist.mean.item())
+            self.predicted_rewards["original_rewards"].append(reward_dist.mean.item())
             value_dist = TwoHotEncodingDistribution(value_logits, dims=1)
-            self.predicted_values['original_rewards'].append(value_dist.mean.item())
+            self.predicted_values["original_rewards"].append(value_dist.mean.item())
 
     def get_results(self):
         # init return dict
@@ -281,22 +268,14 @@ class PredictionAccuracy(Metric):
         self.posterior = torch.zeros(
             1, 1, self.cfg.algo.world_model.stochastic_size, self.cfg.algo.world_model.discrete_size
         )
-        self.recurrent_state = torch.zeros(
-            1, 1, self.cfg.algo.world_model.recurrent_model.recurrent_state_size
-        )
+        self.recurrent_state = torch.zeros(1, 1, self.cfg.algo.world_model.recurrent_model.recurrent_state_size)
         self.is_first = True
-        self.rewards = {
-            k: [] for k in self.reward_names
-        }
-        self.rewards.update({'original_rewards': []})
-        self.predicted_rewards = {
-            k: [] for k in self.reward_names
-        }
-        self.predicted_rewards.update({'original_rewards': []})
-        self.predicted_values = {
-            k: [] for k in self.reward_names
-        }
-        self.predicted_values.update({'original_rewards': []})
+        self.rewards = {k: [] for k in self.reward_names}
+        self.rewards.update({"original_rewards": []})
+        self.predicted_rewards = {k: [] for k in self.reward_names}
+        self.predicted_rewards.update({"original_rewards": []})
+        self.predicted_values = {k: [] for k in self.reward_names}
+        self.predicted_values.update({"original_rewards": []})
         self.len = 0
 
     def _calculate_values(self) -> Dict[str, List]:
@@ -306,13 +285,11 @@ class PredictionAccuracy(Metric):
             Dict[Tensor]: dictionary of real values for an episode calculated from self.rewards
         """
 
-        values = { k: [] for k in self.predicted_values }
+        values = {k: [] for k in self.predicted_values}
 
         # do calculations
         for i in range(self.len):
-            discount = torch.cumprod(
-                torch.ones((self.len - i,)) * self.cfg.algo.gamma, dim=0
-            ) / self.cfg.algo.gamma
+            discount = torch.cumprod(torch.ones((self.len - i,)) * self.cfg.algo.gamma, dim=0) / self.cfg.algo.gamma
             for rew_key, rewards in self.rewards.items():
                 if rew_key not in values:
                     continue
@@ -338,6 +315,7 @@ class FourRoomsSuccessReward(Metric):
     Args:
         name (str): The name of the metric for storage
     """
+
     def __init__(self, cfg, name, **kwargs):
         super().__init__(cfg, name, **kwargs)
         self.is_success = False
@@ -355,10 +333,10 @@ class FourRoomsSuccessReward(Metric):
         """
         if done:
             if isinstance(reward, dict):
-                if 'original_reward' in reward:
-                    reward = reward['original_reward']
+                if "original_reward" in reward:
+                    reward = reward["original_reward"]
                 else:
-                    reward = sum(reward.values()) # TODO: degub for VFD
+                    reward = sum(reward.values())  # TODO: degub for VFD
 
             self.is_success = reward == 3
 
@@ -376,31 +354,22 @@ class Losses(Metric):
     Args:
         name (str): The name of the metric for storage
     """
+
     def __init__(self, cfg, name, **kwargs):
         super().__init__(cfg, name, **kwargs)
 
         self.losses_dict = {}
-        self.data = {
-            "obs": None,
-            "actions": None,
-            "rewards": None,
-            "dones" : None,
-            "is_first": None
-        }
-        self.reward_components = list(cfg.env["component_reward_config"]) if "component_reward_config" in cfg.env else []
+        self.data = {"obs": None, "actions": None, "rewards": None, "dones": None, "is_first": None}
+        self.reward_components = (
+            list(cfg.env["component_reward_config"]) if "component_reward_config" in cfg.env else []
+        )
         for reward_component in self.reward_components:
             self.data[reward_component] = None
         self.cfg = cfg
 
     def reset(self):
         self.losses_dict = {}
-        self.data = {
-            "obs": None,
-            "actions": None,
-            "rewards": None,
-            "dones" : None,
-            "is_first": None
-        }
+        self.data = {"obs": None, "actions": None, "rewards": None, "dones": None, "is_first": None}
         for reward_component in self.reward_components:
             self.data[reward_component] = None
 
@@ -417,21 +386,21 @@ class Losses(Metric):
         """
         # collect trajectory
         # shape: [1, sequence_length, batch_size, value]
-        obs = obs['obs'].unsqueeze(0)
+        obs = obs["obs"].unsqueeze(0)
         device = obs.device
         actions = torch.Tensor([actions]).to(device)
         rewards = torch.Tensor([[[[reward]]]]).to(device)
         is_first = torch.Tensor([[[[0.0]]]]).to(device)
         dones = torch.Tensor([[[[done]]]]).to(device)
 
-        if self.data['obs'] is None:
+        if self.data["obs"] is None:
             # first step, assign tensors
             is_first = torch.Tensor([[[[1.0]]]]).to(device)
-            self.data['obs'] = obs
-            self.data['actions'] = actions
-            self.data['rewards'] = rewards
-            self.data['is_first'] = is_first
-            self.data['dones'] = dones
+            self.data["obs"] = obs
+            self.data["actions"] = actions
+            self.data["rewards"] = rewards
+            self.data["is_first"] = is_first
+            self.data["dones"] = dones
 
             for reward_component in self.reward_components:
                 assert reward_component in info, f"{reward_component} is not in info dict returned from env.step()"
@@ -440,16 +409,18 @@ class Losses(Metric):
         else:
             # concatenate tensors to build trajectory
             trajectory_dim = 1  # the 'sequence length' dimension
-            self.data['obs'] = torch.cat((self.data['obs'], obs), dim=trajectory_dim)
-            self.data['actions'] = torch.cat((self.data['actions'], actions), dim=trajectory_dim)
-            self.data['rewards'] = torch.cat((self.data['rewards'], rewards), dim=trajectory_dim)
-            self.data['is_first'] = torch.cat((self.data['is_first'], is_first), dim=trajectory_dim)
-            self.data['dones'] = torch.cat((self.data['dones'], dones), dim=trajectory_dim)
+            self.data["obs"] = torch.cat((self.data["obs"], obs), dim=trajectory_dim)
+            self.data["actions"] = torch.cat((self.data["actions"], actions), dim=trajectory_dim)
+            self.data["rewards"] = torch.cat((self.data["rewards"], rewards), dim=trajectory_dim)
+            self.data["is_first"] = torch.cat((self.data["is_first"], is_first), dim=trajectory_dim)
+            self.data["dones"] = torch.cat((self.data["dones"], dones), dim=trajectory_dim)
 
             for reward_component in self.reward_components:
                 assert reward_component in info, f"{reward_component} is not in info dict returned from env.step()"
                 reward_value = info[reward_component]
-                self.data[reward_component] = torch.cat((self.data[reward_component], torch.Tensor([[[[reward_value]]]]).to(device)), dim=trajectory_dim)
+                self.data[reward_component] = torch.cat(
+                    (self.data[reward_component], torch.Tensor([[[[reward_value]]]]).to(device)), dim=trajectory_dim
+                )
 
         # calculate losses for the episode
         if done:
@@ -458,7 +429,9 @@ class Losses(Metric):
             is_continuous = isinstance(action_space, gym.spaces.Box)
             is_multidiscrete = isinstance(action_space, gym.spaces.MultiDiscrete)
             actions_dim = (
-                action_space.shape if is_continuous else (action_space.nvec.tolist() if is_multidiscrete else [action_space.n])
+                action_space.shape
+                if is_continuous
+                else (action_space.nvec.tolist() if is_multidiscrete else [action_space.n])
             )
             self._post_process(self.cfg, fabric, models, is_continuous, actions_dim)
 
@@ -472,15 +445,17 @@ class Losses(Metric):
         _extended_summary_
         """
         # TODO: BETTER WAY TO AVOID DUPLICATE CODE?
-        data = TensorDict(self.data, batch_size=self.data['obs'].shape[0:3]).view(self.data['obs'].shape[1], self.data['obs'].shape[2])
+        data = TensorDict(self.data, batch_size=self.data["obs"].shape[0:3]).view(
+            self.data["obs"].shape[1], self.data["obs"].shape[2]
+        )
         world_model = models["world_model"]
         actor = models["actor"]
         critic = models["critic"]
         target_critic = models["target_critic"]
         moments = Moments(fabric, max_=1.0)
 
-        batch_size = self.data['obs'].shape[2]
-        sequence_length = self.data['obs'].shape[1]
+        batch_size = self.data["obs"].shape[2]
+        sequence_length = self.data["obs"].shape[1]
 
         validate_args = cfg.distribution.validate_args
         recurrent_state_size = cfg.algo.world_model.recurrent_model.recurrent_state_size
@@ -489,7 +464,9 @@ class Losses(Metric):
         device = fabric.device
         batch_obs = {k: data[k] / 255.0 for k in cfg.cnn_keys.encoder}
         batch_obs.update({k: data[k] for k in cfg.mlp_keys.encoder})
-        data["is_first"][0, :] = torch.tensor([1.0], device=fabric.device).expand_as(data["is_first"][0, :])    # this line changes 0s to 1s
+        data["is_first"][0, :] = torch.tensor([1.0], device=fabric.device).expand_as(
+            data["is_first"][0, :]
+        )  # this line changes 0s to 1s
 
         # Given how the environment interaction works, we remove the last actions
         # and add the first one as the zero action
@@ -509,7 +486,11 @@ class Losses(Metric):
 
         for i in range(0, sequence_length):
             recurrent_state, posterior, _, posterior_logits, prior_logits = world_model.rssm.dynamic(
-                posterior, recurrent_state, batch_actions[i : i + 1], embedded_obs[i : i + 1], data["is_first"][i : i + 1]
+                posterior,
+                recurrent_state,
+                batch_actions[i : i + 1],
+                embedded_obs[i : i + 1],
+                data["is_first"][i : i + 1],
             )
             recurrent_states[i] = recurrent_state
             priors_logits[i] = prior_logits
@@ -522,7 +503,8 @@ class Losses(Metric):
 
         # Compute the distribution over the reconstructed observations
         po = {
-            k: MSEDistribution(reconstructed_obs[k], dims=len(reconstructed_obs[k].shape[2:])) for k in cfg.cnn_keys.decoder
+            k: MSEDistribution(reconstructed_obs[k], dims=len(reconstructed_obs[k].shape[2:]))
+            for k in cfg.cnn_keys.decoder
         }
         po.update(
             {
@@ -535,9 +517,7 @@ class Losses(Metric):
         if cfg.algo.name == "dreamer_vfd":
             # Compute the distribution over the component rewards
             decomposed_logits = world_model.reward_model(latent_states)
-            decomposed_pr = {
-                k: TwoHotEncodingDistribution(v, dims=1) for k, v in decomposed_logits.items()
-            }
+            decomposed_pr = {k: TwoHotEncodingDistribution(v, dims=1) for k, v in decomposed_logits.items()}
 
             # Compute the distribution over the terminal steps, if required
             pc = Independent(
@@ -552,12 +532,8 @@ class Losses(Metric):
             posteriors_logits = posteriors_logits.view(*posteriors_logits.shape[:-1], stochastic_size, discrete_size)
 
             # gather and combine component rewards and original reward
-            reward_dict = {
-                "original_rewards": data["rewards"]
-            }
-            reward_dict.update({
-                k: data[k] for k in cfg.env.component_reward_config
-            })
+            reward_dict = {"original_rewards": data["rewards"]}
+            reward_dict.update({k: data[k] for k in cfg.env.component_reward_config})
 
             # World model optimization step. Eq. 4 in the paper
 
@@ -635,14 +611,16 @@ class Losses(Metric):
             # Issue when the logit being zero forces the probability to 0.5 (based on bernoulli.probs which calles the
             # logits_to_probs method in torch.distributions.utils.py on the logits), which is then changed to nan in the
             # mode function of torch.distributions.bernoulli.py. This ended up in actor parameters being nan.
-            cont_bernoulli = Bernoulli(logits=world_model.continue_model(imagined_trajectories), validate_args=validate_args)
+            cont_bernoulli = Bernoulli(
+                logits=world_model.continue_model(imagined_trajectories), validate_args=validate_args
+            )
             # get the eps value for the specific logits dtype
             cont_eps = torch.finfo(cont_bernoulli.logits.dtype).eps
             # change any value between -eps to eps in logits to eps
             cont_bernoulli.logits = torch.where(
                 (cont_bernoulli.logits < -cont_eps) | (cont_bernoulli.logits > cont_eps),
                 cont_bernoulli.logits,
-                cont_eps
+                cont_eps,
             )
             # recalc and set probs since it is a lazy property
             cont_bernoulli.probs = logits_to_probs(cont_bernoulli.logits, is_binary=True)
@@ -661,7 +639,8 @@ class Losses(Metric):
                     predicted_value[1:],
                     continues[1:] * cfg.algo.gamma,
                     lmbda=cfg.algo.lmbda,
-                ) for k, predicted_value in decomposed_predicted_values.items()
+                )
+                for k, predicted_value in decomposed_predicted_values.items()
             }
 
             # Compute the discounts to multiply the lambda values to
@@ -680,7 +659,7 @@ class Losses(Metric):
             # Entropies:    [e'0]   [e'1]    [e'2]
 
             policies: Sequence[Distribution] = actor(imagined_trajectories.detach())[1]
-            decomposed_baselines_dict = { k:v[:-1] for k,v in decomposed_predicted_values.items() }
+            decomposed_baselines_dict = {k: v[:-1] for k, v in decomposed_predicted_values.items()}
 
             advantage = None
             for reward_component, lambda_values in decomposed_lambda_values_dict.items():
@@ -714,16 +693,20 @@ class Losses(Metric):
             # Predict the values
             decomposed_qv = critic(imagined_trajectories.detach()[:-1])
             decomposed_predicted_target_values = target_critic(imagined_trajectories.detach()[:-1])
-            decomposed_qv_dist_dict = {
-                k: TwoHotEncodingDistribution(v, dims=1) for k, v in decomposed_qv.items()
-            }
+            decomposed_qv_dist_dict = {k: TwoHotEncodingDistribution(v, dims=1) for k, v in decomposed_qv.items()}
             decomposed_predicted_target_values_dict = {
                 k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_target_values.items()
             }
 
             # Critic optimization. Eq. 10 in the paper
-            value_loss_dict = {k: -decomposed_qv_dist_dict[k].log_prob(lambda_values.detach()) for k, lambda_values in decomposed_lambda_values_dict.items() }
-            value_loss_dict = {k: value_loss - decomposed_qv_dist_dict[k].log_prob(decomposed_predicted_target_values_dict[k].detach()) for k, value_loss in value_loss_dict.items() }
+            value_loss_dict = {
+                k: -decomposed_qv_dist_dict[k].log_prob(lambda_values.detach())
+                for k, lambda_values in decomposed_lambda_values_dict.items()
+            }
+            value_loss_dict = {
+                k: value_loss - decomposed_qv_dist_dict[k].log_prob(decomposed_predicted_target_values_dict[k].detach())
+                for k, value_loss in value_loss_dict.items()
+            }
 
             value_loss = None
             for reward_component, component_value_loss in value_loss_dict.items():
@@ -751,7 +734,7 @@ class Losses(Metric):
                 "reward_loss_dict": reward_loss_dict,
                 "value_loss_dict": value_loss_dict,
                 "observation_loss": observation_loss.item(),
-                "continue_loss": continue_loss.item()
+                "continue_loss": continue_loss.item(),
             }
 
         elif cfg.algo.name == "dreamer_v3":
@@ -907,7 +890,7 @@ class Losses(Metric):
                 "state_loss": state_loss.item(),
                 "reward_loss": reward_loss.item(),
                 "observation_loss": observation_loss.item(),
-                "continue_loss": continue_loss.item()
+                "continue_loss": continue_loss.item(),
             }
 
 
@@ -918,12 +901,12 @@ class VisualizeImagination(Metric):
     Args:
         name (str): The name of the metric for storage
     """
-    def __init__(self, name, **kwargs):
+
+    def __init__(self, cfg, name, **kwargs):
         super().__init__(name, **kwargs)
         self.imagined_trajectories = []
 
-
-    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         self.imagined_trajectories.append(player.action_strategy.get_visualization_data())
 
     def get_results(self):
