@@ -135,21 +135,10 @@ def violin_plot(plot: DictConfig, data_infos: List[Dict], output_path: str):
             # extract the data for that exp, it will be by episode
             exp_data = info['data'][info['data']['Experiment'] == exp_name]
             # get the row of the mean of the best metric to determine best agent by, use y_axis by default
-            method = plot.get('method', 'max')
-            if method == 'max':
-                best_metric_ckpt, best_metric_seed = exp_data.groupby(
-                    ['Checkpoint', 'Seed'])[plot.get('best_metric', plot.y_axis)].mean().idxmax()
-            elif method == 'min':
-                best_metric_ckpt, best_metric_seed = exp_data.groupby(
-                    ['Checkpoint', 'Seed'])[plot.get('best_metric', plot.y_axis)].mean().idxmin()
-            best_agent_rows = exp_data.loc[
-                (
-                    exp_data['Checkpoint'] == best_metric_ckpt
-                ) &
-                (
-                    exp_data['Seed'] == best_metric_seed
-                )
-            ]
+            method = plot.get("method", "max")
+            best_agent_rows, best_metric_ckpt, best_metric_seed = best_checkpoint(
+                exp_data, plot.get("best_metric", plot.y_axis), method
+            )
             data.append(best_agent_rows[plot.y_axis].to_numpy())
             labels.append(f"{legend_name}\nCkpt {best_metric_ckpt}\nSeed {best_metric_seed}")
             ckpts.append(best_metric_ckpt)
