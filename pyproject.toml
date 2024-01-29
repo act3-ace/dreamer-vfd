@@ -84,7 +84,7 @@ mkdocs-section-index = "^0.3.4"
 mkdocs-with-pdf = "^0.9.3"
 papermill = "^2.4.0"
 pymdown-extensions = "^9.5"
-inari = { version = "0.1.2", extras = ["mkdocs"] }
+inari = { version = "0.2.1", extras = ["mkdocs"] }
 
 
 [tool.poetry.group.torch.dependencies]
