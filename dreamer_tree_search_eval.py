@@ -83,7 +83,7 @@ if __name__ == "__main__":
             eval_dataframe = pd.read_pickle(eval_data_path)
 
             # make sure exp names resolve
-            exp_name = cfg.exp_name
+            exp_name = cfg.experiment_name
             available_exp_names = eval_dataframe["Experiment"].unique()
 
             if len(available_exp_names) > 1:
@@ -119,7 +119,7 @@ if __name__ == "__main__":
 
         with open_dict(cfg):
             cfg.checkpoint_path = ckpt_file
-            capture_video = getattr(cfg.env, "capture_video", True)
+            capture_video = getattr(cfg.env, "capture_video", False)
             cfg.env = {"capture_video": capture_video, "num_envs": 1}
             cfg.exp = {}
             cfg.algo = {}
@@ -166,7 +166,11 @@ if __name__ == "__main__":
 
         task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
         command = task.__dict__["evaluate"]
-        fabric.launch(command, ckpt_cfg, state, True)
+        baseline_df, ep_df, step_df = fabric.launch(command, ckpt_cfg, state, True)
+
+        baseline_df.to_pickle(os.path.join(output_folder, "baseline_ep_data.pkl"))
+        ep_df.to_pickle(os.path.join(output_folder, "episode_data.pkl"))
+        step_df.to_pickle(os.path.join(output_folder, "step_data.pkl"))
 
     # Call high level evaluation function
     evaluation()  # pylint: disable=E1120

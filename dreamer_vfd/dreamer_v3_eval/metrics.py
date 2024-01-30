@@ -16,7 +16,7 @@ from sheeprl.algos.dreamer_v3.loss import reconstruction_loss as v3_reconstructi
 from dreamer_vfd.algo.loss import reconstruction_loss
 
 
-class Metric(abc.ABC):
+class EpisodeMetric(abc.ABC):
     """
     Class to define basic template for Metrtic class.
 
@@ -56,7 +56,7 @@ class Metric(abc.ABC):
         """
 
 
-class ScalarReward(Metric):
+class ScalarReward(EpisodeMetric):
     """
     Class responsible for the calculation of cumulative scalar reward of an evaluation episode.
 
@@ -94,7 +94,7 @@ class ScalarReward(Metric):
         self.reward = 0.0
 
 
-class LunarLanderSuccessReward(Metric):
+class LunarLanderSuccessReward(EpisodeMetric):
     """
     Class responsible for the calculation of a successful landing in the Lunar Lander environment.
 
@@ -133,7 +133,7 @@ class LunarLanderSuccessReward(Metric):
         self.is_success = False
 
 
-class ComponentRewards(Metric):
+class ComponentRewards(EpisodeMetric):
     """
     Class that provides a dictionary of the component rewards for an episode.
 
@@ -161,7 +161,7 @@ class ComponentRewards(Metric):
         self.component_rewards = {k: 0.0 for k in self.reward_names}
 
 
-class PredictionAccuracy(Metric):
+class PredictionAccuracy(EpisodeMetric):
     """
     Class that provides the average accuracy for reward and value predictions for a Dreamer V3 or
     Dreamer VFD agent.
@@ -308,7 +308,7 @@ class PredictionAccuracy(Metric):
         return values
 
 
-class FourRoomsSuccessReward(Metric):
+class FourRoomsSuccessReward(EpisodeMetric):
     """
     Class responsible for the calculation of a successful landing in the Four Room environment.
 
@@ -347,7 +347,7 @@ class FourRoomsSuccessReward(Metric):
         self.is_success = False
 
 
-class Losses(Metric):
+class Losses(EpisodeMetric):
     """
     Class responsible for calculation of reward model loss for an evaluation episode.
 
@@ -894,7 +894,7 @@ class Losses(Metric):
             }
 
 
-class VisualizeImagination(Metric):
+class VisualizeImagination(EpisodeMetric):
     """
     Class responsible for visualizing DreamerV3 projected trajectories of an evaluation episode.
 

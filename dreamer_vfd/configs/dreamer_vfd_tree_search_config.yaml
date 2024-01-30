@@ -3,11 +3,29 @@ defaults:
   - tree_search_config
   - _self_
 
-exp_eval_file: /opt/home/dreamer_vfd/dreamer_vfd/four-room-v0/ds_8_ss_8_bs_32_sl_32_te_5/eval_data.pkl
-output_folder: /opt/project/tree_search_test/fr_vfd/
+# exp_eval_file: /opt/home/dreamer_vfd/dreamer_vfd/four-room-v0/ds_8_ss_8_bs_32_sl_32_te_5/eval_data.pkl
+# output_folder: /opt/project/tree_search_test/fr_vfd/horizon_16_cn_4/
+exp_eval_file: /opt/home/dreamer_vfd/dreamer_vfd/mo-lunar-lander-continuous-v2/ds_32_ss_32_bs_32_sl_32_te_8/eval_data.pkl
+output_folder: /opt/project/tree_search_test/ll_vfd/horizon_16_cn_4/
 
 num_episodes: 100
+planning_horizon: 6
+max_child_nodes: 4
 
 checkpoint_selection:
   metric: scalar reward
   method: max
+
+episode_metrics:
+  - name: "scalar reward"
+    class: "ScalarReward"
+  # - name: "success"
+  #   class: "FourRoomsSuccessReward"
+  - name: "success"
+    class: "LunarLanderSuccessReward"
+  - name: "reward_components"
+    class: "ComponentRewards"
+
+step_metrics:
+  - name: "Rewards"
+    class: "RewardValueMetric"

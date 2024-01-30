@@ -17,7 +17,7 @@ experiment_path: /opt/project/logs/runs/dreamer_v3/mo-lunar-lander-continuous-v2
 # experiment_path: <enter your exp path>
 output_path: /opt/project/logs/runs/dreamer_v3/mo-lunar-lander-continuous-v2/2_mlp_layers/eval_data.pkl
 
-metrics:
+episode_metrics:
   - name: "scalar reward"
     class: "ScalarReward"
   - name: "losses"

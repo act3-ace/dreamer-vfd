@@ -2,7 +2,7 @@
 Module to run evaluation for Dreamer V3/VFD.
 """
 import sys
-from typing import TYPE_CHECKING, Any, Dict
+from typing import TYPE_CHECKING, Any, Dict, List
 import pandas as pd
 import gymnasium as gym
 import numpy as np
@@ -12,6 +12,7 @@ from sheeprl.utils.env import make_env
 
 # pylint: disable=W0406,W0611
 from dreamer_vfd.dreamer_v3_eval.metrics import (
+    EpisodeMetric,
     ScalarReward,
     Losses,
     LunarLanderSuccessReward,
@@ -20,6 +21,7 @@ from dreamer_vfd.dreamer_v3_eval.metrics import (
     PredictionAccuracy,
     VisualizeImagination,
 )
+from dreamer_vfd.dreamer_v3_eval.step_metrics import StepMetric, RewardValueMetric
 
 
 if TYPE_CHECKING:
@@ -47,11 +49,54 @@ def draw_progress_bar(percent: float, avg_rew: float, bar_len: int = 20):
     sys.stdout.flush()
 
 
-def add_metric_to_data_dict(data_dict: dict, column: str, value):
-    if column in data_dict:
-        data_dict[column].append(value)
-    else:
-        data_dict[column] = [value]
+def add_episode_metrics(episode_data: dict, episode_metrics: List[EpisodeMetric]):
+    for metric in episode_metrics:
+        value = metric.get_results()
+        if isinstance(value, dict):
+            for k, v in value.items():
+                name = metric.name + "." + k
+                if name in episode_data:
+                    episode_data[name].append(v)
+        else:
+            if metric.name in episode_data:
+                episode_data[metric.name].append(value)
+            else:
+                episode_data[metric.name] = [value]
+        metric.reset()
+
+
+def add_step_metrics(step_data: dict, step_metrics: List[StepMetric]):
+    """
+    add_step_metrics adds the step data to the step_data dictionary that will
+    eventually be turned into a dataframe. Also resets the metric.
+
+    Args:
+        step_data (dict): dict to add data to
+        step_metric (List[StepMetric]): list of step metrics to add to data dict
+    """
+    for metric in step_metrics:
+        value = metric.get_results()
+        if isinstance(value, dict):
+            for k, v in value.items():
+                name = f"{metric.name}.{k}"
+                if name in step_data:
+                    step_data[name].extend(v)
+                else:
+                    step_data[name] = v
+        else:
+            if metric.name in step_data:
+                step_data[metric.name].extend(value)
+            else:
+                step_data[metric.name] = value
+        metric.reset()
+
+
+def temp_write(obs, tree_search=False, first_write=False):
+    """Writes obs to file path"""
+    path = "/opt/project/ts_test_obs.txt" if tree_search else "/opt/project/test_obs.txt"
+    mode = "w" if first_write else "a"
+    with open(path, mode) as file:
+        file.write(str(obs["obs"]).replace("\n", "") + "\n")
 
 
 @torch.no_grad()
@@ -78,7 +123,7 @@ def test(
 
     # instantiate metrics
     metrics = []
-    for metric_config in cfg.metrics:
+    for metric_config in cfg.episode_metrics:
         assert (
             "class" in metric_config and "name" in metric_config
         ), f"Missing 'class' or 'name' in metric_config: {metric_config}"
@@ -113,6 +158,7 @@ def test(
     env: gym.Env = make_env(cfg, env_seed, 0, log_dir, f"videos/seed_{seed}/ckpt_{cfg.ckpt_num}/test")()
     # do initial reset with the env seed
     next_obs = env.reset(seed=env_seed)[0]
+    temp_write(next_obs, first_write=True)
     # do some one time var init
     device = fabric.device
     player.num_envs = 1
@@ -127,6 +173,7 @@ def test(
         done = False
         cumulative_rew = 0
         next_obs = env.reset()[0]
+        temp_write(next_obs)
         for k in next_obs.keys():
             next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
         player.init_states()
@@ -139,7 +186,7 @@ def test(
                     preprocessed_obs[k] = v[None, ...].to(device) / 255
                 elif k in cfg.mlp_keys.encoder:
                     preprocessed_obs[k] = v[None, ...].to(device)
-            real_actions = player.get_action(
+            real_actions = actions = player.get_action(
                 preprocessed_obs,
                 sample_actions,
                 {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")},
@@ -182,15 +229,7 @@ def test(
             fabric.print(f"Test Ep {i}, {((i + 1) / num_eps) * 100:.0f}% - Reward: {cumulative_rew}")
 
         # store metrics
-        for metric in metrics:
-            value = metric.get_results()
-            if isinstance(value, dict):
-                for k, v in value.items():
-                    name = metric.name + "." + k
-                    add_metric_to_data_dict(eval_data, name, v)
-            else:
-                add_metric_to_data_dict(eval_data, metric.name, value)
-            metric.reset()
+        add_episode_metrics(eval_data, metrics)
 
     # create checkpoint dataframe
     checkpoint_dataframe = pd.DataFrame(eval_data)
@@ -220,16 +259,27 @@ def tree_search_test(
             Default to False.
     """
 
-    # instantiate metrics
-    metrics = []
-    for metric_config in cfg.metrics:
+    # instantiate episode metrics
+    episode_metrics = []
+    for metric_config in cfg.get("episode_metrics", {}):
         assert (
             "class" in metric_config and "name" in metric_config
         ), f"Missing 'class' or 'name' in metric_config: {metric_config}"
         metric = getattr(sys.modules[__name__], metric_config["class"])(
             cfg, metric_config["name"], **metric_config.get("kwargs", {})
         )
-        metrics.append(metric)
+        episode_metrics.append(metric)
+
+    # instantiate step step metrics
+    step_metrics = []
+    for metric_config in cfg.get("step_metrics", {}):
+        assert (
+            "class" in metric_config and "name" in metric_config
+        ), f"Missing 'class' or 'name' in metric_config: {metric_config}"
+        metric = getattr(sys.modules[__name__], metric_config["class"])(
+            cfg, metric_config["name"], **metric_config.get("kwargs", {})
+        )
+        step_metrics.append(metric)
 
     # init vars from config
     log_level = cfg.get("log_level", 1)
@@ -242,7 +292,7 @@ def tree_search_test(
         print(f"Evaluation model seed {seed} checkpoint {ckpt_num} for {num_eps} episodes with env seed {env_seed}.")
 
     # set up data collection
-    eval_data = {
+    episode_data = {
         "Experiment": [cfg.exp_name] * num_eps,
         "Seed": [cfg.seed] * num_eps,
         "Total Eval Episodes": [num_eps] * num_eps,
@@ -252,11 +302,13 @@ def tree_search_test(
         "Eval Episode Index": [],
         "Episode Steps": [],
     }
+    step_data = {"Episode Index": [], "Episode Step": []}
 
     # create the env
     env: gym.Env = make_env(cfg, env_seed, 0, log_dir, f"videos/seed_{seed}/ckpt_{cfg.ckpt_num}/test")()
     # do initial reset with the env seed
     next_obs = env.reset(seed=env_seed)[0]
+    temp_write(next_obs, tree_search=True, first_write=True)
     # do some one time var init
     device = fabric.device
     player.num_envs = 1
@@ -264,13 +316,14 @@ def tree_search_test(
     # run agent over num_eps
     for i in range(num_eps):
         # store episode index
-        eval_data["Eval Episode Index"].append(i)
+        episode_data["Eval Episode Index"].append(i)
 
         # variable resets
         steps = 0
         done = False
         cumulative_rew = 0
         next_obs = env.reset()[0]
+        temp_write(next_obs, tree_search=True)
         for k in next_obs.keys():
             next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
         player.init_states()
@@ -283,10 +336,14 @@ def tree_search_test(
                     preprocessed_obs[k] = v[None, ...].to(device) / 255
                 elif k in cfg.mlp_keys.encoder:
                     preprocessed_obs[k] = v[None, ...].to(device)
-            real_actions = player.get_action(
+            real_actions = actions = player.get_action(
                 preprocessed_obs,
-                sample_actions,
+                False,
                 {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")},
+                is_continuous=player.actor.is_continuous,
+                planning_horizon=cfg.planning_horizon,
+                max_children=cfg.max_child_nodes,
+                reward_model=models["reward_model"],
             )
             actions = torch.cat(actions, -1).cpu().numpy()
             if player.actor.is_continuous:
@@ -303,7 +360,7 @@ def tree_search_test(
             steps += 1
 
             # process metrics each step
-            for metric in metrics:
+            for metric in episode_metrics + step_metrics:
                 metric.process(
                     fabric,
                     models,
@@ -317,7 +374,7 @@ def tree_search_test(
                 )
 
         # record episode steps metric
-        eval_data["Episode Steps"].append(steps)
+        episode_data["Episode Steps"].append(steps)
         # logging and print info
         episode_rewards[i] = cumulative_rew
         if log_level == 1:
@@ -325,23 +382,21 @@ def tree_search_test(
         elif log_level == 2:
             fabric.print(f"Test Ep {i}, {((i + 1) / num_eps) * 100:.0f}% - Reward: {cumulative_rew}")
 
-        # store metrics
-        for metric in metrics:
-            value = metric.get_results()
-            if isinstance(value, dict):
-                for k, v in value.items():
-                    name = metric.name + "." + k
-                    add_metric_to_data_dict(eval_data, name, v)
-            else:
-                add_metric_to_data_dict(eval_data, metric.name, value)
-            metric.reset()
+        # store and reset episode metrics
+        add_episode_metrics(episode_data, episode_metrics)
+        # store and reset step metrics
+        add_step_metrics(step_data, step_metrics)
+        # add ep and ep step indices
+        step_data["Episode Index"].extend([i] * steps)
+        step_data["Episode Step"].extend(list(range(1, steps + 1)))
 
     # create checkpoint dataframe
-    checkpoint_dataframe = pd.DataFrame(eval_data)
+    episode_dataframe = pd.DataFrame(episode_data)
+    step_dataframe = pd.DataFrame(step_data)
 
     # if using draw_progress_bar, manually go to the next line for nice formatting
     if log_level == 1:
         print()
     # permanently close the environment
     env.close()
-    return checkpoint_dataframe
+    return episode_dataframe, step_dataframe

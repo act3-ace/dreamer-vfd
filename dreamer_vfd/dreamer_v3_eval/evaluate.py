@@ -65,11 +65,8 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any], tree_se
         state["target_critic"],
     )
 
-    # Construct action strategy
-    if tree_search:
-        as_config = cfg.action_strategy
-    else:
-        as_config = cfg.algo.player.action_strategy
+    # get action strategy config from eval config
+    as_config = cfg.get("action_strategy", cfg.algo.player.action_strategy)
 
     cls = getattr(action_strategies, as_config.class_name)
     action_strategy_config = as_config.get("config", {})
@@ -99,8 +96,26 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any], tree_se
     }
 
     if tree_search:
-        tree_search_test(models, player, fabric, cfg, log_dir)
-        return
+        # create a baseline player
+        baseline_player = PlayerDV3(
+            world_model.encoder.module,
+            world_model.rssm,
+            actor.module,
+            actions_dim,
+            cfg.algo.player.expl_amount,
+            cfg.env.num_envs,
+            cfg.algo.world_model.stochastic_size,
+            cfg.algo.world_model.recurrent_model.recurrent_state_size,
+            action_strategies.DefaultGreedyActionStrategy(),
+            fabric.device,
+            discrete_size=cfg.algo.world_model.discrete_size,
+        )
+        # test baseline first_action
+        baseline_df = test(models, baseline_player, fabric, cfg, log_dir, sample_actions=False)
+
+        ep_df, step_df = tree_search_test(models, player, fabric, cfg, log_dir)
+        return baseline_df, ep_df, step_df
+        # return [], ep_df, step_df
     else:
-        episode_metrics = test(models, player, fabric, cfg, log_dir, sample_actions=True)
+        episode_metrics = test(models, player, fabric, cfg, log_dir, sample_actions=False)
         return episode_metrics
