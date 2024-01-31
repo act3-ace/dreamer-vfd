@@ -222,15 +222,15 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
             imagined_actions = torch.empty(
                 self.imagination_horizon + 1,
                 sequence_length * total_trajectories,
-                2,  # action space length TODO: get from actor output? or other source
+                first_actions.shape[-1],                # size of action space
                 device=imagination_player.device,
             )
             # actions = torch.cat(imagination_player.actor(imagined_latent_state.detach())[0], dim=-1) # TODO: action should explore
             #############
             # TODO: debug
             imagined_obs = {"obs": imagined_latent_state.detach()}
-            actions = self.exploration_strategy.get_action(imagination_player, imagined_obs)
-            actions = torch.cat(actions[0], dim=-1)
+            actions = self.exploration_strategy.get_action(imagination_player, imagined_obs, is_training, mask, is_continuous=kwargs['is_continuous'])[0]
+            actions = torch.cat(actions, dim=-1)
             #############
             imagined_actions[0] = actions
 
