@@ -225,7 +225,13 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
                 2,  # action space length TODO: get from actor output? or other source
                 device=imagination_player.device,
             )
-            actions = torch.cat(imagination_player.actor(imagined_latent_state.detach())[0], dim=-1) # TODO: action should explore
+            # actions = torch.cat(imagination_player.actor(imagined_latent_state.detach())[0], dim=-1) # TODO: action should explore
+            #############
+            # TODO: debug
+            imagined_obs = {"obs": imagined_latent_state.detach()}
+            actions = self.exploration_strategy.get_action(imagination_player, imagined_obs)
+            actions = torch.cat(actions[0], dim=-1)
+            #############
             imagined_actions[0] = actions
 
             # Imagine trajectory in the latent space
@@ -234,32 +240,49 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
                 imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
                 imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
                 imagined_trajectories[i] = imagined_latent_state
-                actions = torch.cat(imagination_player.actor(imagined_latent_state.detach())[0], dim=-1) #TODO: exploration action strat
+                # actions = torch.cat(imagination_player.actor(imagined_latent_state.detach())[0], dim=-1) #TODO: exploration action strat
+                #############
+                # TODO: debug
+                imagined_obs = {"obs": imagined_latent_state.detach()}
+                actions = self.exploration_strategy.get_action(imagination_player, imagined_obs)
+                actions = torch.cat(actions[0], dim=-1)
+                #############
                 imagined_actions[i] = actions
 
-            # Predict values, rewards and continues
-            decomposed_predicted_values_dict = self.critic(imagined_trajectories)
-            decomposed_predicted_values = {
-                k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
-            }
-            decomposed_predicted_rewards_dict = self.world_model.reward_model(imagined_trajectories)
-            # decomposed reward dict distributions
-            decomposed_predicted_rewards = {
-                k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_rewards_dict.items()
-            }
+            # Predict values and rewards
+            predicted_values = self.critic(imagined_trajectories)
+            predicted_rewards = self.world_model.reward_model(imagined_trajectories)
 
-            # Collect predicted rewards, action, and visualization data
-            # TODO: take final state's rewards instead of sum?
-            predicted_rewards = [0.0] * total_trajectories
-            for component, tensor in decomposed_predicted_rewards.items():
-                step_rewards = [tensor[:, env_index:env_index+1, :].sum().item() for env_index in range(0, total_trajectories)]
-                predicted_rewards = list(map(add, predicted_rewards, step_rewards))
+            if isinstance(predicted_values, dict) and isinstance(predicted_rewards, dict):
+                # handle DVF
+                predicted_values_sample = {
+                    k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in predicted_values.items()
+                }
+                # decomposed reward dict distributions
+                predicted_rewards_sample = {
+                    k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in predicted_rewards.items()
+                }
 
-            for tensor in decomposed_predicted_values.values():
-                tensor.to("cpu")
+                # Collect predicted rewards, action, and visualization data
+                # TODO: take final state's rewards instead of sum?
+                sum_predicted_rewards = [0.0] * total_trajectories
+                for component, tensor in predicted_rewards_sample.items():
+                    step_rewards = [tensor[:, trajectory_index:trajectory_index+1, :].sum().item() for trajectory_index in range(0, total_trajectories)]
+                    sum_predicted_rewards = list(map(add, sum_predicted_rewards, step_rewards))
 
-            for tensor in decomposed_predicted_rewards.values():
-                tensor.to("cpu")
+                for tensor in predicted_values_sample.values():
+                    tensor.to("cpu")
+
+                for tensor in predicted_rewards_sample.values():
+                    tensor.to("cpu")
+            else:
+                # handle scalar value function
+                predicted_values_sample = TwoHotEncodingDistribution(predicted_values, dims=1).mean
+                predicted_rewards_sample = TwoHotEncodingDistribution(predicted_rewards, dims=1).mean
+                # Collect predicted rewards, action, and visualization data
+                sum_predicted_rewards = [predicted_rewards_sample[:, trajectory_index:trajectory_index+1, :].sum().item() for trajectory_index in range(0, total_trajectories)]
+                predicted_values_sample.to('cpu')
+                predicted_rewards_sample.to('cpu')
 
             # Pass imagined latent trajetory to observation model to decode into obs
             imagined_obs = self.world_model.observation_model(imagined_trajectories)['obs']
@@ -267,16 +290,17 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
             imagination_data = {
                 "imagined_obs": imagined_obs.to('cpu'),
                 "imagined_actions": imagined_actions.to('cpu'),
-                "imagined_values": decomposed_predicted_values,
-                "imagined_rewards": decomposed_predicted_rewards,
+                "imagined_values": predicted_values_sample,
+                "imagined_rewards": predicted_rewards_sample,
             }
 
         # parse best trajectories for each environment
         for env_index in range(0, num_envs):
             env_start_index = env_index * self.num_trajectories
             env_end_index = (env_index * self.num_trajectories) + self.num_trajectories - 1
-            best_trajectory_index = env_start_index + predicted_rewards[env_start_index:env_end_index].index(max(predicted_rewards[env_start_index:env_end_index]))
+            best_trajectory_index = env_start_index + sum_predicted_rewards[env_start_index:env_end_index].index(max(sum_predicted_rewards[env_start_index:env_end_index]))
             best_actions[env_index] = first_actions[:, best_trajectory_index:best_trajectory_index+1, :]
+            # TODO: debug
             best_predicted_rewards[env_index] = predicted_rewards[best_trajectory_index]
             best_visualization_data[env_index] = {key: tensor[:, best_trajectory_index:best_trajectory_index+1, :] if not isinstance(tensor, dict) else {component: subtensor[:, best_trajectory_index:best_trajectory_index+1, :] for component, subtensor in tensor.items()} for key, tensor in imagination_data.items()}
 

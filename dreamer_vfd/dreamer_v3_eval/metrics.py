@@ -922,9 +922,37 @@ class VisualizeImagination(Metric):
         super().__init__(name, **kwargs)
         self.imagined_trajectories = []
 
-
-    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         self.imagined_trajectories.append(player.action_strategy.get_visualization_data())
 
     def get_results(self):
         return self.imagined_trajectories
+
+
+class VisualizeTrajectory(Metric):
+    """
+    Class responsible for storing the state of each timestep in an evaluation episode, for later comparison to imagined trajectories.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+    def __init__(self, name, **kwargs):
+        super().__init__(name, **kwargs)
+        self.trajectory = []
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        # self.imagined_trajectories.append(player.action_strategy.get_visualization_data())
+        """Get the observations, actions, rewards, and values at the current timestep"""
+        # obs, actions, reward passed in
+        # TODO: how to get values?
+        values = player.critic(torch.cat((player.stochastic_state, player.recurrent_state), -1))
+        step_data = {
+            "obs": obs, # TODO: ensure tensor form
+            "actions": actions,
+            "rewards": reward,
+            "values": values,
+        }
+        self.trajectory.append(step_data)
+
+    def get_results(self):
+        return self.trajectory
