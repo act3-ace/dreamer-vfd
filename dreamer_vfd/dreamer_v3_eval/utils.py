@@ -344,6 +344,10 @@ def tree_search_test(
                 planning_horizon=cfg.planning_horizon,
                 max_children=cfg.max_child_nodes,
                 reward_model=models["reward_model"],
+                task=cfg.task if cfg.task != "none" else None,
+                value_bootstrap=cfg.value_bootstrap,
+                continue_model=models["world_model"].continue_model,
+                critic=models["critic"],
             )
             actions = torch.cat(actions, -1).cpu().numpy()
             if player.actor.is_continuous:

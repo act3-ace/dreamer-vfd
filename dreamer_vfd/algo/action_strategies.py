@@ -16,13 +16,7 @@ import numpy as np
 import torch
 from torch import Tensor
 import torch.nn.functional as F
-from torch.distributions import (
-    Normal,
-    Independent,
-    TransformedDistribution,
-    TanhTransform,
-    Distribution,
-)
+from torch.distributions import Normal, Independent, TransformedDistribution, TanhTransform, Distribution, Bernoulli
 
 from sheeprl.utils.distribution import (
     OneHotCategoricalValidateArgs,
@@ -369,8 +363,12 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
             The actions the agent has to perform.
         """
         assert "reward_model" in kwargs, "Required kwarg `reward_model` not provided"
+        assert "continue_model" in kwargs, "Required kwarg `continue_model` not provided"
+        assert "critic" in kwargs, "Required kwarg `critic` not provided"
         planning_horizon = kwargs.get("planning_horizon", 8)
         max_children = kwargs.get("max_children", 2)
+        task = kwargs.get("task", None)
+        value_bootstrap = kwargs.get("value_bootstrap", False)
         # we need to start with the previous latent state and actions
         prev_recurrent_state = player.recurrent_state
         prev_stochastic_state = player.stochastic_state
@@ -381,13 +379,24 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
             max_children,
             player,
             kwargs["reward_model"],
+            kwargs["critic"],
+            kwargs["continue_model"],
             obs,
             prev_recurrent_state,
             prev_stochastic_state,
             prev_actions,
+            task,
+            value_bootstrap,
         )
         while self.tree.height < planning_horizon:
             self.tree.step()
+
+        best_action = self.tree.best_action()
+        player.actions = best_action
+        player.recurrent_state = self.tree.root.recurrent_state
+        player.stochastic_state = self.tree.root.stochastic_state
+
+        return [best_action]
 
 
 class ImaginedNode:
@@ -404,6 +413,8 @@ class ImaginedNode:
         stochastic_state: Tensor,
         action: Tensor,
         reward_components: Dict[str, float],
+        continue_pred: bool,
+        value_bootstrap: bool = False,
     ):
         self.parent_node = parent_node
         self.recurrent_state = recurrent_state
@@ -411,6 +422,8 @@ class ImaginedNode:
         self._action = action
         self._reward_components: Dict[str, float] = reward_components
         self._child_nodes: List[ImaginedNode] = []
+        self.value_bootstrap = value_bootstrap
+        self._continue = continue_pred
 
     @property
     def is_leaf(self) -> bool:
@@ -456,7 +469,7 @@ class ImaginedNode:
         """
         if self.is_root:
             return 0.0
-        return sum(self._reward_components.items())
+        return sum([rew for k, rew in self._reward_components.items() if k != "original_rewards"])
 
     @property
     def reward_components(self) -> Dict[str, float]:
@@ -470,13 +483,167 @@ class ImaginedNode:
             return {}
         return self._reward_components
 
-    def add_children(self, rec_state, stoch_state, action, reward_components):
-        for i, (rs, ss, act) in enumerate(zip(rec_state, stoch_state, action)):
+    def total_scalar_reward(self, critic) -> float:
+        """The total scalar reward of this node and all child node rewards.
+        Uses the maximum child's value."""
+        if self.is_leaf:
+            if self.value_bootstrap:
+                latent_state = torch.cat((self.stochastic_state, self.recurrent_state), -1)
+                values = critic(latent_state)
+                scalar_value = sum([v for k, v in values.items() if k != "original_rewards"])
+                return self.scalar_reward + scalar_value
+            return self.scalar_reward
+        child_rewards = [child.total_scalar_reward(critic) for child in self.children]
+        return self.scalar_reward + max(child_rewards)
+
+    def total_reward_components(self, critic) -> Dict[str, float]:
+        """Returns the reward components for this node and the best tree path."""
+        if self.is_leaf:
+            if self.value_bootstrap:
+                latent_state = torch.cat((self.stochastic_state, self.recurrent_state), -1)
+                values = critic(latent_state)
+                return {k: v + values[k] for k, v in self.reward_components}
+            return self.reward_components
+        child_components = [child.total_reward_components for child in self.children]
+        child_sums = [
+            sum([v for k, v in rew_components.items() if k != "original_rewards"])
+            for rew_components in child_components
+        ]
+        child_indx = child_sums.index(max(child_sums))
+        if self.is_root:
+            return child_components[child_indx]
+        else:
+            return {k: v + child_components[child_indx][k] for k, v in self.reward_components.items()}
+
+    def add_children(self, rec_state, stoch_state, action, reward_components, continues):
+        """
+        add_children adds a child nodes to this node
+
+        Each node is an item on the first axis.
+
+        Args:
+            rec_state (_type_): recurrent states for the nodes
+            stoch_state (_type_): stochastic states for the nodes
+            action (_type_): action taken to get to the node
+            reward_components (_type_): step rewards predicted at the node
+        """
+        for i, (rs, ss, act, cont) in enumerate(zip(rec_state, stoch_state, action, continues)):
             self._child_nodes.append(
                 ImaginedNode(
-                    self, rs[None, ...], ss[None, ...], act[None, ...], {k: v[i] for k, v in reward_components.items()}
+                    self,
+                    rs[None, ...],
+                    ss[None, ...],
+                    act[None, ...],
+                    {k: v[i] for k, v in reward_components.items()},
+                    bool(cont.item()),
+                    self.value_bootstrap,
                 )
             )
+
+    def weighted_components(self, task: Dict[str, float]) -> Dict[str, float]:
+        """
+        weighted_components returns the weighted predicted reward components for this step.
+
+        Args:
+            task (Dict[str, float]): task to weight components by
+
+        Returns:
+            Dict[str, float]: weighted step components
+        """
+        if self.is_root:
+            return {}
+        return {
+            k_rew: v_rew * task[k_rew] for k_rew, v_rew in self.reward_components.items() if k_rew != "original_rewards"
+        }
+
+    def total_weighted_components(self, critic, task: Dict[str, float]) -> Dict[str, float]:
+        """
+        total_weighted_components returns the weight components of this node and the best child
+        nodes according to the weighted sum.
+
+        Args:
+            task (Dict[str, float]): task to weight components by
+
+        Returns:
+            Dict[str, float]: weight reward components
+        """
+        weighted_components = self.weighted_components(task)
+        if self.is_leaf:
+            if self.value_bootstrap:
+                latent_state = torch.cat((self.stochastic_state, self.recurrent_state), -1)
+                values = critic(latent_state)
+                return {k: v + (values[k] * task[k]) for k, v in weighted_components}
+            return weighted_components
+        child_weighted_components = [child.total_weighted_components(critic, task) for child in self.children]
+        child_weighted_sums = [
+            sum([v for k, v in rew_components.items() if k != "original_rewards"])
+            for rew_components in child_weighted_components
+        ]
+        child_indx = child_weighted_sums.index(max(child_weighted_sums))
+        if self.is_root:
+            return child_weighted_components[child_indx]
+        else:
+            return {k: v + child_weighted_components[child_indx][k] for k, v in weighted_components.items()}
+
+    def weighted_scalar_reward(self, task: Dict[str, float]) -> float:
+        """
+        weighted_scalar_reward calculates the weighted scalar reward according to task
+
+        Args:
+            task (Dict[str, float]): task to weight rewards by
+
+        Returns:
+            float: weight scalar reward
+        """
+        if self.is_root:
+            return 0.0
+        return sum(
+            [v_rew * task[k_rew] for k_rew, v_rew in self.reward_components.items() if k_rew != "original_rewards"]
+        )
+
+    def total_weighted_scalar_reward(self, critic, task: Dict[str, float]) -> float:
+        """
+        total_weighted_scalar_reward the scalar weighted reward of this node and all
+        child nodes with the best potential reward
+
+        Args:
+            task (Dict[str, float]): task weighting
+
+        Returns:
+            float: total scalar reward
+        """
+        if self.is_leaf:
+            if self.value_bootstrap:
+                latent_state = torch.cat((self.stochastic_state, self.recurrent_state), -1)
+                values = critic(latent_state)
+                return self.weighted_scalar_reward(task) + sum(
+                    [v * task[k] for k, v in values.items() if k != "original_rewards"]
+                )
+            return self.weighted_scalar_reward(task)
+        child_weighted_rewards = [child.total_weighted_scalar_reward(critic, task) for child in self.children]
+        child_index = child_weighted_rewards.index(max(child_weighted_rewards))
+        if self.is_root:
+            return child_weighted_rewards[child_index]
+        return self.weighted_scalar_reward(task) + child_weighted_rewards[child_index]
+
+    def best_action(self, critic, task: Dict[str, float] = None) -> Tensor:
+        """
+        best_action Looks for the node with the best scalar weighted reward according
+        to task and returns the action for that node.
+
+        Args:
+            task (Dict[str, float], optional): task to use. Defaults to None.
+
+        Returns:
+            Tensor: best action possible at this node
+        """
+        rewards = (
+            [child.total_scalar_reward(critic) for child in self.children]
+            if task is None
+            else [child.total_weighted_scalar_reward(critic, task) for child in self.children]
+        )
+        node_indx = rewards.index(max(rewards))
+        return self.children[node_indx].action
 
 
 class ImaginedTree:
@@ -491,11 +658,14 @@ class ImaginedTree:
         max_children: int,
         player: agent.PlayerDV3,
         reward_model,
+        critic,
+        continue_model,
         obs: Dict[str, Tensor],
         prev_rec_state: Tensor,
         prev_stoch_state: Tensor,
         prev_action: Tensor,
-        task: List[float] = None,
+        task: Dict[str, float] = None,
+        value_bootstrap: bool = False,
     ):
         self._rec_state = prev_rec_state
         self._stoch_state = prev_stoch_state
@@ -508,32 +678,42 @@ class ImaginedTree:
         self._height = 0
         self._nodes = []
         self.reward_model = reward_model
+        self.critic = critic
+        self.continue_model = continue_model
+        self.value_bootstrap = value_bootstrap
 
         # calculate the actual rec state and latent rep from the env obs and env action
-        root_recurrent_state, root_stochastic_state = self.latent_state_from_obs(
+        root_recurrent_state, root_stochastic_state = self._latent_state_from_obs(
             player, obs, self._rec_state, self._stoch_state, self._action
         )
-        self.root = ImaginedNode(None, root_recurrent_state, root_stochastic_state, None, None)
+        self.root = ImaginedNode(
+            None, root_recurrent_state, root_stochastic_state, None, None, True, self.value_bootstrap
+        )
         self._nodes.append([self.root])
 
     @property
     def prev_recurrent_state(self) -> Tensor:
+        """Original recurrent state from the environment."""
         return self._rec_state
 
     @property
     def prev_stochastic_state(self) -> Tensor:
+        """Original stochastic state from the environment, the posterior."""
         return self._stoch_state
 
     @property
     def prev_action(self) -> Tensor:
+        """Action previously taken in the environment to get to the root node."""
         return self._action
 
     @property
     def original_obs(self) -> Dict[str, Tensor]:
+        """Original observation of the environment"""
         return self._obs
 
     @property
     def height(self) -> int:
+        """Current tree height"""
         return self._height
 
     def step(self):
@@ -544,23 +724,24 @@ class ImaginedTree:
         curr_nodes = self._nodes[-1]
         rec_states = torch.stack([node.recurrent_state for node in curr_nodes]).squeeze(1)
         stoch_states = torch.stack([node.stochastic_state for node in curr_nodes]).squeeze(1)
-        actions = self.get_top_k_actions(self.max_children, self.player, rec_states, stoch_states)
+        actions = self._get_top_k_actions(self.max_children, self.player, rec_states, stoch_states)
         actions = actions.chunk(len(curr_nodes))
         # get the new latent states after taking top k actions, to get k recurrent states
-        new_rec_states, new_stoch_states = self.latent_state_from_prior(self.player, rec_states, stoch_states, actions)
+        new_rec_states, new_stoch_states = self._latent_state_from_prior(self.player, rec_states, stoch_states, actions)
         # get the predicted rewards for the child nodes
-        predicted_rewards = self.reward_predictions(self.reward_model, new_rec_states, new_stoch_states)
+        predicted_rewards = self._reward_predictions(self.reward_model, new_rec_states, new_stoch_states)
+        continues = self._continue_predictions(self.continue_model, new_rec_states, new_stoch_states)
         new_nodes = []
-        for curr_node, new_rec_state, new_stoch_state, action, pred_rewards in zip(
-            curr_nodes, new_rec_states, new_stoch_states, actions, predicted_rewards
+        for curr_node, new_rec_state, new_stoch_state, action, pred_rewards, conts in zip(
+            curr_nodes, new_rec_states, new_stoch_states, actions, predicted_rewards, continues
         ):
             # create nodes for reach current node
-            curr_node.add_children(new_rec_state, new_stoch_state, action, pred_rewards)
+            curr_node.add_children(new_rec_state, new_stoch_state, action, pred_rewards, conts)
             new_nodes.extend(curr_node.children)
         self._height += 1
         self._nodes.append(new_nodes)
 
-    def latent_state_from_obs(
+    def _latent_state_from_obs(
         self,
         player: agent.PlayerDV3,
         obs: Dict[str, Tensor],
@@ -598,7 +779,7 @@ class ImaginedTree:
         )  # 1, 1, 1024
         return new_recurrent_state, new_stochastic_state
 
-    def latent_state_from_prior(
+    def _latent_state_from_prior(
         self, player: agent.PlayerDV3, recurrent_states: Tensor, stochastic_states: Tensor, actions: Tensor
     ) -> Tuple[Tensor, Tensor]:
         """
@@ -642,7 +823,15 @@ class ImaginedTree:
             torch.stack(nss).squeeze(1) for nss in new_stochastic_states
         ]
 
-    def reward_predictions(
+    def _continue_predictions(self, continue_model, recurrent_states: Tensor, stochastic_states: Tensor) -> Tensor:
+        stoch_states = torch.cat(stochastic_states, 0)
+        rec_states = torch.cat(recurrent_states, 0)
+        latent_states = torch.cat((stoch_states, rec_states), -1)
+        cont_dist = Independent(Bernoulli(logits=continue_model(latent_states)), 1)
+        continues = cont_dist.sample()
+        return torch.chunk(continues, len(recurrent_states))
+
+    def _reward_predictions(
         self,
         reward_model,
         recurrent_states: List[Tensor],
@@ -659,6 +848,10 @@ class ImaginedTree:
         Returns:
             Tensor: predicted component step rewards
         """
+        # stoch_states = torch.cat(stochastic_states, 0)
+        # rec_states = torch.cat(recurrent_states, 0)
+        # latent_states = torch.cat((stoch_states, rec_states), -1)
+        # decomposed_logits = reward_model(latent_states)
         rewards = []
         for stoch_states, rec_states in zip(stochastic_states, recurrent_states):
             latent_states = torch.cat((stoch_states, rec_states), -1)
@@ -671,7 +864,7 @@ class ImaginedTree:
             )
         return rewards
 
-    def get_top_k_actions(
+    def _get_top_k_actions(
         self, k: int, player: agent.PlayerDV3, recurrent_states: Tensor, stochastic_states: Tensor
     ) -> List[Tensor]:
         """
@@ -740,3 +933,18 @@ class ImaginedTree:
                 actions.append(torch.cat(sub_actions, 0))
             actions = torch.cat(actions, -1) if len(actions) > 1 else actions[0]
         return actions
+
+    def best_action(self, task: Dict[str, float] = None) -> Tensor:
+        """
+        best_action gets the best action by the sum of component rewards, weighted by
+        task.
+
+        Args:
+            task (List[float]): task to find the best reward for.
+
+        Returns:
+            Tensor: best action possible at this node
+        """
+        if task is None:
+            return self.root.best_action(self.critic, self.task)
+        return self.root.best_action(self.critic, task)

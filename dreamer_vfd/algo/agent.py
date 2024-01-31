@@ -17,9 +17,7 @@ from torch.distributions.utils import probs_to_logits
 from sheeprl.algos.dreamer_v2.agent import WorldModel
 from sheeprl.algos.dreamer_v2.utils import compute_stochastic_state
 from sheeprl.models.models import CNN, MLP, DeCNN, LayerNormGRUCell, MultiDecoder, MultiEncoder
-from sheeprl.utils.distribution import (
-    TruncatedNormal,
-)
+from sheeprl.utils.distribution import TruncatedNormal, OneHotCategoricalStraightThroughValidateArgs
 from sheeprl.utils.model import LayerNormChannelLast, ModuleType, cnn_forward
 from sheeprl.utils.utils import symlog
 
