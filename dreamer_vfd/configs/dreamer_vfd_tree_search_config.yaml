@@ -29,6 +29,8 @@ episode_metrics:
 step_metrics:
   - name: "Rewards"
     class: "RewardValueMetric"
+  - name: "imagination_accuracy"
+    class: "ImaginationAccuracy"
 # task:
 #   blue_square: 1
 #   green_triangle: 1

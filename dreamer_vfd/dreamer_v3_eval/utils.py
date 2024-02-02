@@ -21,7 +21,7 @@ from dreamer_vfd.dreamer_v3_eval.metrics import (
     PredictionAccuracy,
     VisualizeImagination,
 )
-from dreamer_vfd.dreamer_v3_eval.step_metrics import StepMetric, RewardValueMetric
+from dreamer_vfd.dreamer_v3_eval.step_metrics import StepMetric, RewardValueMetric, ImaginationAccuracy
 
 
 if TYPE_CHECKING:
@@ -57,6 +57,8 @@ def add_episode_metrics(episode_data: dict, episode_metrics: List[EpisodeMetric]
                 name = metric.name + "." + k
                 if name in episode_data:
                     episode_data[name].append(v)
+                else:
+                    episode_data[name] = [v]
         else:
             if metric.name in episode_data:
                 episode_data[metric.name].append(value)
@@ -76,6 +78,8 @@ def add_step_metrics(step_data: dict, step_metrics: List[StepMetric]):
     """
     for metric in step_metrics:
         value = metric.get_results()
+        if value is None:
+            continue
         if isinstance(value, dict):
             for k, v in value.items():
                 name = f"{metric.name}.{k}"
@@ -348,6 +352,7 @@ def tree_search_test(
                 value_bootstrap=cfg.value_bootstrap,
                 continue_model=models["world_model"].continue_model,
                 critic=models["critic"],
+                is_first=steps == 0,
             )
             actions = torch.cat(actions, -1).cpu().numpy()
             if player.actor.is_continuous:
