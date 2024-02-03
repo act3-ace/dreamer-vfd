@@ -422,8 +422,7 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
             env_end_index = (env_index * self.num_trajectories) + self.num_trajectories - 1
             best_trajectory_index = env_start_index + sum_predicted_rewards[env_start_index:env_end_index].index(max(sum_predicted_rewards[env_start_index:env_end_index]))
             best_actions[env_index] = first_actions[:, best_trajectory_index:best_trajectory_index+1, :]
-            # TODO: debug
-            best_predicted_rewards[env_index] = predicted_rewards[best_trajectory_index]
+            # TODO: debug scalar logic
             best_visualization_data[env_index] = {key: tensor[:, best_trajectory_index:best_trajectory_index+1, :] if not isinstance(tensor, dict) else {component: subtensor[:, best_trajectory_index:best_trajectory_index+1, :] for component, subtensor in tensor.items()} for key, tensor in imagination_data.items()}
 
         # Store visualization data from the best performing imagined trajectories

@@ -166,13 +166,15 @@ def load_pickle_file(file_path):
 
 
 if __name__ == "__main__":
-    # pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/2024-01-16_16-38-53_default_5/eval_data.pkl'
-    pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/pretrained/du_256_ts_500k_te_8/eval_data.pkl'
+    pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/ds_32_ss_32_bs_32_sl_32_te_8/seed_5/eval_data.pkl'
+    # pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/pretrained/du_256_ts_500k_te_8/eval_data.pkl'
     data = load_pickle_file(pickle_file_path)
     # parse stored visualization data from dataframe
-    visualization_data = data['visualize']
+    eval_episode_index = 1
     timestep = 0
-    img_obs, img_actions, img_rewards, img_values = map(visualization_data[timestep].get, ('imagined_obs', "imagined_actions", "imagined_rewards", "imagined_values"))
+    visualization_data = data['visualize'][eval_episode_index][timestep][0]
+
+    img_obs, img_actions, img_rewards, img_values = map(visualization_data.get, ('imagined_obs', "imagined_actions", "imagined_rewards", "imagined_values"))
 
     # Visualize one of the evaluation episodes
     visualizer = LunarLanderVisualizer()

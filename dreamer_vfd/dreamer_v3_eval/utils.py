@@ -188,8 +188,8 @@ def test(
                     preprocessed_obs[k] = v[None, ...].to(device) / 255
                 elif k in cfg.mlp_keys.encoder:
                     preprocessed_obs[k] = v[None, ...].to(device)
-            real_actions = player.get_action(
-                preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}
+            real_actions = actions = player.get_action(
+                preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}, is_continuous=player.actor.is_continuous
             )
             actions = torch.cat(actions, -1).cpu().numpy()
             if player.actor.is_continuous:

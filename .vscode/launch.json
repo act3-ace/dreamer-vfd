@@ -74,7 +74,7 @@
             "python": "${command:python.interpreterPath}",
             "cwd": "${workspaceFolder}",
             "request": "launch",
-            "program": "dreamer_vfd/dreamer_v3_eval/unpickle.py",
+            "program": "dreamer_vfd/dreamer_v3_eval/visualizer.py",
             // "args": [
             //     "--config_name",
             //     // "dreamer_v3_eval_config"
