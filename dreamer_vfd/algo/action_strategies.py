@@ -48,6 +48,13 @@ class BaseActionStrategy(abc.ABC):
         mask: Optional[Dict[str, np.ndarray]] = None,
         **kwargs
     ):
+        """
+        get_action is responsible for calculating and setting the new player.actions, player.stochastic_state,
+        and player.recurrent_state variables. It also must return player.actions.
+
+        Raises:
+            NotImplementedError: _description_
+        """
         raise NotImplementedError()
 
 
@@ -145,8 +152,7 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
 
     def __init__(self, recurrent_state_size: int, stochastic_size: int, discrete_size: int, world_model: _FabricModule, critic: _FabricModule):
         self.imagination_horizon = 16
-        self.noise_level = 0.5 #? I think we can get this from config...?
-        self.num_trajectories = 10 # TODO: thread these*
+        self.num_trajectories = 10
         self.world_model = world_model
         self.critic = critic
         self.exploration_strategy = DefaultExplorationActionStrategy()
@@ -209,7 +215,7 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
                 samples = actions_dist.sample((100,))
                 log_prob = actions_dist.log_prob(samples)
                 # actions.append(samples[log_prob.topk(k, dim=0).indices].view(k, 1, -1))
-                ### test
+                ### TODO: debug
                 topk_values, topk_indices = log_prob.topk(k, dim=0)  # Perform topk along the samples dimension
 
                 selected_samples = torch.zeros(k, 1, samples.shape[2], samples.shape[3])  # Pre-allocate tensor with the target shape [k, batch_size, num_environments, action_space]
@@ -265,44 +271,44 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
         """
         assert 'is_continuous' in kwargs, "Required kwarg `is_continuous` not provided"
         num_envs = obs['obs'].shape[1]
-        best_actions = [None] * num_envs
+        best_actions = torch.zeros(player.actions.shape, device=player.device)
         best_predicted_rewards = [-math.inf] * num_envs
         best_visualization_data = [{}] * num_envs
 
         # Repeat elements in the second dimension to create channels for multiple imagined trajectories
         # obs['obs'] = torch.repeat_interleave(obs['obs'], self.num_trajectories, dim=1)
 
-        with torch.no_grad():   # TODO: Do we want gradients of any of these trajectories?
-            sequence_length = 1
-            stoch_state_size = self.stochastic_size * self.discrete_size
+        sequence_length = 1
+        stoch_state_size = self.stochastic_size * self.discrete_size
 
-            # embed the observation
-            embedded_obs = player.encoder(obs)  # 1, 1, 256
-            # set the recurrent state
-            recurrent_state = player.rssm.recurrent_model(
-                torch.cat((player.stochastic_state, player.actions), -1),
-                player.recurrent_state,
-            )  # 1, 1, 256
-            # set the stochastic state and change shape
-            # pylint: disable=W0212
-            _, stochastic_state = player.rssm._representation(recurrent_state, embedded_obs)
-            stochastic_state = stochastic_state.view(
-                *stochastic_state.shape[:-2],
-                player.stochastic_size * player.discrete_size,
-            )  # 1, 1, 1024
+        # embed the observation
+        embedded_obs = player.encoder(obs)  # 1, 1, 256
+        # set the recurrent state
+        player.recurrent_state = player.rssm.recurrent_model(
+            torch.cat((player.stochastic_state, player.actions), -1),
+            player.recurrent_state,
+        )  # 1, 1, 256
+        # set the stochastic state and change shape
+        # pylint: disable=W0212
+        _, player.stochastic_state = player.rssm._representation(player.recurrent_state, embedded_obs)
+        player.stochastic_state = player.stochastic_state.view(
+            *player.stochastic_state.shape[:-2],
+            player.stochastic_size * player.discrete_size,
+        )  # 1, 1, 1024
+
+        with torch.no_grad():   # TODO: Do we want gradients of any of these trajectories?
 
             # first_actions = self.exploration_strategy.get_action(imagination_player, obs, is_training, mask, is_continuous=kwargs['is_continuous'])[0]
-            first_actions = self._get_top_k_actions(self.num_trajectories, player, recurrent_state, stochastic_state)
+            first_actions = self._get_top_k_actions(self.num_trajectories, player, player.recurrent_state, player.stochastic_state)
             # embedded_obs = player.encoder(obs)
             is_first = torch.Tensor([0.0]).to(player.device) # TODO: fix: defaulting to 'not' first step
-
 
             # Save and duplicate dimensions of Player's actions, recurrent_state, and stochastic_state
             imagination_player = copy.deepcopy(player)
             # imagination_player.actions = torch.repeat_interleave(imagination_player.actions, self.num_trajectories, dim=1)
             imagination_player.actions = first_actions
-            imagination_player.recurrent_state = torch.repeat_interleave(recurrent_state, self.num_trajectories, dim=1)
-            imagination_player.stochastic_state = torch.repeat_interleave(stochastic_state, self.num_trajectories, dim=1)
+            imagination_player.recurrent_state = torch.repeat_interleave(player.recurrent_state, self.num_trajectories, dim=1)
+            imagination_player.stochastic_state = torch.repeat_interleave(player.stochastic_state, self.num_trajectories, dim=1)
 
             # Imagine next recurrent and stochastic states from RSSM
             # recurrent_state = imagination_player.recurrent_state
@@ -339,7 +345,6 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
             # actions = torch.cat(actions, dim=-1)
 
             imagined_actions[0] = actions
-
             imagined_recurrent_state = imagination_player.recurrent_state
             imgined_stochastic_state = imagination_player.stochastic_state
 
@@ -421,13 +426,15 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
             env_start_index = env_index * self.num_trajectories
             env_end_index = (env_index * self.num_trajectories) + self.num_trajectories - 1
             best_trajectory_index = env_start_index + sum_predicted_rewards[env_start_index:env_end_index].index(max(sum_predicted_rewards[env_start_index:env_end_index]))
-            best_actions[env_index] = first_actions[:, best_trajectory_index:best_trajectory_index+1, :]
+            best_actions[0][env_index] = first_actions[:, best_trajectory_index:best_trajectory_index+1, :]
             # TODO: debug scalar logic
             best_visualization_data[env_index] = {key: tensor[:, best_trajectory_index:best_trajectory_index+1, :] if not isinstance(tensor, dict) else {component: subtensor[:, best_trajectory_index:best_trajectory_index+1, :] for component, subtensor in tensor.items()} for key, tensor in imagination_data.items()}
 
         # Store visualization data from the best performing imagined trajectories
         self.visualization_data = best_visualization_data
 
+        player.actions = best_actions
         if is_training:
             best_actions = tuple(best_actions)
+            # player.actions = best_actions # TODO: should player.actions be in tuple form?
         return best_actions
