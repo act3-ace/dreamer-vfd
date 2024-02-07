@@ -417,9 +417,10 @@ class Losses(Metric):
         """
         # collect trajectory
         # shape: [1, sequence_length, batch_size, value]
+        # TODO: speed up tensor creation (dont use list of np.arrays)
         obs = obs['obs'].unsqueeze(0)
         device = obs.device
-        actions = torch.Tensor([actions]).to(device)
+        actions = torch.Tensor([[actions]]).to(device)
         rewards = torch.Tensor([[[[reward]]]]).to(device)
         is_first = torch.Tensor([[[[0.0]]]]).to(device)
         dones = torch.Tensor([[[[done]]]]).to(device)
@@ -918,13 +919,53 @@ class VisualizeImagination(Metric):
     Args:
         name (str): The name of the metric for storage
     """
-    def __init__(self, name, **kwargs):
-        super().__init__(name, **kwargs)
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
         self.imagined_trajectories = []
 
-
-    def process(self, fabric, cfg, models, player, env, obs, actions, reward, done, info, **kwargs):
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         self.imagined_trajectories.append(player.action_strategy.get_visualization_data())
 
     def get_results(self):
         return self.imagined_trajectories
+
+    def reset(self):
+        self.imagined_trajectories = []
+
+
+class VisualizeTrajectory(Metric):
+    """
+    Class responsible for storing the state of each timestep in an evaluation episode, for later comparison to imagined trajectories.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.trajectory = []
+        self.reward_components = list(cfg.env["component_reward_config"]) if "component_reward_config" in cfg.env else []
+        self.reward_components.append("original_reward")
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        # self.imagined_trajectories.append(player.action_strategy.get_visualization_data())
+        """Get the observations, actions, rewards, and values at the current timestep"""
+        # TODO: fix current hack to get critic model from action_strategy (cannot rely on action strat to have critic)
+        values = player.action_strategy.critic(torch.cat((player.stochastic_state, player.recurrent_state), -1))
+        values = {
+            k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in values.items()
+        }
+        rewards = {key:info[key] for key in self.reward_components}
+        rewards = {k:torch.Tensor([value]).unsqueeze(0).unsqueeze(0) for k,value in rewards.items()}
+        step_data = {
+            "obs": obs['obs'],
+            "actions": torch.from_numpy(actions).unsqueeze(0),
+            "rewards": rewards,
+            "values": values,
+        }
+        self.trajectory.append(step_data)
+
+    def get_results(self):
+        return self.trajectory
+
+    def reset(self):
+        self.trajectory = []

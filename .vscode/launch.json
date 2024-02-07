@@ -30,6 +30,20 @@
             "justMyCode": false
         },
         {
+            "name": "DVFD four rooms",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_four_rooms.yaml",
+                "algo=dreamer_vfd"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
             "name": "DVFD MO-LL",
             "type": "python",
             "python": "${command:python.interpreterPath}",
@@ -74,7 +88,7 @@
             "python": "${command:python.interpreterPath}",
             "cwd": "${workspaceFolder}",
             "request": "launch",
-            "program": "dreamer_vfd/dreamer_v3_eval/unpickle.py",
+            "program": "dreamer_vfd/dreamer_v3_eval/visualizer.py",
             // "args": [
             //     "--config_name",
             //     // "dreamer_v3_eval_config"
