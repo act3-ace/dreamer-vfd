@@ -177,7 +177,7 @@ class RewardValueMetric(StepMetric):
 
     def reset(self):
         self.posterior = torch.zeros(
-            1, 1, self.cfg.algo.world_model.stochastic_size, self.cfg.algo.world_model.discrete_size
+            1, 1, self.cfg.algo.world_model.stochastic_size * self.cfg.algo.world_model.discrete_size
         )
         self.recurrent_state = torch.zeros(1, 1, self.cfg.algo.world_model.recurrent_model.recurrent_state_size)
         self.rewards = {k: [] for k in self.reward_names}
