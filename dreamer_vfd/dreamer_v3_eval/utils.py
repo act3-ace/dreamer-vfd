@@ -50,6 +50,13 @@ def draw_progress_bar(percent: float, avg_rew: float, bar_len: int = 20):
 
 
 def add_episode_metrics(episode_data: dict, episode_metrics: List[EpisodeMetric]):
+    """
+    add_episode_metrics Adds metrics that are average over an episode to an dictionary.
+
+    Args:
+        episode_data (dict): dictionary that will turned into a dataframe
+        episode_metrics (List[EpisodeMetric]): metrics that contain the data to add
+    """
     for metric in episode_metrics:
         value = metric.get_results()
         if isinstance(value, dict):
@@ -93,14 +100,6 @@ def add_step_metrics(step_data: dict, step_metrics: List[StepMetric]):
             else:
                 step_data[metric.name] = value
         metric.reset()
-
-
-def temp_write(obs, tree_search=False, first_write=False):
-    """Writes obs to file path"""
-    path = "/opt/project/ts_test_obs.txt" if tree_search else "/opt/project/test_obs.txt"
-    mode = "w" if first_write else "a"
-    with open(path, mode) as file:
-        file.write(str(obs["obs"]).replace("\n", "") + "\n")
 
 
 @torch.no_grad()
@@ -162,7 +161,6 @@ def test(
     env: gym.Env = make_env(cfg, env_seed, 0, log_dir, f"videos/seed_{seed}/ckpt_{cfg.ckpt_num}/test")()
     # do initial reset with the env seed
     next_obs = env.reset(seed=env_seed)[0]
-    temp_write(next_obs, first_write=True)
     # do some one time var init
     device = fabric.device
     player.num_envs = 1
@@ -177,7 +175,6 @@ def test(
         done = False
         cumulative_rew = 0
         next_obs = env.reset()[0]
-        temp_write(next_obs)
         for k in next_obs.keys():
             next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
         player.init_states()
@@ -312,7 +309,6 @@ def tree_search_test(
     env: gym.Env = make_env(cfg, env_seed, 0, log_dir, f"videos/seed_{seed}/ckpt_{cfg.ckpt_num}/test")()
     # do initial reset with the env seed
     next_obs = env.reset(seed=env_seed)[0]
-    temp_write(next_obs, tree_search=True, first_write=True)
     # do some one time var init
     device = fabric.device
     player.num_envs = 1
@@ -327,7 +323,6 @@ def tree_search_test(
         done = False
         cumulative_rew = 0
         next_obs = env.reset()[0]
-        temp_write(next_obs, tree_search=True)
         for k in next_obs.keys():
             next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
         player.init_states()
