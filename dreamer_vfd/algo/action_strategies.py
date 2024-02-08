@@ -325,19 +325,21 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
                 sub_actions: List[Tensor] = []
                 for logits in sub_pre_dist:
                     # sample the action distribution
-                    action_dist = OneHotCategoricalStraightThroughValidateArgsTreeSearch(
+                    # action_dist = OneHotCategoricalStraightThroughValidateArgsTreeSearch(
+                    #         logits=player.actor._uniform_mix(logits[None, ...]),
+                    #         validate_args=player.actor.distribution_cfg.validate_args,
+                    #     )
+                    # samples = actions_dist.sample((100,))
+                    actions_dist.append(
+                        OneHotCategoricalStraightThroughValidateArgsTreeSearch(
                             logits=player.actor._uniform_mix(logits[None, ...]),
                             validate_args=player.actor.distribution_cfg.validate_args,
                         )
-                    samples = actions_dist.sample((100,))
-                    actions_dist.append(
-                        # OneHotCategoricalStraightThroughValidateArgsTreeSearch(
-                        #     logits=player.actor._uniform_mix(logits[None, ...]),
-                        #     validate_args=player.actor.distribution_cfg.validate_args,
-                        # )
                     )
-                    # do greedy sampling
-                    sub_actions.append(actions_dist[-1].mode_top_k(k))
+                    # # do greedy sampling
+                    # sub_actions.append(actions_dist[-1].mode_top_k(k))
+                    # exploratory sampling of action dist
+                    sub_actions.append(actions_dist[-1].sample(k))
                 actions.append(torch.cat(sub_actions, 0))
             actions = torch.cat(actions, -1) if len(actions) > 1 else actions[0]
         return actions

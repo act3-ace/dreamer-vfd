@@ -237,7 +237,7 @@ def test(
                     player,
                     env,
                     preprocessed_obs,
-                    real_actions,
+                    actions,
                     reward,
                     done,
                     info

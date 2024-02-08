@@ -944,7 +944,8 @@ class VisualizeTrajectory(Metric):
         super().__init__(cfg, name, **kwargs)
         self.trajectory = []
         self.reward_components = list(cfg.env["component_reward_config"]) if "component_reward_config" in cfg.env else []
-        self.reward_components.append("original_reward")
+        if cfg.env.id == "mo-lunar-lander-continuous-v2":
+            self.reward_components.append("original_reward")
 
     def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
         # self.imagined_trajectories.append(player.action_strategy.get_visualization_data())

@@ -25,3 +25,22 @@ class OneHotCategoricalStraightThroughValidateArgsTreeSearch(OneHotCategoricalSt
         return (
             torch.nn.functional.one_hot(modes, num_classes=probs.shape[-1]).to(probs).squeeze(1)
         )  # pylint: disable=E1102
+
+    def sample(self, n: int) -> torch.Tensor:
+        """
+        sample the action distribution and return a tensor of one_hot encodings
+
+        Args:
+            n (int): number of samples
+
+        Returns:
+            torch.Tensor: one hot encoded actions
+        """
+        samples = self._categorical.sample([n])
+        sorted_samples = (
+                    samples.permute(2, 0, 1) # Sort sampled action by environment
+                    .reshape(1, -1) # Reshape tensor to bundle actions along dim 1
+                    .unsqueeze(0) # Add 'batch' dimension
+                )
+        output = torch.nn.functional.one_hot(sorted_samples, num_classes=self._categorical.probs.shape[-1]).squeeze(1)
+        return output
