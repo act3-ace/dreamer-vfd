@@ -8,7 +8,7 @@ Author: John McCarroll
 """
 from __future__ import annotations
 import abc
-import math
+import math  # pylint: disable=W0611
 from operator import add
 from typing import Dict, Optional, List, Tuple
 
@@ -156,7 +156,7 @@ class DefaultExplorationActionStrategy(BaseActionStrategy):
         return tuple(expl_actions)
 
 
-class GreedyImaginationActionStrategy(BaseActionStrategy):
+class TreeSearchActionStrategy(BaseActionStrategy):
     """
     GreedyImaginationActionStrategy is responsible for leveraging PlayerDV3's world model to imagine several
     trajectories and selecting the action that lead to the highest predicted reward (at the end of the imagination
@@ -287,61 +287,6 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
             # TODO: extend to non VFD dreamer
 
             return first_action, predicted_rewards, imagination_data
-
-    def get_action_2(
-        self,
-        player: agent.PlayerDV3,
-        obs: Dict[str, Tensor],
-        is_training: bool = True,
-        mask: Optional[Dict[str, np.ndarray]] = None,
-        **kwargs,
-    ):
-        """
-        Run the specified number of imagined trajectories, then select the first action of
-        the best performing trajectory and its visualization data.
-
-        Args:
-            obs (Dict[str, Tensor]): the current observations.
-            is_training (bool): whether it is training.
-                Default to True.
-
-        Returns:
-            The actions the agent has to perform.
-        """
-        # TODO: concatenate actions and latent_states -> run imagination in parallel
-        assert "is_continuous" in kwargs, "Required kwarg `is_continuous` not provided"
-        planning_horizon = kwargs.get("planning_horizon", 16)
-        max_children = kwargs.get("max_children", 4)
-        num_envs = obs["obs"].shape[1]
-        actions = [None] * num_envs
-        best_predicted_rewards = [-math.inf] * num_envs
-        best_visualization_data = [{}] * num_envs
-        for _ in range(0, self.num_trajectories):
-            first_action, predicted_rewards, imagined_data = self.imagine_trajectory(
-                player, obs, is_training, mask, kwargs["is_continuous"]
-            )
-            for env_index in range(0, num_envs):
-                if predicted_rewards[env_index] > best_predicted_rewards[env_index]:
-                    actions[env_index] = first_action[:, env_index : env_index + 1, :]
-                    best_predicted_rewards[env_index] = predicted_rewards[env_index]
-                    best_visualization_data[env_index] = {
-                        key: tensor[:, env_index : env_index + 1, :]
-                        if not isinstance(tensor, dict)
-                        else {
-                            component: subtensor[:, env_index : env_index + 1, :]
-                            for component, subtensor in tensor.items()
-                        }
-                        for key, tensor in imagined_data.items()
-                    }
-
-        # Select the action and data from the best performing imagined trajectory
-
-        # Store visualization data
-        self.visualization_data = best_visualization_data
-
-        if is_training:
-            actions = tuple(actions)
-        return actions
 
     def get_action(
         self,
@@ -965,6 +910,7 @@ class ImaginedTree:
                 actions_dist: List[Distribution] = []
                 sub_actions: List[Tensor] = []
                 for logits in sub_pre_dist:
+                    # pylint: disable=W0212
                     actions_dist.append(
                         OneHotCategoricalStraightThroughValidateArgsTreeSearch(
                             logits=player.actor._uniform_mix(logits[None, ...]),
