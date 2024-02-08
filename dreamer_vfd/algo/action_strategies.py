@@ -843,15 +843,23 @@ class ImaginedTree:
                 new_recurrent_state = player.rssm.recurrent_model(
                     torch.cat((stoch_state, act[None, ...]), -1),
                     rec_state,
-                )  # 1, 1, 256
+                )
                 # pylint: disable=W0212
-                _, new_stochastic_state = player.rssm._transition(new_recurrent_state)
-                new_stochastic_state = new_stochastic_state.view(
-                    *new_stochastic_state.shape[:-2],
-                    player.stochastic_size * player.discrete_size,
-                )  # 1, 1, 1024
+                # _, new_stochastic_state = player.rssm._transition(new_recurrent_state)
+                # new_stochastic_state = new_stochastic_state.view(
+                #     *new_stochastic_state.shape[:-2],
+                #     player.stochastic_size * player.discrete_size,
+                # )
+                stoch_logits, _ = player.rssm._transition(rec_state)
+                new_stoch_state = compute_stochastic_state(
+                    stoch_logits,
+                    discrete=player.rssm.discrete,
+                    sample=False,
+                    validate_args=player.rssm.distribution_cfg.validate_args,
+                )
+                new_stoch_state = new_stoch_state.view(*new_stoch_state.shape[:-2], -1)
                 sub_rec_states.append(new_recurrent_state)
-                sub_stoch_states.append(new_stochastic_state)
+                sub_stoch_states.append(new_stoch_state)
             new_recurrent_states.append(sub_rec_states)
             new_stochastic_states.append(sub_stoch_states)
         return [torch.stack(nrs).squeeze(1) for nrs in new_recurrent_states], [
