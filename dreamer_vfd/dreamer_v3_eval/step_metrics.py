@@ -240,9 +240,14 @@ class ImaginationAccuracy(StepMetric):
             self.rewards[rew].append(info.get(rew, reward))
 
         ### Add the actual actions, recurrent state and stochastic state taken in the environment
-        self.actions.append(actions)
-        self.recurrent_states.append(player.recurrent_state)
-        self.stochastic_states.append(player.stochastic_state)
+        # only add them after the first step. The observation and reward we are getting is one
+        # step AHEAD of the action and latent state. This means we should calculate the latent
+        # state for the last step here, but it is unnecessary since the earliest sample we will
+        # get from here is self.horizon before the last step
+        if self.len > 1:
+            self.actions.append(actions)
+            self.recurrent_states.append(player.recurrent_state)
+            self.stochastic_states.append(player.stochastic_state)
 
         ### Add reward model and critic if either is none
         if self.world_model is None:
@@ -314,7 +319,18 @@ class ImaginationAccuracy(StepMetric):
             latent_state = torch.cat((stoch_state, rec_state), -1)
 
         # return the predicted rewards at the imagined steps and the imagined step indices
-        return None
+        # the data intitially goes into a dictionary, so the length must be the same as the number of
+        # steps in an episode so put None for the steps where we did not imagine any data
+        imagined_dict = dict()
+        arr = [None] * self.len
+        arr[self.imagined_indices[0] : self.imagined_indices[-1]] = self.continues
+        for rew_key in self.predicted_rewards:
+            arr = [None] * self.len
+            arr[self.imagined_indices[0] : self.imagined_indices[-1]] = self.predicted_rewards[rew_key]
+            imagined_dict[f"{rew_key}_imagined_reward"] = arr
+        # df = pd.DataFrame(imagined_dict)
+        # df = df[df["col1", "col2", ...].notnull()] to filter out nan values for graphing
+        return imagined_dict
 
     def reset(self):
         self.stochastic_states = []
