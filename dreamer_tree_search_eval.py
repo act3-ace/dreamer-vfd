@@ -6,7 +6,7 @@ import pathlib
 import importlib
 from typing import Tuple
 from pathlib import Path
-
+import yaml
 
 import sheeprl
 from sheeprl.cli import check_configs_evaluation
@@ -108,14 +108,18 @@ if __name__ == "__main__":
         # make sure ckpt exists
         assert os.path.exists(ckpt_file), f"Checkpoint {ckpt_file}, does not exist."
 
-        # configure and make output folder
-        output_folder = cfg.get("output_folder", "./tree_search_eval")
-        output_folder = os.path.join(output_folder, f"ckpt_{best_ckpt}_seed_{best_seed}")
-        os.makedirs(output_folder, exist_ok=True)
-        cfg.output_folder = output_folder
-
         # Load the checkpoint configuration
         ckpt_cfg = OmegaConf.load(ckpt_file.parent.parent.parent / ".hydra" / "config.yaml")
+
+        # configure and make output folder
+        output_folder = cfg.get("output_folder", "./tree_search_eval")
+        output_folder = os.path.join(
+            output_folder,
+            f"ckpt_{best_ckpt}_seed_{best_seed}",
+            f"horizon_{cfg.planning_horizon}_nodes_{cfg.max_child_nodes}",
+        )
+        os.makedirs(output_folder, exist_ok=True)
+        cfg.output_folder = output_folder
 
         with open_dict(cfg):
             cfg.checkpoint_path = ckpt_file
@@ -148,6 +152,10 @@ if __name__ == "__main__":
         check_configs_evaluation(ckpt_cfg)
 
         ckpt_cfg = dotdict(OmegaConf.to_container(ckpt_cfg, resolve=True, throw_on_missing=True))
+
+        # write final config to output folder
+        with open(f"{output_folder}/config.yaml", "w") as file:  # pylint: disable=W1514
+            yaml.dump(ckpt_cfg, file)
 
         # TODO: change the number of devices when FSDP will be supported
         accelerator = ckpt_cfg.fabric.get("accelerator", "auto")

@@ -37,4 +37,4 @@ fabric:
 
 hydra:
   run:
-    dir: ${output_folder}
+    dir: outputs/
