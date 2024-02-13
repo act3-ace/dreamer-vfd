@@ -938,7 +938,7 @@ class ImaginedTree:
             return self.root.best_action(self.critic, self.task)
         return self.root.best_action(self.critic, task)
 
-    def best_trajectory(self, task: Dict[str, float] = None) -> List[Tensor]:
+    def best_trajectory(self, task: Dict[str, float] = None) -> Tuple[List[Tensor], Dict[str, List[float]]]:
         """
         best_trajectory Finds the best trajectory of the tree and returns the actions
         as a list.
@@ -947,15 +947,22 @@ class ImaginedTree:
             task (Dict[str, float], optional): task weighting. Defaults to None.
 
         Returns:
-            List[Tensor]: actions of the trajectory in order
+            Tuple[List[Tensor], Dict[str, List[float]]]: actions of the trajectory in order, and rewards
+            for each step
         """
         task = self.task if task is None else task
         if self.root.best_child is None:
             # calling this automatically finds best children for all nodes
             _ = self.root.best_action(self.critic, task)
         actions = []
+        rewards = {}
         curr_node = self.root
         while not curr_node.is_leaf:
             actions.append(curr_node.best_child.action)
+            for k, v in curr_node.best_child.reward_components.items():
+                if k in rewards:
+                    rewards[k].append(v)
+                else:
+                    rewards[k] = [v]
             curr_node = curr_node.best_child
-        return actions
+        return actions, rewards

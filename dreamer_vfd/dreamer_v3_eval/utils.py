@@ -21,7 +21,7 @@ from dreamer_vfd.dreamer_v3_eval.metrics import (
     PredictionAccuracy,
     VisualizeImagination,
 )
-from dreamer_vfd.dreamer_v3_eval.step_metrics import StepMetric, RewardValueMetric, ImaginationAccuracy
+from dreamer_vfd.dreamer_v3_eval.step_metrics import StepMetric, RewardValueMetric, ImaginationAccuracy, ImaginedTrajectoryAccuracy
 
 
 if TYPE_CHECKING:
@@ -375,6 +375,7 @@ def tree_search_test(
                     reward,
                     done,
                     info,
+                    next_obs=next_obs
                 )
 
         # record episode steps metric

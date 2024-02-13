@@ -1,14 +1,17 @@
 """Module for all tree search eval metrics"""
 import abc
+import copy
 from random import randint
 from typing import List, Union, Dict
 
 import torch
 from torch.distributions import Independent, Bernoulli
+import numpy as np
 from sheeprl.utils.distribution import TwoHotEncodingDistribution
 from sheeprl.algos.dreamer_v2.utils import compute_stochastic_state
 
 from dreamer_vfd.dreamer_v3_eval.metrics import EpisodeMetric
+from dreamer_vfd.algo.action_strategies import ImaginedTree
 
 
 class StepMetric(EpisodeMetric):
@@ -58,6 +61,7 @@ class RewardValueMetric(StepMetric):
         # init vars used for reward prediction calculations
         self.posterior = torch.zeros(1, 1, cfg.algo.world_model.stochastic_size * cfg.algo.world_model.discrete_size)
         self.recurrent_state = torch.zeros(1, 1, cfg.algo.world_model.recurrent_model.recurrent_state_size)
+        self.actions = None
         self.len = 0
 
     def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
@@ -75,17 +79,11 @@ class RewardValueMetric(StepMetric):
         self.recurrent_state = self.recurrent_state.to(embedded_obs)
         self.posterior = self.posterior.to(embedded_obs)
 
-        # calculate the new recurrent_state and posterior
-        is_first = self.len == 0
-        # self.recurrent_state, self.posterior, _, _, _ = models["world_model"].rssm.dynamic(
-        #     self.posterior.to(device),
-        #     self.recurrent_state.to(device),
-        #     torch.Tensor(actions).to(device),
-        #     embedded_obs,
-        #     is_first,
-        # )
         # handle if is_first
-        actions = (1 - is_first) * actions
+        is_first = self.len == 0
+        if is_first:
+            self.actions = actions
+        prev_actions = (1 - is_first) * self.actions
         self.recurrent_state = (1 - is_first) * self.recurrent_state + is_first * torch.tanh(
             torch.zeros_like(self.recurrent_state)
         )
@@ -93,10 +91,13 @@ class RewardValueMetric(StepMetric):
         self.posterior = (1 - is_first) * self.posterior + is_first * player.rssm._transition(
             self.recurrent_state, sample_state=False
         )[1].view_as(self.posterior)
+        ### calculate the new recurrent_state and posterior
         self.recurrent_state = player.rssm.recurrent_model(
-            torch.cat((self.posterior, torch.from_numpy(actions).to(device)), -1),
+            torch.cat((self.posterior, torch.from_numpy(prev_actions).to(device)), -1),
             self.recurrent_state,
         )
+        # set self.actions to this current step's action
+        self.actions = actions
         # set the stochastic state and change shape
         stoch_logits, _ = player.rssm._representation(self.recurrent_state, embedded_obs)
         self.posterior = compute_stochastic_state(
@@ -128,6 +129,55 @@ class RewardValueMetric(StepMetric):
 
         # increment len
         self.len += 1
+
+        if done:
+            # preprocess the final observation
+            next_obs = kwargs.get("next_obs", None)
+            preprocessed_obs = {}
+            for k, v in next_obs.items():
+                if k in self.cfg.cnn_keys.encoder:
+                    preprocessed_obs[k] = v[None, ...].to(device) / 255
+                elif k in self.cfg.mlp_keys.encoder:
+                    preprocessed_obs[k] = v[None, ...].to(device)
+            # get the embedded obs, from the encoder
+            embedded_obs = models["world_model"].encoder(preprocessed_obs)
+            device = embedded_obs.device
+            self.recurrent_state = self.recurrent_state.to(embedded_obs)
+            self.posterior = self.posterior.to(embedded_obs)
+            ### calculate the new recurrent_state and posterior
+            self.recurrent_state = player.rssm.recurrent_model(
+                torch.cat((self.posterior, torch.from_numpy(self.actions).to(device)), -1),
+                self.recurrent_state,
+            )
+            # set the stochastic state and change shape
+            stoch_logits, _ = player.rssm._representation(self.recurrent_state, embedded_obs)
+            self.posterior = compute_stochastic_state(
+                stoch_logits,
+                discrete=player.rssm.discrete,
+                sample=False,
+                validate_args=player.rssm.distribution_cfg.validate_args,
+            )
+            self.posterior = self.posterior.view(*self.posterior.shape[:-2], -1)
+            # calculate reward/value logits (dict if vfd, tensor if V3)
+            reward_logits = models["world_model"].reward_model(torch.cat((self.posterior, self.recurrent_state), -1))
+            value_logits = models["critic"](torch.cat((self.posterior, self.recurrent_state), -1))
+            # calc reward/value dists and predictions
+            if self.is_vfd:
+                decomposed_reward_dists = {k: TwoHotEncodingDistribution(v, dims=1) for k, v in reward_logits.items()}
+                ### Get the "accuracy" from the real rewards and distributions
+                for rew_key, rew_dist in decomposed_reward_dists.items():
+                    self.predicted_rewards[rew_key].append(rew_dist.mean.item())
+                    self.predicted_rewards[rew_key] = self.predicted_rewards[rew_key][1:]
+                ### Get the "accuracy" from the real values and distributions
+                for rew_key in self.predicted_values:
+                    self.predicted_values[rew_key].append(0.0)
+                    self.predicted_values[rew_key] = self.predicted_values[rew_key][1:]
+            else:
+                reward_dist = TwoHotEncodingDistribution(reward_logits, dims=1)
+                self.predicted_rewards["original_rewards"].append(reward_dist.mean.item())
+                self.predicted_rewards["original_rewards"] = self.predicted_rewards["original_rewards"][1:]
+                self.predicted_values["original_rewards"].append(0.0)
+                self.predicted_values["original_rewards"] = self.predicted_values["original_rewards"][1:]
 
     def get_results(self):
         # init return dict
@@ -345,3 +395,101 @@ class ImaginationAccuracy(StepMetric):
         self.len = 0
         self.imagined_indices = []
         self.continues = []
+
+
+class ImaginedTrajectoryAccuracy(StepMetric):
+    """Metric to keep track of each actual reward and predicted
+    reward at each step in an episode.
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+
+        self.cfg = cfg
+        self.task = cfg.task if cfg.task != "none" else None
+
+        self.is_vfd = "component_reward_config" in cfg.env
+
+        self.reward_names = list(self.cfg.env["component_reward_config"]) if self.is_vfd else []
+
+        # to store real rewards
+        self.rewards = {k: [] for k in self.reward_names}
+        self.rewards.update({"original_rewards": []})
+
+        # init vars used for reward prediction calculations
+        self.trees = []
+        self.envs = []
+        self.env_states = []
+        self.len = 0
+        self.continuous = None
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """Predict the component rewards from the reward model"""
+        # increment len
+        self.len += 1
+        ### Add the real rewards from the env
+        for rew in self.rewards:
+            # get components from info, if 'original_reward' not in info, use the reward arg
+            # assumes all components WILL BE in info and only 'original_reward' may not
+            self.rewards[rew].append(info.get(rew, reward))
+        # add the player's tree to see how it got the action
+        self.trees.append(player.action_strategy.tree)
+        # add a deep copy of the env at this step to possibly rollout later
+        self.envs.append(copy.deepcopy(env))
+        self.env_states.append(copy.deepcopy(env.unwrapped.__dict__))
+        # set if action space is cont or not
+        if self.continuous is None:
+            self.continuous = player.actor.is_continuous
+
+    def get_results(self):
+        ### get tree and env at the time step to sample at
+        rand_step = randint(0, self.len - 1)
+        tree: ImaginedTree = self.trees[rand_step]
+        # the first action in the imagined actions should be the actual action taken in
+        # the env saved at that step
+        imagined_actions, imagined_rewards = tree.best_trajectory()
+        traj_len = len(imagined_actions)
+        env = self.envs[rand_step]
+        env.unwrapped.__dict__ = self.env_states[rand_step]
+        real_rewards = {k: [v[rand_step]] for k, v in self.rewards.items()}
+
+        # step through env with the best imagined trajectory from the tree
+        # skip first index since env already took that step
+        # for imag_act in imagined_actions[1:]:
+        for imag_act in imagined_actions:
+            # change action shape
+            if self.continuous:
+                imag_act = torch.cat(imag_act, -1).cpu().numpy()
+            else:
+                imag_act = np.array([act.cpu().argmax(dim=-1).numpy() for act in imag_act])
+            # real environment step
+            _, reward, done, _, info = env.step(imag_act.reshape(env.action_space.shape))
+            for k in real_rewards:
+                real_rewards[k].append(info.get(k, reward))
+            if done:
+                break
+
+        # return the predicted rewards at the imagined steps and the imagined step indices
+        # the data intitially goes into a dictionary, so the length must be the same as the number of
+        # steps in an episode so put None for the steps where we did not imagine any data
+        imagined_dict = dict()
+        arr = [None] * self.len
+
+        for rew_key in imagined_rewards:
+            arr = [None] * self.len
+            arr[rand_step : rand_step + traj_len] = imagined_rewards[rew_key]
+            imagined_dict[f"{rew_key}_tree_reward"] = arr
+            arr = [None] * self.len
+            arr[rand_step : rand_step + traj_len] = real_rewards[rew_key]
+            imagined_dict[f"{rew_key}_real_tree_reward"] = arr
+        # df = pd.DataFrame(imagined_dict)
+        # df = df[df["col1", "col2", ...].notnull()] to filter out nan values for graphing
+        return imagined_dict
+
+    def reset(self):
+        self.trees = []
+        self.envs = []
+        self.env_states = []
+        self.rewards = {k: [] for k in self.reward_names}
+        self.rewards.update({"original_rewards": []})
+        self.len = 0
