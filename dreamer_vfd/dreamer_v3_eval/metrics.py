@@ -369,6 +369,44 @@ class FourRoomsSuccessReward(Metric):
         self.is_success = False
 
 
+class HalfCheetahSuccessReward(Metric):
+    """
+    Class responsible for the calculation of a successful landing in the Four Room environment.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.is_success = False
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        if done:
+            if isinstance(reward, dict):
+                if 'original_reward' in reward:
+                    reward = reward['original_reward']
+                else:
+                    reward = sum(reward.values()) # TODO: degub for VFD
+
+            self.is_success = reward == 3
+
+    def get_results(self):
+        return self.is_success
+
+    def reset(self):
+        self.is_success = False
+
+
 class Losses(Metric):
     """
     Class responsible for calculation of reward model loss for an evaluation episode.
