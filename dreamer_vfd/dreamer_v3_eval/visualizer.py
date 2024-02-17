@@ -836,6 +836,282 @@ class HalfCheetahVisualizer(Visualizer):
             )
 
 
+class SuperMarioVisualizer(Visualizer):
+    def __init__(self):
+        self.env = gym.make("mo-super-mario-v0", render_mode="rgb_array")
+        self.env.reset()
+        # self.env2 = gym.make("LunarLander-v2", render_mode="rgb_array")
+        self.env2 = copy.deepcopy(self.env)
+        self.env2.reset()
+
+    def save_frames_as_gif(
+        self,
+        img_frames,
+        imagined_actions,
+        imagined_rewards,
+        imagined_values,
+        frames=None,
+        actions=None,
+        rewards=None,
+        values=None,
+        path="./",
+        filename="gym_animation.gif",
+    ):
+
+        # Create a figure with two subplots: one for the image and one for the annotations
+        plot_actual_trajectory = (
+            frames is not None
+            and actions is not None
+            and rewards is not None
+            and values is not None
+        )
+        num_columns = 2 if plot_actual_trajectory else 1
+        size = [6.4, 7.2] if plot_actual_trajectory else [6.4, 4.8]
+        fig, axes = plt.subplots(
+            num_columns, 2, gridspec_kw={"width_ratios": [3, 1]}, figsize=size
+        )
+        if plot_actual_trajectory:
+            ((ax_img, ax_annot), (real_ax_img, real_ax_annot)) = axes
+            ax_img.set_title("Imagined Trajectory")
+            real_ax_img.set_title("Actual Trajectory")
+        else:
+            (ax_img, ax_annot) = axes
+            ax_img.set_title("Imagined Trajectory")
+
+        # Setup the image subplot
+        ax_img.imshow(img_frames[0])
+        # ax_img.axis('off')  # Turn off axis
+
+        # Setup the annotation subplot
+        ax_annot.axis("off")  # Turn off axis
+        ax_annot.set_xlim(0, 1)
+        ax_annot.set_ylim(0, 1)
+
+        def annotate_frame(i, axis, actions, rewards, values):
+            # Define a list of colors to cycle through
+            colors = [
+                "red",
+                "green",
+                "blue",
+                "cyan",
+                "magenta",
+                "gold",
+                "orange",
+                "purple",
+                "brown",
+                "crimson",
+                "lime",
+                "navy",
+            ]
+            color_cycle = itertools.cycle(colors)
+
+            # Clear previous annotations
+            axis.clear()
+            axis.axis("off")
+
+            # Function to add annotations in the annotation panel
+            def add_annotation(data_list, y_pos, color_iter, label):
+                # Label section of text
+                axis.text(0.1, y_pos, f"{label}", fontsize=9, color="black")
+                y_pos -= 0.075
+
+                if i < len(data_list):
+                    for key, value in data_list[i].items():
+                        # Check if value is an array and format appropriately
+                        if isinstance(value, np.ndarray) and value.size == 1:
+                            value = value.item()  # Convert single-value array to scalar
+                        color = next(color_iter)
+                        axis.text(
+                            0.1, y_pos, f"{key}: {value:.2f}", fontsize=9, color=color
+                        )
+                        y_pos -= 0.075
+                return y_pos
+
+            y_pos = 0.95  # Start at the top of the annotation panel
+            color_iter = itertools.cycle(
+                color_cycle
+            )  # Reset color iterator for each frame
+            y_pos = add_annotation(actions, y_pos, color_iter, "ACTIONS")
+            y_pos = add_annotation(rewards, y_pos, color_iter, "REWARDS")
+            add_annotation(values, y_pos, color_iter, "VALUES")
+
+        def animate(i):
+            ax_img.imshow(img_frames[i])
+            annotate_frame(
+                i, ax_annot, imagined_actions, imagined_rewards, imagined_values
+            )
+            if plot_actual_trajectory:
+                real_ax_img.imshow(frames[i])
+                annotate_frame(i, real_ax_annot, actions, rewards, values)
+
+        anim = animation.FuncAnimation(
+            fig, animate, frames=len(img_frames), interval=50
+        )
+        anim.save(path + filename, writer="imagemagick", fps=1)
+        plt.close(fig)
+
+    def update_env_state(self, env, observations):
+        x_pos = float(
+            (observations[0] * (VIEWPORT_W / SCALE / 2)) + (VIEWPORT_W / SCALE / 2)
+        )
+        y_pos = float(
+            (observations[1] * (VIEWPORT_H / SCALE / 2))
+            + (env.unwrapped.helipad_y + LEG_DOWN / SCALE)
+        )
+        x_vel = float((observations[2] * FPS) / (VIEWPORT_W / SCALE / 2))
+        y_vel = float((observations[3] * FPS) / (VIEWPORT_H / SCALE / 2))
+        angle = float(observations[4])
+        angular_vel = float((observations[5] * FPS) / 20.0)
+
+        env.unwrapped.lander.position = b2Vec2(x_pos, y_pos)
+        env.unwrapped.lander.linearVelcoity = b2Vec2(x_vel, y_vel)
+        env.unwrapped.lander.angle = angle
+        env.unwrapped.lander.angularVelocity = angular_vel
+
+        # right leg
+        right_leg_x_pos = x_pos - (LEG_AWAY / SCALE)
+        env.unwrapped.legs[0].position = b2Vec2(right_leg_x_pos, y_pos)
+        env.unwrapped.legs[0].angle = angle - 0.05
+        # left leg
+        left_leg_x_pos = x_pos + (LEG_AWAY / SCALE)
+        env.unwrapped.legs[1].position = b2Vec2(left_leg_x_pos, y_pos)
+        env.unwrapped.legs[1].angle = angle + 0.05
+
+    def visualize(
+        self,
+        imagined_observations,
+        imagined_actions,
+        imagined_rewards,
+        imagined_values,
+        observations=None,
+        actions=None,
+        rewards=None,
+        values=None,
+        **kwargs,
+    ):
+
+        img_frames = []
+        img_actions = []
+        img_rewards = []
+        img_values = []
+
+        real_frames = []
+        real_actions = []
+        real_rewards = []
+        real_values = []
+
+        for timestep in range(0, imagined_observations.shape[1]):
+            # for each step in episode
+            img_frames.append([])
+
+            for imagined_timestep in range(0, imagined_observations.shape[0]):
+                # for each step in imagined trajectory
+                imagined_observation = imagined_observations[imagined_timestep][
+                    timestep
+                ]
+
+                self.update_env_state(self.env, imagined_observation)
+
+                img_frame = self.env.render()
+                img_frames[timestep].append(img_frame)
+
+                # include rewards and values
+                # current_imagined_rewards = {component_name: value[imagined_timestep][timestep].cpu().numpy() for component_name, value in imagined_rewards.items()}
+                # current_imagined_values = {component_name: value[imagined_timestep][timestep].cpu().numpy() for component_name, value in imagined_values.items()}
+                current_imagined_rewards = {
+                    component_name: float(value[imagined_timestep][timestep])
+                    for component_name, value in imagined_rewards.items()
+                }
+                current_imagined_values = {
+                    component_name: float(value[imagined_timestep][timestep])
+                    for component_name, value in imagined_values.items()
+                }
+                img_rewards.append(current_imagined_rewards)
+                img_values.append(current_imagined_values)
+
+                # include actions
+                if actions.shape[-1] == 2:
+                    # if using continuous lunar lander env
+                    img_actions.append(
+                        {
+                            # "main_engine": imagined_actions[imagined_timestep][timestep][0].cpu().numpy(),
+                            # "side_engines": imagined_actions[imagined_timestep][timestep][1].cpu().numpy(),
+                            "main_engine": float(
+                                imagined_actions[imagined_timestep][timestep][0]
+                            ),
+                            "side_engines": float(
+                                imagined_actions[imagined_timestep][timestep][1]
+                            ),
+                        }
+                    )
+
+            # actual trajectories (if provided)
+            # TODO: encapsulate env state setting so its not repeated
+            if (
+                observations is not None
+                and actions is not None
+                and rewards is not None
+                and values is not None
+            ):
+                real_frames.append([])
+
+                for imagined_timestep in range(0, imagined_observations.shape[0]):
+                    # for each step in imagined trajectory
+                    observation = observations[imagined_timestep][timestep]
+
+                    self.update_env_state(self.env2, observation)
+
+                    frame = self.env2.render()
+                    real_frames[timestep].append(frame)
+
+                    # include rewards and values
+                    # current_imagined_rewards = {component_name: value[imagined_timestep][timestep].cpu().numpy() for component_name, value in imagined_rewards.items()}
+                    # current_imagined_values = {component_name: value[imagined_timestep][timestep].cpu().numpy() for component_name, value in imagined_values.items()}
+                    current_rewards = {
+                        component_name: float(value[imagined_timestep][timestep])
+                        for component_name, value in rewards.items()
+                    }
+                    current_values = {
+                        component_name: float(value[imagined_timestep][timestep])
+                        for component_name, value in values.items()
+                    }
+                    real_rewards.append(current_rewards)
+                    real_values.append(current_values)
+
+                    # include actions
+                    if actions.shape[-1] == 2:
+                        # if using continuous lunar lander env
+                        real_actions.append(
+                            {
+                                # "main_engine": imagined_actions[imagined_timestep][timestep][0].cpu().numpy(),
+                                # "side_engines": imagined_actions[imagined_timestep][timestep][1].cpu().numpy(),
+                                "main_engine": float(
+                                    actions[imagined_timestep][timestep][0]
+                                ),
+                                "side_engines": float(
+                                    actions[imagined_timestep][timestep][1]
+                                ),
+                            }
+                        )
+
+        self.env.close()
+        self.env2.close()
+
+        # save gif of imagined trajectories
+        for timestep in range(0, len(img_frames)):
+            self.save_frames_as_gif(
+                img_frames[timestep],
+                img_actions,
+                img_rewards,
+                img_values,
+                frames=real_frames[timestep],
+                actions=real_actions,
+                rewards=real_rewards,
+                values=real_values,
+                filename=f"lunar_lander_t{timestep}.gif",
+            )
+
+
 def load_pickle_file(file_path):
     """
     Load the contents of a pickle file.

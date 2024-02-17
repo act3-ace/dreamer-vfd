@@ -365,7 +365,10 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
             The actions the agent has to perform.
         """
         assert "is_continuous" in kwargs, "Required kwarg `is_continuous` not provided"
-        num_envs = obs["obs"].shape[1]
+        obs_key = 'obs'
+        if 'obs' not in obs and 'rgb' in obs:
+            obs_key = 'rgb'
+        num_envs = obs[obs_key].shape[1]
         best_actions = torch.zeros(player.actions.shape, device=player.device)
         best_predicted_rewards = [-math.inf] * num_envs
         best_visualization_data = [{}] * num_envs
@@ -564,7 +567,7 @@ class GreedyImaginationActionStrategy(BaseActionStrategy):
 
             # Pass imagined latent trajetory to observation model to decode into obs
             imagined_obs = self.world_model.observation_model(imagined_trajectories)[
-                "obs"
+                obs_key
             ]
 
             imagination_data = {

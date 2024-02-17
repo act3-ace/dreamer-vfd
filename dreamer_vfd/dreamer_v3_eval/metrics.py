@@ -456,16 +456,19 @@ class Losses(Metric):
         # collect trajectory
         # shape: [1, sequence_length, batch_size, value]
         # TODO: speed up tensor creation (dont use list of np.arrays)
-        obs = obs['obs'].unsqueeze(0)
+        obs_key = 'obs'
+        if 'obs' not in obs and 'rgb' in obs:
+            obs_key = 'rgb'
+        obs = obs[obs_key].unsqueeze(0)
         device = obs.device
-        actions = torch.Tensor([[actions]]).to(device)
-        rewards = torch.Tensor([[[[reward]]]]).to(device)
-        is_first = torch.Tensor([[[[0.0]]]]).to(device)
-        dones = torch.Tensor([[[[done]]]]).to(device)
+        actions = torch.Tensor(actions).unsqueeze(0).unsqueeze(0).to(device)
+        rewards = torch.Tensor([reward]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
+        is_first = torch.Tensor([0.0]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
+        dones = torch.Tensor([done]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
 
         if self.data['obs'] is None:
             # first step, assign tensors
-            is_first = torch.Tensor([[[[1.0]]]]).to(device)
+            is_first = torch.Tensor([1.0]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
             self.data['obs'] = obs
             self.data['actions'] = actions
             self.data['rewards'] = rewards
@@ -475,7 +478,7 @@ class Losses(Metric):
             for reward_component in self.reward_components:
                 assert reward_component in info, f"{reward_component} is not in info dict returned from env.step()"
                 reward_value = info[reward_component]
-                self.data[reward_component] = torch.Tensor([[[[reward_value]]]]).to(device)
+                self.data[reward_component] = torch.Tensor([reward_value]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
         else:
             # concatenate tensors to build trajectory
             trajectory_dim = 1  # the 'sequence length' dimension
@@ -488,7 +491,7 @@ class Losses(Metric):
             for reward_component in self.reward_components:
                 assert reward_component in info, f"{reward_component} is not in info dict returned from env.step()"
                 reward_value = info[reward_component]
-                self.data[reward_component] = torch.cat((self.data[reward_component], torch.Tensor([[[[reward_value]]]]).to(device)), dim=trajectory_dim)
+                self.data[reward_component] = torch.cat((self.data[reward_component], torch.Tensor([reward_value]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)), dim=trajectory_dim)
 
         # calculate losses for the episode
         if done:
@@ -995,8 +998,11 @@ class VisualizeTrajectory(Metric):
         }
         rewards = {key:info[key] for key in self.reward_components}
         rewards = {k:torch.Tensor([value]).unsqueeze(0).unsqueeze(0) for k,value in rewards.items()}
+        obs_key = 'obs'
+        if 'obs' not in obs and 'rgb' in obs:
+            obs_key = 'rgb'
         step_data = {
-            "obs": obs['obs'],
+            "obs": obs[obs_key],
             "actions": torch.from_numpy(actions).unsqueeze(0),
             "rewards": rewards,
             "values": values,

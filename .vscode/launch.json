@@ -86,6 +86,20 @@
             "justMyCode": false
         },
         {
+            "name": "DVFD MO Super Mario",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_super_mario",
+                "algo=dreamer_vfd"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
             "name": "DV3/DVFD Eval",
             "type": "python",
             "python": "${command:python.interpreterPath}",
