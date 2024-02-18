@@ -417,9 +417,11 @@ class Losses(Metric):
     def __init__(self, cfg, name, **kwargs):
         super().__init__(cfg, name, **kwargs)
 
+        self.obs_key = cfg.cnn_keys.encoder[0]
+
         self.losses_dict = {}
         self.data = {
-            "obs": None,
+            self.obs_key: None,
             "actions": None,
             "rewards": None,
             "dones" : None,
@@ -433,7 +435,7 @@ class Losses(Metric):
     def reset(self):
         self.losses_dict = {}
         self.data = {
-            "obs": None,
+            self.obs_key: None,
             "actions": None,
             "rewards": None,
             "dones" : None,
@@ -455,10 +457,6 @@ class Losses(Metric):
         """
         # collect trajectory
         # shape: [1, sequence_length, batch_size, value]
-        # TODO: speed up tensor creation (dont use list of np.arrays)
-        self.obs_key = 'obs'
-        if 'obs' not in obs and 'rgb' in obs:
-            self.obs_key = 'rgb'
         obs = obs[self.obs_key].unsqueeze(0)
         device = obs.device
         actions = torch.Tensor(actions).unsqueeze(0).unsqueeze(0).to(device)
