@@ -456,20 +456,20 @@ class Losses(Metric):
         # collect trajectory
         # shape: [1, sequence_length, batch_size, value]
         # TODO: speed up tensor creation (dont use list of np.arrays)
-        obs_key = 'obs'
+        self.obs_key = 'obs'
         if 'obs' not in obs and 'rgb' in obs:
-            obs_key = 'rgb'
-        obs = obs[obs_key].unsqueeze(0)
+            self.obs_key = 'rgb'
+        obs = obs[self.obs_key].unsqueeze(0)
         device = obs.device
         actions = torch.Tensor(actions).unsqueeze(0).unsqueeze(0).to(device)
         rewards = torch.Tensor([reward]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
         is_first = torch.Tensor([0.0]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
         dones = torch.Tensor([done]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
 
-        if self.data['obs'] is None:
+        if self.data[self.obs_key] is None:
             # first step, assign tensors
             is_first = torch.Tensor([1.0]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
-            self.data['obs'] = obs
+            self.data[self.obs_key] = obs
             self.data['actions'] = actions
             self.data['rewards'] = rewards
             self.data['is_first'] = is_first
@@ -482,7 +482,7 @@ class Losses(Metric):
         else:
             # concatenate tensors to build trajectory
             trajectory_dim = 1  # the 'sequence length' dimension
-            self.data['obs'] = torch.cat((self.data['obs'], obs), dim=trajectory_dim)
+            self.data[self.obs_key] = torch.cat((self.data[self.obs_key], obs), dim=trajectory_dim)
             self.data['actions'] = torch.cat((self.data['actions'], actions), dim=trajectory_dim)
             self.data['rewards'] = torch.cat((self.data['rewards'], rewards), dim=trajectory_dim)
             self.data['is_first'] = torch.cat((self.data['is_first'], is_first), dim=trajectory_dim)
@@ -514,15 +514,15 @@ class Losses(Metric):
         _extended_summary_
         """
         # TODO: BETTER WAY TO AVOID DUPLICATE CODE?
-        data = TensorDict(self.data, batch_size=self.data['obs'].shape[0:3]).view(self.data['obs'].shape[1], self.data['obs'].shape[2])
+        data = TensorDict(self.data, batch_size=self.data[self.obs_key].shape[0:3]).view(self.data[self.obs_key].shape[1], self.data[self.obs_key].shape[2])
         world_model = models["world_model"]
         actor = models["actor"]
         critic = models["critic"]
         target_critic = models["target_critic"]
         moments = Moments(fabric, max_=1.0)
 
-        batch_size = self.data['obs'].shape[2]
-        sequence_length = self.data['obs'].shape[1]
+        batch_size = self.data[self.obs_key].shape[2]
+        sequence_length = self.data[self.obs_key].shape[1]
 
         validate_args = cfg.distribution.validate_args
         recurrent_state_size = cfg.algo.world_model.recurrent_model.recurrent_state_size
