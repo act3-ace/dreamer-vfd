@@ -417,7 +417,10 @@ class Losses(Metric):
     def __init__(self, cfg, name, **kwargs):
         super().__init__(cfg, name, **kwargs)
 
-        self.obs_key = cfg.cnn_keys.encoder[0]
+        if len(cfg.cnn_keys.encoder) > 0:
+            self.obs_key = cfg.cnn_keys.encoder[0]
+        else:
+            self.obs_key = 'obs'
 
         self.losses_dict = {}
         self.data = {
