@@ -8,7 +8,7 @@ import gymnasium as gym
 import numpy as np
 import torch
 from lightning import Fabric
-from dreamer_vfd.dreamer_v3_eval.metrics import ScalarReward, Losses, LunarLanderSuccessReward, VisualizeImagination, VisualizeTrajectory, HalfCheetahSuccessReward # pylint: disable=W0406
+from dreamer_vfd.dreamer_v3_eval.metrics import ScalarReward, Losses, LunarLanderSuccessReward, VisualizeImagination, VisualizeTrajectory # pylint: disable=W0406
 from sheeprl.utils.env import make_env
 import dreamer_vfd.algo.action_strategies as action_strategies
 from sheeprl.utils.env import make_env
