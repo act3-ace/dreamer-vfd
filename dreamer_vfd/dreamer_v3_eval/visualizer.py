@@ -838,7 +838,7 @@ class HalfCheetahVisualizer(Visualizer):
 
 class SuperMarioVisualizer(Visualizer):
     def __init__(self):
-        self.env = gym.make("mo-super-mario-v0", render_mode="rgb_array")
+        self.env = gym.make("mo-supermario-v0", render_mode="rgb_array")
         self.env.reset()
         # self.env2 = gym.make("LunarLander-v2", render_mode="rgb_array")
         self.env2 = copy.deepcopy(self.env)
@@ -951,31 +951,8 @@ class SuperMarioVisualizer(Visualizer):
         plt.close(fig)
 
     def update_env_state(self, env, observations):
-        x_pos = float(
-            (observations[0] * (VIEWPORT_W / SCALE / 2)) + (VIEWPORT_W / SCALE / 2)
-        )
-        y_pos = float(
-            (observations[1] * (VIEWPORT_H / SCALE / 2))
-            + (env.unwrapped.helipad_y + LEG_DOWN / SCALE)
-        )
-        x_vel = float((observations[2] * FPS) / (VIEWPORT_W / SCALE / 2))
-        y_vel = float((observations[3] * FPS) / (VIEWPORT_H / SCALE / 2))
-        angle = float(observations[4])
-        angular_vel = float((observations[5] * FPS) / 20.0)
-
-        env.unwrapped.lander.position = b2Vec2(x_pos, y_pos)
-        env.unwrapped.lander.linearVelcoity = b2Vec2(x_vel, y_vel)
-        env.unwrapped.lander.angle = angle
-        env.unwrapped.lander.angularVelocity = angular_vel
-
-        # right leg
-        right_leg_x_pos = x_pos - (LEG_AWAY / SCALE)
-        env.unwrapped.legs[0].position = b2Vec2(right_leg_x_pos, y_pos)
-        env.unwrapped.legs[0].angle = angle - 0.05
-        # left leg
-        left_leg_x_pos = x_pos + (LEG_AWAY / SCALE)
-        env.unwrapped.legs[1].position = b2Vec2(left_leg_x_pos, y_pos)
-        env.unwrapped.legs[1].angle = angle + 0.05
+        mario_env = env.unwrapped
+        # print(mario_env)
 
     def visualize(
         self,
@@ -1108,7 +1085,7 @@ class SuperMarioVisualizer(Visualizer):
                 actions=real_actions,
                 rewards=real_rewards,
                 values=real_values,
-                filename=f"lunar_lander_t{timestep}.gif",
+                filename=f"supermario_t{timestep}.gif",
             )
 
 
@@ -1126,12 +1103,13 @@ def load_pickle_file(file_path):
 
 if __name__ == "__main__":
     # pickle_file_path = "/opt/project/logs/runs/dreamer_vfd/four-room-v0/ds_8_ss_8_bs_32_sl_32_te_5/seed_5/eval_data.pkl"
-    pickle_file_path = "/opt/project/logs/runs/dreamer_vfd/mo-halfcheetah-v4/ds_32_ss_32/eval_data.pkl"
+    # pickle_file_path = "/opt/project/logs/runs/dreamer_vfd/mo-halfcheetah-v4/ds_32_ss_32/eval_data.pkl"
     # pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/pretrained/du_256_ts_500k_te_8/eval_data.pkl'
+    pickle_file_path = '/opt/home/mario/ds_8_ss_8_bs_32_sl_32_te_5/eval_data.pkl'
     # TODO: move to Visualizer constructor
     data = load_pickle_file(pickle_file_path)
     # parse stored visualization data from dataframe
-    eval_episode_index = 1
+    eval_episode_index = 0
     timestep = 0
     visualization_data = data["visualize"][eval_episode_index][timestep][0]
     img_obs, img_actions, img_rewards, img_values = map(
@@ -1169,10 +1147,15 @@ if __name__ == "__main__":
             }
     # obs, actions, rewards, values = map(visualization_data.get, ('obs', "actions", "rewards", "values"))
 
+    print(type(obs))
+    print(obs.shape)
+
+
     # Visualize one of the evaluation episodes
     # visualizer = LunarLanderVisualizer()
     # visualizer = FourRoomVisualizer()
-    visualizer = HalfCheetahVisualizer()
+    # visualizer = HalfCheetahVisualizer()
+    visualizer = SuperMarioVisualizer()
     visualizer.visualize(
         img_obs,
         img_actions,
