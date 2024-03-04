@@ -22,7 +22,7 @@ packages = [{ include = "dreamer_vfd" }]
 [tool.poetry.dependencies]
 python = ">=3.8.10,<3.11"
 MarkupSafe = "^2.1.1"
-Werkzeug = "^2.2.2"
+Werkzeug = "^3.0.0"
 itsdangerous = "^2.1.2"
 numpy = "^1.23.5"
 uvicorn = "^0.23.0"
