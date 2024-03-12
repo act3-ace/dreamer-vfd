@@ -20,7 +20,7 @@ classifiers = [
 packages = [{ include = "dreamer_vfd" }]
 
 [tool.poetry.dependencies]
-python = ">=3.8.10,<3.11"
+python = ">=3.9.10,<3.11"
 MarkupSafe = "^2.1.1"
 Werkzeug = "^2.2.2"
 itsdangerous = "^2.1.2"
@@ -34,7 +34,7 @@ fastapi = "^0.92.0"
 httpx = "^0.25.0"
 mo-gymnasium = "^1.0.1"
 sheeprl = { url = "https://github.com/Eclectic-Sheep/sheeprl/archive/refs/tags/v0.4.5.tar.gz" }
-pandas = { version = "^2.1.4", python = ">=3.9,<3.11" }
+pandas = { version = "^2.1.4" }
 
 
 [tool.poetry.group.lint]
