@@ -20,18 +20,18 @@ classifiers = [
 packages = [{ include = "dreamer_vfd" }]
 
 [tool.poetry.dependencies]
-python = ">=3.8.10,<3.11"
+python = ">=3.8,<3.11"
 MarkupSafe = "^2.1.1"
 Werkzeug = "^2.2.2"
 itsdangerous = "^2.1.2"
 numpy = "^1.23.5"
 uvicorn = "^0.23.0"
-python-multipart = "^0.0.5"
+python-multipart = "^0.0.6"
 importlib-metadata = "^5.1.0"
 Pillow = "^9.3.0"
 Jinja2 = "^3.1.2"
-fastapi = "^0.92.0"
-httpx = "^0.25.0"
+fastapi = "^0.109.0"
+httpx = "^0.26.0"
 mo-gymnasium = "^1.0.1"
 sheeprl = { url = "https://github.com/Eclectic-Sheep/sheeprl/archive/refs/tags/v0.4.5.tar.gz" }
 pandas = { version = "^2.1.4", python = ">=3.9,<3.11" }
@@ -45,11 +45,11 @@ pylint = "2.15.4"
 flake8 = "3.9.2"
 # yapf = "^0.40.0"
 mypy = "0.991"
-isort = "5.12.0"
+isort = "5.13.2"
 bashate = "^2.1.0"
 velin = "^0.0.11"
 blacken-docs = "^1.12.1"
-detect-secrets = "1.1.0"
+detect-secrets = "1.4.0"
 toml = "^0.10.2"
 black = "^23.12.1"
 
@@ -84,7 +84,7 @@ mkdocs-section-index = "^0.3.4"
 mkdocs-with-pdf = "^0.9.3"
 papermill = "^2.4.0"
 pymdown-extensions = "^9.5"
-inari = { version = "0.1.2", extras = ["mkdocs"] }
+inari = { version = "0.2.1", extras = ["mkdocs"], python = ">=3.9,<3.11" }
 
 
 [tool.poetry.group.torch.dependencies]
