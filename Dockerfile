@@ -75,7 +75,7 @@ COPY pyproject.toml poetry.lock ./
 # export requirements.txt and then pip install - better for docker container
 # due to sheeprl installing with github packages, the hash can't be resolved and throws an error
 # so use poetry install instead
-RUN poetry env use 3.9 && poetry install --only main -vv --no-root
+RUN poetry install --only main -vv --no-root
 
 #########################################################################################
 # Create the core ace hub dev container image

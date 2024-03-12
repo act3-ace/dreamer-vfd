@@ -20,7 +20,7 @@ classifiers = [
 packages = [{ include = "dreamer_vfd" }]
 
 [tool.poetry.dependencies]
-python = ">=3.9,<3.11"
+python = ">=3.8,<3.11"
 MarkupSafe = "^2.1.1"
 Werkzeug = "^2.2.2"
 itsdangerous = "^2.1.2"
@@ -34,7 +34,7 @@ fastapi = "^0.92.0"
 httpx = "^0.25.0"
 mo-gymnasium = "^1.0.1"
 sheeprl = { url = "https://github.com/Eclectic-Sheep/sheeprl/archive/refs/tags/v0.4.5.tar.gz" }
-pandas = { version = "^2.1.4" }
+pandas = { version = "^2.1.4", python = ">=3.9,<3.11" }
 
 
 [tool.poetry.group.lint]
@@ -84,7 +84,7 @@ mkdocs-section-index = "^0.3.4"
 mkdocs-with-pdf = "^0.9.3"
 papermill = "^2.4.0"
 pymdown-extensions = "^9.5"
-inari = { version = "0.2.1", extras = ["mkdocs"] }
+inari = { version = "0.2.1", extras = ["mkdocs"], python = ">=3.9,<3.11" }
 
 
 [tool.poetry.group.torch.dependencies]
