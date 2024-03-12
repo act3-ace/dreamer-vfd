@@ -41,7 +41,7 @@ pandas = { version = "^2.1.4", python = ">=3.9,<3.11" }
 optional = true
 
 [tool.poetry.group.lint.dependencies]
-pylint = "2.15.4"
+pylint = "2.17.7"
 flake8 = "3.9.2"
 # yapf = "^0.40.0"
 mypy = "0.991"
