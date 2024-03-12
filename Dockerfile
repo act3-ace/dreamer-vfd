@@ -45,6 +45,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python-is-python3 \
     python3-pip \
     python3-venv \
+    swig \
     # libcudnn8=8.1.1.33-1+cuda11.2 \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
