@@ -319,6 +319,8 @@ class TreeSearchActionStrategy(BaseActionStrategy):
         prev_recurrent_state = player.recurrent_state
         prev_stochastic_state = player.stochastic_state
         prev_actions = player.actions  # shape [1, 1, 2], type tensor
+        import time
+        start = time.time()
         # create the tree object
         self.tree = ImaginedTree(
             planning_horizon,
@@ -342,6 +344,8 @@ class TreeSearchActionStrategy(BaseActionStrategy):
         player.actions = best_action
         player.recurrent_state = self.tree.root.recurrent_state
         player.stochastic_state = self.tree.root.stochastic_state
+
+        print(f"Total Action Time: {time.time() - start:.2f} seconds")
 
         return [best_action]
 
@@ -490,7 +494,7 @@ class ImaginedNode:
                     rs[None, ...],
                     ss[None, ...],
                     act[None, ...],
-                    {k: v[i] for k, v in reward_components.items()},
+                    {k: v[i].item() for k, v in reward_components.items()},
                     bool(cont.item()),
                     self.value_bootstrap,
                 )
@@ -688,20 +692,27 @@ class ImaginedTree:
         """
         assert len(self._nodes) > 0, "Cannot call step when there are no nodes."
         curr_nodes = self._nodes[-1]
+        num_nodes = len(curr_nodes)
         rec_states = torch.stack([node.recurrent_state for node in curr_nodes]).squeeze(1)
         stoch_states = torch.stack([node.stochastic_state for node in curr_nodes]).squeeze(1)
         actions = self._get_top_k_actions(self.max_children, self.player, rec_states, stoch_states)
-        actions = actions.chunk(len(curr_nodes))
+        # actions = actions.chunk(len(curr_nodes))
         # get the new latent states after taking top k actions, to get k recurrent states
         new_rec_states, new_stoch_states = self._latent_state_from_prior(self.player, rec_states, stoch_states, actions)
         # get the predicted rewards for the child nodes
         predicted_rewards = self._reward_predictions(self.reward_model, new_rec_states, new_stoch_states)
         continues = self._continue_predictions(self.continue_model, new_rec_states, new_stoch_states)
+        # change shapes and chunk for each node
+        predicted_rewards = { k: v.view(-1, 1, v.shape[-1]).chunk(num_nodes) for k, v in predicted_rewards.items()}
+        predicted_rewards = [dict(zip(predicted_rewards, i)) for i in zip(*predicted_rewards.values())]
+        new_rec_states = new_rec_states.view(-1, 1, new_rec_states.shape[-1]).chunk(num_nodes)
+        new_stoch_states = new_stoch_states.view(-1, 1, new_stoch_states.shape[-1]).chunk(num_nodes)
+        continues = continues.view(-1, 1, continues.shape[-1]).chunk(num_nodes)
         new_nodes = []
         for curr_node, new_rec_state, new_stoch_state, action, pred_rewards, conts in zip(
-            curr_nodes, new_rec_states, new_stoch_states, actions, predicted_rewards, continues
+            curr_nodes, new_rec_states, new_stoch_states, actions.chunk(num_nodes), predicted_rewards, continues
         ):
-            # create nodes for reach current node
+            # create nodes for each current node
             curr_node.add_children(new_rec_state, new_stoch_state, action, pred_rewards, conts)
             new_nodes.extend(curr_node.children)
         self._height += 1
@@ -775,49 +786,28 @@ class ImaginedTree:
         Returns:
             Tuple[List[Tensor], List[Tensor]]: recurrent states, stochastic states
         """
-        new_recurrent_states = []
-        new_stochastic_states = []
-        # I guess we can't batch this?? Bc of GRULayerNorm one
-        for rec_state, stoch_state, action in zip(recurrent_states, stochastic_states, actions):
-            rec_state = rec_state[None, ...]
-            stoch_state = stoch_state[None, ...]
-            sub_rec_states = []
-            sub_stoch_states = []
-            for act in action:
-                # set the recurrent state
-                new_recurrent_state = player.rssm.recurrent_model(
-                    torch.cat((stoch_state, act[None, ...]), -1),
-                    rec_state,
-                )
-                # pylint: disable=W0212
-                # _, new_stochastic_state = player.rssm._transition(new_recurrent_state)
-                # new_stochastic_state = new_stochastic_state.view(
-                #     *new_stochastic_state.shape[:-2],
-                #     player.stochastic_size * player.discrete_size,
-                # )
-                stoch_logits, _ = player.rssm._transition(rec_state)
-                new_stoch_state = compute_stochastic_state(
-                    stoch_logits,
-                    discrete=player.rssm.discrete,
-                    sample=False,
-                    validate_args=player.rssm.distribution_cfg.validate_args,
-                )
-                new_stoch_state = new_stoch_state.view(*new_stoch_state.shape[:-2], -1)
-                sub_rec_states.append(new_recurrent_state)
-                sub_stoch_states.append(new_stoch_state)
-            new_recurrent_states.append(sub_rec_states)
-            new_stochastic_states.append(sub_stoch_states)
-        return [torch.stack(nrs).squeeze(1) for nrs in new_recurrent_states], [
-            torch.stack(nss).squeeze(1) for nss in new_stochastic_states
-        ]
+        stoch_state_size = player.stochastic_size * player.discrete_size
+        recurrent_state_size = player.recurrent_state_size
+        recurrent_states = recurrent_states.reshape(1, -1, recurrent_state_size)
+        stochastic_states = stochastic_states.reshape(1, -1, stoch_state_size)
+        new_recurrent_states = player.rssm.recurrent_model(
+            torch.cat(
+                (stochastic_states.repeat_interleave(int(actions.shape[0] / stochastic_states.shape[1]), dim=1),
+                 actions.view(1, -1, actions.shape[-1])),
+                -1
+            ),
+            recurrent_states.repeat_interleave(int(actions.shape[0] / recurrent_states.shape[1]), dim=1),
+        )
+        _, new_stochastic_states = player.rssm._transition(new_recurrent_states, sample_state=False)
+        new_stochastic_states = new_stochastic_states.view(1, -1, stoch_state_size)
+
+        return new_recurrent_states, new_stochastic_states
 
     def _continue_predictions(self, continue_model, recurrent_states: Tensor, stochastic_states: Tensor) -> Tensor:
-        stoch_states = torch.cat(stochastic_states, 0)
-        rec_states = torch.cat(recurrent_states, 0)
-        latent_states = torch.cat((stoch_states, rec_states), -1)
+        latent_states = torch.cat((stochastic_states, recurrent_states), -1)
         cont_dist = Independent(Bernoulli(logits=continue_model(latent_states)), 1)
-        continues = cont_dist.sample()
-        return torch.chunk(continues, len(recurrent_states))
+        # TODO do we want .mode here instead?
+        return cont_dist.sample()
 
     def _reward_predictions(
         self,
@@ -836,21 +826,12 @@ class ImaginedTree:
         Returns:
             Tensor: predicted component step rewards
         """
-        # stoch_states = torch.cat(stochastic_states, 0)
-        # rec_states = torch.cat(recurrent_states, 0)
-        # latent_states = torch.cat((stoch_states, rec_states), -1)
-        # decomposed_logits = reward_model(latent_states)
-        rewards = []
-        for stoch_states, rec_states in zip(stochastic_states, recurrent_states):
-            latent_states = torch.cat((stoch_states, rec_states), -1)
-            decomposed_logits = reward_model(latent_states)
-            rewards.append(
-                {
-                    k: [TwoHotEncodingDistribution(v_logits, dims=1).mean.item() for v_logits in v]
-                    for k, v in decomposed_logits.items()
-                }
-            )
-        return rewards
+        latent_states = torch.cat((stochastic_states, recurrent_states), -1)
+        decomposed_logits = reward_model(latent_states)
+        decomposed_rewards = {
+            k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_logits.items()
+        }
+        return decomposed_rewards
 
     def _get_top_k_actions(
         self, k: int, player: agent.PlayerDV3, recurrent_states: Tensor, stochastic_states: Tensor
