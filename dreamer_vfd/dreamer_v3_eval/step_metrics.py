@@ -354,18 +354,11 @@ class ImaginationAccuracy(StepMetric):
                 rec_state,
             )
             # pylint: disable=W0212
-            stoch_logits, sampled_stoch_state = self.player.rssm._transition(rec_state)
-            sampled_stoch_state = sampled_stoch_state.view(
-                *sampled_stoch_state.shape[:-2],
+            _, stoch_state = self.player.rssm._transition(rec_state, sample_state=False)
+            stoch_state = stoch_state.view(
+                *stoch_state.shape[:-2],
                 self.player.stochastic_size * self.player.discrete_size,
             )
-            stoch_state = compute_stochastic_state(
-                stoch_logits,
-                discrete=self.player.rssm.discrete,
-                sample=False,
-                validate_args=self.player.rssm.distribution_cfg.validate_args,
-            )
-            stoch_state = stoch_state.view(*stoch_state.shape[:-2], -1)
             latent_state = torch.cat((stoch_state, rec_state), -1)
 
         # return the predicted rewards at the imagined steps and the imagined step indices
