@@ -106,6 +106,8 @@ if __name__ == "__main__":
             ckpt_file = Path(ckpt_file)
 
         # make sure ckpt exists
+        # replace /opt/home with /data/petabyte
+        ckpt_file = Path(ckpt_file.as_posix().replace("/opt/home", "/data/petabyte"))
         assert os.path.exists(ckpt_file), f"Checkpoint {ckpt_file}, does not exist."
 
         # Load the checkpoint configuration
