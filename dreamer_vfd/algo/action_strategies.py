@@ -319,8 +319,6 @@ class TreeSearchActionStrategy(BaseActionStrategy):
         prev_recurrent_state = player.recurrent_state
         prev_stochastic_state = player.stochastic_state
         prev_actions = player.actions  # shape [1, 1, 2], type tensor
-        import time
-        start = time.time()
         # create the tree object
         self.tree = ImaginedTree(
             planning_horizon,
@@ -344,8 +342,6 @@ class TreeSearchActionStrategy(BaseActionStrategy):
         player.actions = best_action
         player.recurrent_state = self.tree.root.recurrent_state
         player.stochastic_state = self.tree.root.stochastic_state
-
-        print(f"Total Action Time: {time.time() - start:.2f} seconds")
 
         return [best_action]
 
@@ -487,15 +483,15 @@ class ImaginedNode:
             action (_type_): action taken to get to the node
             reward_components (_type_): step rewards predicted at the node
         """
-        for i, (rs, ss, act, cont) in enumerate(zip(rec_state, stoch_state, action, continues)):
+        for i, (rs, ss, act, rew_comp, cont) in enumerate(zip(rec_state, stoch_state, action, reward_components, continues)):
             self._child_nodes.append(
                 ImaginedNode(
                     self,
                     rs[None, ...],
                     ss[None, ...],
                     act[None, ...],
-                    {k: v[i].item() for k, v in reward_components.items()},
-                    bool(cont.item()),
+                    rew_comp,
+                    bool(cont),
                     self.value_bootstrap,
                 )
             )
@@ -703,11 +699,15 @@ class ImaginedTree:
         predicted_rewards = self._reward_predictions(self.reward_model, new_rec_states, new_stoch_states)
         continues = self._continue_predictions(self.continue_model, new_rec_states, new_stoch_states)
         # change shapes and chunk for each node
-        predicted_rewards = { k: v.view(-1, 1, v.shape[-1]).chunk(num_nodes) for k, v in predicted_rewards.items()}
+        # predicted_rewards = { k: v.view(-1, 1, v.shape[-1]).chunk(num_nodes) for k, v in predicted_rewards.items()}
+        num_children = int(len(predicted_rewards)/num_nodes)
+        predicted_rewards = { k: torch.flatten(v).cpu().numpy() for k, v in predicted_rewards.items()}
         predicted_rewards = [dict(zip(predicted_rewards, i)) for i in zip(*predicted_rewards.values())]
+        predicted_rewards = [predicted_rewards[i:i+num_children] for i in range(0, len(predicted_rewards), num_children)]
         new_rec_states = new_rec_states.view(-1, 1, new_rec_states.shape[-1]).chunk(num_nodes)
         new_stoch_states = new_stoch_states.view(-1, 1, new_stoch_states.shape[-1]).chunk(num_nodes)
-        continues = continues.view(-1, 1, continues.shape[-1]).chunk(num_nodes)
+        # continues = continues.view(-1, 1, continues.shape[-1]).chunk(num_nodes)
+        continues = np.split(torch.flatten(continues).cpu().numpy(), num_nodes)
         new_nodes = []
         for curr_node, new_rec_state, new_stoch_state, action, pred_rewards, conts in zip(
             curr_nodes, new_rec_states, new_stoch_states, actions.chunk(num_nodes), predicted_rewards, continues
