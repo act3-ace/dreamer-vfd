@@ -483,7 +483,7 @@ class ImaginedNode:
             action (_type_): action taken to get to the node
             reward_components (_type_): step rewards predicted at the node
         """
-        for i, (rs, ss, act, rew_comp, cont) in enumerate(zip(rec_state, stoch_state, action, reward_components, continues)):
+        for rs, ss, act, rew_comp, cont in zip(rec_state, stoch_state, action, reward_components, continues):
             self._child_nodes.append(
                 ImaginedNode(
                     self,
@@ -798,6 +798,7 @@ class ImaginedTree:
             ),
             recurrent_states.repeat_interleave(int(actions.shape[0] / recurrent_states.shape[1]), dim=1),
         )
+        # pylint: disable=W0212
         _, new_stochastic_states = player.rssm._transition(new_recurrent_states, sample_state=False)
         new_stochastic_states = new_stochastic_states.view(1, -1, stoch_state_size)
 
