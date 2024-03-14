@@ -21,7 +21,7 @@ class OneHotCategoricalStraightThroughValidateArgsTreeSearch(OneHotCategoricalSt
             torch.Tensor: the top k one hot actions
         """
         probs = self._categorical.probs
-        modes = probs.topk(k, dim=-1).indices.view(k, 1, -1)
+        modes = probs.topk(k, dim=-1).indices
         return (
             torch.nn.functional.one_hot(modes, num_classes=probs.shape[-1]).to(probs).squeeze(1)
         )  # pylint: disable=E1102

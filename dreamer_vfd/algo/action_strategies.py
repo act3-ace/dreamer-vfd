@@ -692,25 +692,24 @@ class ImaginedTree:
         rec_states = torch.stack([node.recurrent_state for node in curr_nodes]).squeeze(1)
         stoch_states = torch.stack([node.stochastic_state for node in curr_nodes]).squeeze(1)
         actions = self._get_top_k_actions(self.max_children, self.player, rec_states, stoch_states)
-        # actions = actions.chunk(len(curr_nodes))
         # get the new latent states after taking top k actions, to get k recurrent states
         new_rec_states, new_stoch_states = self._latent_state_from_prior(self.player, rec_states, stoch_states, actions)
         # get the predicted rewards for the child nodes
         predicted_rewards = self._reward_predictions(self.reward_model, new_rec_states, new_stoch_states)
         continues = self._continue_predictions(self.continue_model, new_rec_states, new_stoch_states)
         # change shapes and chunk for each node
-        # predicted_rewards = { k: v.view(-1, 1, v.shape[-1]).chunk(num_nodes) for k, v in predicted_rewards.items()}
-        num_children = int(len(predicted_rewards)/num_nodes)
+        num_children = int(continues.shape[1]/num_nodes)
         predicted_rewards = { k: torch.flatten(v).cpu().numpy() for k, v in predicted_rewards.items()}
         predicted_rewards = [dict(zip(predicted_rewards, i)) for i in zip(*predicted_rewards.values())]
         predicted_rewards = [predicted_rewards[i:i+num_children] for i in range(0, len(predicted_rewards), num_children)]
         new_rec_states = new_rec_states.view(-1, 1, new_rec_states.shape[-1]).chunk(num_nodes)
         new_stoch_states = new_stoch_states.view(-1, 1, new_stoch_states.shape[-1]).chunk(num_nodes)
-        # continues = continues.view(-1, 1, continues.shape[-1]).chunk(num_nodes)
         continues = np.split(torch.flatten(continues).cpu().numpy(), num_nodes)
+        actions = actions.view(-1, 1, actions.shape[-1]).chunk(num_nodes)
+        # add child nodes to current nodes
         new_nodes = []
         for curr_node, new_rec_state, new_stoch_state, action, pred_rewards, conts in zip(
-            curr_nodes, new_rec_states, new_stoch_states, actions.chunk(num_nodes), predicted_rewards, continues
+            curr_nodes, new_rec_states, new_stoch_states, actions, predicted_rewards, continues
         ):
             # create nodes for each current node
             curr_node.add_children(new_rec_state, new_stoch_state, action, pred_rewards, conts)
@@ -774,7 +773,7 @@ class ImaginedTree:
         self, player: agent.PlayerDV3, recurrent_states: Tensor, stochastic_states: Tensor, actions: Tensor
     ) -> Tuple[Tensor, Tensor]:
         """
-        latent_state_from_prior calcualtes the new latent state using the dynamic model since we no longer
+        latent_state_from_prior calculates the new latent state using the dynamic model since we no longer
         have an environment observation in imagination.
 
         Args:
@@ -792,11 +791,11 @@ class ImaginedTree:
         stochastic_states = stochastic_states.reshape(1, -1, stoch_state_size)
         new_recurrent_states = player.rssm.recurrent_model(
             torch.cat(
-                (stochastic_states.repeat_interleave(int(actions.shape[0] / stochastic_states.shape[1]), dim=1),
-                 actions.view(1, -1, actions.shape[-1])),
+                (stochastic_states.repeat_interleave(int(actions.shape[1] / stochastic_states.shape[1]), dim=1),
+                 actions),
                 -1
             ),
-            recurrent_states.repeat_interleave(int(actions.shape[0] / recurrent_states.shape[1]), dim=1),
+            recurrent_states.repeat_interleave(int(actions.shape[1] / recurrent_states.shape[1]), dim=1),
         )
         # pylint: disable=W0212
         _, new_stochastic_states = player.rssm._transition(new_recurrent_states, sample_state=False)
@@ -848,62 +847,61 @@ class ImaginedTree:
         Returns:
             Tuple[Tensor]: top k actions
         """
-        #### get the actions ####
-        # combine the rec state and latent rep to get the latent state
-        states = torch.cat((stochastic_states, recurrent_states), -1)  # 1, 1, 1280
-        out: Tensor = player.actor.model(states)  # 1, 1, 256
-        pre_dists: List[Tensor] = [head(out) for head in player.actor.mlp_heads]  # list of 1, 1, 4 tensors
+        state = torch.cat(
+            (stochastic_states.view(1, -1, stochastic_states.shape[-1]),
+             recurrent_states.view(1, -1, recurrent_states.shape[-1])),
+            -1
+        )
+        out: Tensor = player.actor.model(state)
+        pre_dist: List[Tensor] = [head(out) for head in player.actor.mlp_heads]
         if player.actor.is_continuous:
-            actions = []
-            means, stds = torch.chunk(pre_dists[0], 2, -1)
-            for mean, std in zip(means, stds):
-                mean = mean[None, ...]
-                std = std[None, ...]
-                if player.actor.distribution == "tanh_normal":
-                    mean = 5 * torch.tanh(mean / 5)
-                    std = F.softplus(std + player.actor.init_std) + player.actor.min_std  # pylint: disable=E1102
-                    actions_dist = Normal(mean, std)
-                    actions_dist = Independent(
-                        TransformedDistribution(
-                            actions_dist, TanhTransform(), validate_args=player.distribution_cfg.validate_args
-                        ),
-                        1,
-                        validate_args=player.actor.distribution_cfg.validate_args,
-                    )
-                elif player.actor.distribution == "normal":
-                    actions_dist = Normal(mean, std, validate_args=player.actor.distribution_cfg.validate_args)
-                    actions_dist = Independent(
-                        actions_dist, 1, validate_args=player.actor.distribution_cfg.validate_args
-                    )
-                elif player.actor.distribution == "trunc_normal":
-                    std = 2 * torch.sigmoid((std + player.actor.init_std) / 2) + player.actor.min_std
-                    dist = TruncatedNormal(
-                        torch.tanh(mean), std, -1, 1, validate_args=player.actor.distribution_cfg.validate_args
-                    )
-                    actions_dist = Independent(dist, 1, validate_args=player.actor.distribution_cfg.validate_args)
-                # do greedy sampling
-                samples = actions_dist.sample((100,))
-                log_prob = actions_dist.log_prob(samples)
-                actions.append(samples[log_prob.topk(k, dim=0).indices].view(k, 1, -1))
-            actions = torch.cat(actions, 0) if len(actions) > 1 else actions[0]
+            mean, std = torch.chunk(pre_dist[0], 2, -1)
+            # mean = mean.view(-1, 1, mean.shape[-1])
+            # std = std.view(-1, 1, std.shape[-1])
+            if player.actor.distribution == "tanh_normal":
+                mean = 5 * torch.tanh(mean / 5)
+                std = F.softplus(std + player.actor.init_std) + player.actor.min_std
+                actions_dist = Normal(mean, std)
+                actions_dist = Independent(
+                    TransformedDistribution(
+                        actions_dist, TanhTransform(), validate_args=player.actor.distribution_cfg.validate_args
+                    ),
+                    1,
+                    validate_args=player.actor.distribution_cfg.validate_args,
+                )
+            elif player.actor.distribution == "normal":
+                actions_dist = Normal(mean, std, validate_args=player.actor.distribution_cfg.validate_args)
+                actions_dist = Independent(actions_dist, 1, validate_args=player.actor.distribution_cfg.validate_args)
+            elif player.actor.distribution == "trunc_normal":
+                std = 2 * torch.sigmoid((std + player.actor.init_std) / 2) + player.actor.min_std
+                dist = TruncatedNormal(torch.tanh(mean), std, -1, 1, validate_args=player.actor.distribution_cfg.validate_args)
+                actions_dist = Independent(dist, 1, validate_args=player.actor.distribution_cfg.validate_args)
+            # do greedy sampling
+            samples = actions_dist.sample((100,))  # 100, 1, 2, 2
+            log_prob = actions_dist.log_prob(samples)  # 100, 1, 2
+            actions = samples[log_prob.topk(k, dim=0).indices].view(1, -1, samples.shape[-1])
+            actions = torch.index_select(actions, 1, self._get_cont_action_indices(k, samples.shape[-2], actions.device))
+            # wrap in list to keep it consistent with algo code, although we won't ever have > 1 element
+            actions = [actions]
         else:
-            actions: List[List[Tensor]] = []
-            for sub_pre_dist in pre_dists:
-                actions_dist: List[Distribution] = []
-                sub_actions: List[Tensor] = []
-                for logits in sub_pre_dist:
-                    # pylint: disable=W0212
-                    actions_dist.append(
-                        OneHotCategoricalStraightThroughValidateArgsTreeSearch(
-                            logits=player.actor._uniform_mix(logits[None, ...]),
-                            validate_args=player.actor.distribution_cfg.validate_args,
-                        )
-                    )
-                    # do greedy sampling
-                    sub_actions.append(actions_dist[-1].mode_top_k(k))
-                actions.append(torch.cat(sub_actions, 0))
-            actions = torch.cat(actions, -1) if len(actions) > 1 else actions[0]
-        return actions
+            actions: List[Tensor] = []
+            if len(pre_dist) > 1:
+                raise NotImplementedError("Multi discrete is not implemented for tree search yet.")
+            for logits in pre_dist:
+                # pylint: disable=W0212
+                actions_dist = OneHotCategoricalStraightThroughValidateArgsTreeSearch(
+                    logits=player.actor._uniform_mix(logits), validate_args=player.actor.distribution_cfg.validate_args
+                )
+                actions.append(actions_dist.mode_top_k(k).view(1, -1, logits.shape[-1]))
+        return actions[0]
+
+    def _get_cont_action_indices(self, k, num_nodes, device) -> torch.Tensor:
+        indices = torch.zeros(k*num_nodes, device=device, dtype=torch.int32)
+        for i in range(num_nodes):
+            start = i * (num_nodes * k) + i
+            for j in range(k):
+                indices[(i * k) + j] = start + (j * num_nodes)
+        return indices
 
     def best_action(self, task: Dict[str, float] = None) -> Tensor:
         """
