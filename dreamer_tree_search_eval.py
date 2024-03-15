@@ -16,7 +16,7 @@ import pandas as pd
 from omegaconf import DictConfig, OmegaConf, open_dict
 from lightning import Fabric
 
-from dreamer_vfd.utils.eval import best_checkpoint, gather_ckpt_data
+from dreamer_vfd.utils.eval import gather_ckpt_data
 
 
 def parse_ckpt_seed(ckpt_filename: str) -> Tuple[int, int]:
@@ -51,7 +51,8 @@ def skip(
     ckpt: int, seed: int,
     planning_horizon: int,
     child_nodes: int,
-    num_episodes: int
+    num_episodes: int,
+    value_bootstrap: bool
 ) -> bool:
     if baseline_df.empty or episode_df.empty or step_df.empty:
         return False
@@ -62,16 +63,18 @@ def skip(
         (episode_df["Checkpoint"] == ckpt) &
         (episode_df["Seed"] == seed) &
         (episode_df["Planning Horizon"] == planning_horizon) &
-        (episode_df["Child Nodes"] == child_nodes)
-        )]
+        (episode_df["Child Nodes"] == child_nodes) &
+        (step_df["Value Bootstrap"] == value_bootstrap)
+    )]
     if ckpt_seed_df.empty or ckpt_seed_df.shape[0] < num_episodes:
         return False
     ckpt_seed_df = step_df[(
         (step_df["Checkpoint"] == ckpt) &
         (step_df["Seed"] == seed) &
         (step_df["Planning Horizon"] == planning_horizon) &
-        (step_df["Child Nodes"] == child_nodes)
-        )]
+        (step_df["Child Nodes"] == child_nodes) &
+        (step_df["Value Bootstrap"] == value_bootstrap)
+    )]
     if ckpt_seed_df.empty or ckpt_seed_df["Episode Index"].unique().shape[0] < num_episodes:
         return False
     return True
@@ -228,7 +231,14 @@ if __name__ == "__main__":
                 for max_child_nodes in cfg.horizon_node_dict[planning_horizon]:
                     # see if we have this data
                     if skip(
-                        existing_bdf, existing_edf, existing_sdf, ckpt_num, seed, planning_horizon, max_child_nodes, cfg.num_episodes
+                        existing_bdf,
+                        existing_edf,
+                        existing_sdf,
+                        ckpt_num, seed,
+                        planning_horizon,
+                        max_child_nodes,
+                        cfg.num_episodes,
+                        cfg.value_bootstrap
                     ):
                         run_baseline = False
                         continue

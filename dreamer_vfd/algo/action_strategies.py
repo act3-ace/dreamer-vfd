@@ -444,8 +444,9 @@ class ImaginedNode:
         if self.is_leaf:
             if self.value_bootstrap:
                 latent_state = torch.cat((self.stochastic_state, self.recurrent_state), -1)
-                values = critic(latent_state)
-                scalar_value = sum([v for k, v in values.items() if k != "original_rewards"])
+                value_logits = critic(latent_state)
+                decomposed_values = {k: TwoHotEncodingDistribution(v, dims=1).mean.item() for k, v in value_logits.items()}
+                scalar_value = sum([v for k, v in decomposed_values.items() if k != "original_rewards"])
                 return self.scalar_reward + scalar_value
             return self.scalar_reward
         child_rewards = [child.total_scalar_reward(critic) for child in self.children]
@@ -457,8 +458,9 @@ class ImaginedNode:
         if self.is_leaf:
             if self.value_bootstrap:
                 latent_state = torch.cat((self.stochastic_state, self.recurrent_state), -1)
-                values = critic(latent_state)
-                return {k: v + values[k] for k, v in self.reward_components}
+                value_logits = critic(latent_state)
+                decomposed_values = {k: TwoHotEncodingDistribution(v, dims=1).mean.item() for k, v in value_logits.items()}
+                return {k: v + decomposed_values[k] for k, v in self.reward_components}
             return self.reward_components
         child_components = [child.total_reward_components(critic) for child in self.children]
         child_sums = [
@@ -532,8 +534,9 @@ class ImaginedNode:
         if self.is_leaf:
             if self.value_bootstrap:
                 latent_state = torch.cat((self.stochastic_state, self.recurrent_state), -1)
-                values = critic(latent_state)
-                return {k: v + (values[k] * task[k]) for k, v in weighted_components}
+                value_logits = critic(latent_state)
+                decomposed_values = {k: TwoHotEncodingDistribution(v, dims=1).mean.item() for k, v in value_logits.items()}
+                return {k: v + (decomposed_values[k] * task[k]) for k, v in weighted_components}
             return weighted_components
         child_weighted_components = [child.total_weighted_components(critic, task) for child in self.children]
         child_weighted_sums = [
@@ -579,9 +582,10 @@ class ImaginedNode:
         if self.is_leaf:
             if self.value_bootstrap:
                 latent_state = torch.cat((self.stochastic_state, self.recurrent_state), -1)
-                values = critic(latent_state)
+                value_logits = critic(latent_state)
+                decomposed_values = {k: TwoHotEncodingDistribution(v, dims=1).mean.item() for k, v in value_logits.items()}
                 return self.weighted_scalar_reward(task) + sum(
-                    [v * task[k] for k, v in values.items() if k != "original_rewards"]
+                    [v * task[k] for k, v in decomposed_values.items() if k != "original_rewards"]
                 )
             return self.weighted_scalar_reward(task)
         child_weighted_rewards = [child.total_weighted_scalar_reward(critic, task) for child in self.children]
