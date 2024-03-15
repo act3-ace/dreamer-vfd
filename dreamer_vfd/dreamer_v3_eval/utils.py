@@ -148,6 +148,7 @@ def test(
     # set up data collection
     eval_data = {
         "Experiment": [cfg.exp_name] * num_eps,
+        "Environment": [cfg.env.id] * num_eps,
         "Seed": [cfg.seed] * num_eps,
         "Total Eval Episodes": [num_eps] * num_eps,
         "Checkpoint": [ckpt_num] * num_eps,
@@ -295,11 +296,15 @@ def tree_search_test(
     # set up data collection
     episode_data = {
         "Experiment": [cfg.exp_name] * num_eps,
+        "Environment": [cfg.env.id] * num_eps,
         "Seed": [cfg.seed] * num_eps,
         "Total Eval Episodes": [num_eps] * num_eps,
         "Checkpoint": [ckpt_num] * num_eps,
         "Last Checkpoint": [cfg.last_ckpt] * num_eps,
         "Checkpoint Path": [cfg.checkpoint_path] * num_eps,
+        "Planning Horizon": [cfg.planning_horizon] * num_eps,
+        "Child Nodes": [cfg.max_child_nodes] * num_eps,
+        "Checkpoint Selection": [cfg.selection] * num_eps,
         "Eval Episode Index": [],
         "Episode Steps": [],
     }
@@ -394,6 +399,20 @@ def tree_search_test(
         # add ep and ep step indices
         step_data["Episode Index"].extend([i] * steps)
         step_data["Episode Step"].extend(list(range(1, steps + 1)))
+
+    # add data to step_data
+    step_data_length = len(step_data["Episode Index"])
+    step_data.update({
+        "Experiment": [cfg.exp_name] * step_data_length,
+        "Environment": [cfg.env.id] * step_data_length,
+        "Seed": [cfg.seed] * step_data_length,
+        "Checkpoint": [cfg.ckpt_num] * step_data_length,
+        "Checkpoint Path": [cfg.checkpoint_path] * step_data_length,
+        "Last Checkpoint": [cfg.last_ckpt] * step_data_length,
+        "Planning Horizon": [cfg.planning_horizon] * step_data_length,
+        "Child Nodes": [cfg.max_child_nodes] * step_data_length,
+        "Checkpoint Selection": [cfg.selection] * step_data_length,
+    })
 
     # create checkpoint dataframe
     episode_dataframe = pd.DataFrame(episode_data)

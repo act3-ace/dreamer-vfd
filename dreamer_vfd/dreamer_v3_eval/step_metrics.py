@@ -315,19 +315,22 @@ class ImaginationAccuracy(StepMetric):
 
         ### get step to sample at
         end_range = self.len - self.horizon
-        start_step = randint(0, end_range if end_range > 0 else 1)
-        self.imagined_indices = list(range(start_step, start_step + self.horizon))
+        start_step = randint(0, end_range if end_range > 0 else 0)
+        if end_range > 0:
+            self.imagined_indices = list(range(start_step, start_step + self.horizon))
+        else:
+            self.imagined_indices = list(range(start_step, start_step + self.len - 1))
 
         # init vars
         rec_state = self.recurrent_states[start_step]
         stoch_state = self.stochastic_states[start_step]
         latent_state = torch.cat((stoch_state, rec_state), -1)
 
-        ### imagination rollout
-        for i in self.imagined_indices:
+        ### imagination rollout (first index is posterior, not prior)
+        for i, imag_indx in enumerate(self.imagined_indices):
             # calculate continue
             cont_dist = Independent(Bernoulli(logits=self.world_model.continue_model(latent_state)), 1)
-            self.continues.append(bool(cont_dist.sample()))
+            self.continues.append(bool(cont_dist.mode))
 
             # calculate predicted reward
             reward_logits = self.world_model.reward_model(latent_state)
@@ -342,13 +345,19 @@ class ImaginationAccuracy(StepMetric):
 
             # check if we predict the episode is done by the continue
             if not self.continues[-1]:
+                steps_left = self.imagined_indices[-1] - self.imagined_indices[i]
+                if steps_left > 0:
+                    for _ in range(steps_left):
+                        self.continues.append(False)
+                        for pred_rew_key in self.predicted_rewards:
+                            self.predicted_rewards[pred_rew_key].append(0)
                 break
 
             ### TODO bootstrap with value if no task and it is the last step
 
             ### calc next latent state
             # extract action
-            action = self.actions[i]
+            action = self.actions[imag_indx]
             rec_state = self.player.rssm.recurrent_model(
                 torch.cat((stoch_state, torch.from_numpy(action).to(stoch_state)), -1),
                 rec_state,
@@ -362,14 +371,14 @@ class ImaginationAccuracy(StepMetric):
             latent_state = torch.cat((stoch_state, rec_state), -1)
 
         # return the predicted rewards at the imagined steps and the imagined step indices
-        # the data intitially goes into a dictionary, so the length must be the same as the number of
+        # the data initially goes into a dictionary, so the length must be the same as the number of
         # steps in an episode so put None for the steps where we did not imagine any data
         imagined_dict = dict()
         arr = [None] * self.len
-        arr[self.imagined_indices[0] : self.imagined_indices[-1]] = self.continues
+        arr[self.imagined_indices[0] : self.imagined_indices[-1] + 1] = self.continues
         for rew_key in self.predicted_rewards:
             arr = [None] * self.len
-            arr[self.imagined_indices[0] : self.imagined_indices[-1]] = self.predicted_rewards[rew_key]
+            arr[self.imagined_indices[0] : self.imagined_indices[-1] + 1] = self.predicted_rewards[rew_key]
             imagined_dict[f"{rew_key}_imagined_reward"] = arr
         # df = pd.DataFrame(imagined_dict)
         # df = df[df["col1", "col2", ...].notnull()] to filter out nan values for graphing

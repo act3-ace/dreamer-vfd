@@ -5,13 +5,14 @@ from typing import Any, Dict
 from pathlib import Path
 import gymnasium as gym
 from lightning import Fabric
+import pandas as pd
 
 from sheeprl.utils.env import make_env
 from dreamer_vfd.dreamer_v3_eval.utils import test, tree_search_test
 import dreamer_vfd.algo.action_strategies as action_strategies
 
 
-def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any], tree_search: bool = False):
+def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any], tree_search: bool = False, run_baseline: bool = True):
     # dynamic imports for algorithm used in experiment
     algorithm_name = cfg.algo.name
     if algorithm_name == "dreamer_vfd":
@@ -96,26 +97,28 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any], tree_se
     }
 
     if tree_search:
-        # create a baseline player
-        baseline_player = PlayerDV3(
-            world_model.encoder.module,
-            world_model.rssm,
-            actor.module,
-            actions_dim,
-            cfg.algo.player.expl_amount,
-            cfg.env.num_envs,
-            cfg.algo.world_model.stochastic_size,
-            cfg.algo.world_model.recurrent_model.recurrent_state_size,
-            action_strategies.DefaultGreedyActionStrategy(),
-            fabric.device,
-            discrete_size=cfg.algo.world_model.discrete_size,
-        )
-        # test baseline first_action
-        baseline_df = test(models, baseline_player, fabric, cfg, log_dir, sample_actions=False)
+        if run_baseline:
+            # create a baseline player
+            baseline_player = PlayerDV3(
+                world_model.encoder.module,
+                world_model.rssm,
+                actor.module,
+                actions_dim,
+                cfg.algo.player.expl_amount,
+                cfg.env.num_envs,
+                cfg.algo.world_model.stochastic_size,
+                cfg.algo.world_model.recurrent_model.recurrent_state_size,
+                action_strategies.DefaultGreedyActionStrategy(),
+                fabric.device,
+                discrete_size=cfg.algo.world_model.discrete_size,
+            )
+            # test baseline first_action
+            baseline_df = test(models, baseline_player, fabric, cfg, log_dir, sample_actions=False)
+        else:
+            baseline_df = pd.DataFrame()
 
         ep_df, step_df = tree_search_test(models, player, fabric, cfg, log_dir)
         return baseline_df, ep_df, step_df
-        # return [], ep_df, step_df
     else:
         episode_metrics = test(models, player, fabric, cfg, log_dir, sample_actions=False)
         return episode_metrics

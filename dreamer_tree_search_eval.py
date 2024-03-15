@@ -16,7 +16,7 @@ import pandas as pd
 from omegaconf import DictConfig, OmegaConf, open_dict
 from lightning import Fabric
 
-from dreamer_vfd.utils.eval import best_checkpoint
+from dreamer_vfd.utils.eval import best_checkpoint, gather_ckpt_data
 
 
 def parse_ckpt_seed(ckpt_filename: str) -> Tuple[int, int]:
@@ -44,6 +44,39 @@ def parse_ckpt_seed(ckpt_filename: str) -> Tuple[int, int]:
     return checkpoint_number, seed_number
 
 
+def skip(
+    baseline_df: pd.DataFrame,
+    episode_df: pd.DataFrame,
+    step_df: pd.DataFrame,
+    ckpt: int, seed: int,
+    planning_horizon: int,
+    child_nodes: int,
+    num_episodes: int
+) -> bool:
+    if baseline_df.empty or episode_df.empty or step_df.empty:
+        return False
+    ckpt_seed_df = baseline_df[(baseline_df["Checkpoint"] == ckpt) & (baseline_df["Seed"] == seed)]
+    if ckpt_seed_df.empty or ckpt_seed_df.shape[0] < num_episodes:
+        return False
+    ckpt_seed_df = episode_df[(
+        (episode_df["Checkpoint"] == ckpt) &
+        (episode_df["Seed"] == seed) &
+        (episode_df["Planning Horizon"] == planning_horizon) &
+        (episode_df["Child Nodes"] == child_nodes)
+        )]
+    if ckpt_seed_df.empty or ckpt_seed_df.shape[0] < num_episodes:
+        return False
+    ckpt_seed_df = step_df[(
+        (step_df["Checkpoint"] == ckpt) &
+        (step_df["Seed"] == seed) &
+        (step_df["Planning Horizon"] == planning_horizon) &
+        (step_df["Child Nodes"] == child_nodes)
+        )]
+    if ckpt_seed_df.empty or ckpt_seed_df["Episode Index"].unique().shape[0] < num_episodes:
+        return False
+    return True
+
+
 if __name__ == "__main__":
     # TODO: get values from cmd line args
     CONFIG_PATH = "dreamer_vfd/configs"
@@ -68,14 +101,14 @@ if __name__ == "__main__":
             cfg (DictConfig): Hydra config found by decorator.
         """
         # get possible data options
-        ckpt_file = cfg.checkpoint_path
+        ckpt_files = cfg.checkpoint_paths
         eval_data_path = cfg.exp_eval_file
 
         assert (
-            ckpt_file != "none" or eval_data_path != "none"
+            ckpt_files != "none" or eval_data_path != "none"
         ), "checkpoint_path and exp_eval_file cannot both be 'none'."
 
-        if ckpt_file == "none":
+        if ckpt_files == "none":
             # get ckpt file from eval data
             assert os.path.exists(eval_data_path), f"The experiment path {eval_data_path} doesn't exist."
 
@@ -93,94 +126,142 @@ if __name__ == "__main__":
                 # make eval data only contain that experiment
                 eval_dataframe = eval_dataframe[eval_dataframe["Experiment"] == exp_name]
 
-            # find the best checkpoint in eval data
-            metric_col = cfg.checkpoint_selection.metric
-            method = cfg.checkpoint_selection.method
-            agent_df, best_ckpt, best_seed = best_checkpoint(eval_dataframe, metric_col, method)
-            print(f"Best checkpoint and seed for {method} average {metric_col} is {best_ckpt} and {best_seed}")
-            ckpt_file = agent_df["Checkpoint Path"].unique()[0]
+            ckpt_data = gather_ckpt_data(eval_dataframe, cfg.checkpoint_selection)
         else:
-            # extract checkpoint and seed number
-            best_ckpt, best_seed = parse_ckpt_seed(ckpt_file)
+            # extract checkpoint and seed number for each checkpoint, list of tuples(ckpt_num, seed_num)
+            ckpt_nums_seeds = [parse_ckpt_seed(ckpt_file) for ckpt_file in ckpt_files]
             # convert str to Path
-            ckpt_file = Path(ckpt_file)
+            ckpt_files = [Path(ckpt_file) for ckpt_file in ckpt_files]
+            # consolidate into ckpt_data
+            ckpt_data = []
+            for ckpt_file, (ckpt_num, ckpt_seed) in zip(ckpt_files, ckpt_nums_seeds):
+                ckpt_data.append((ckpt_file, ckpt_num, ckpt_seed, "manual"))
 
-        # make sure ckpt exists
-        # replace /opt/home with /data/petabyte
-        ckpt_file = Path(ckpt_file.as_posix().replace("/opt/home", "/data/petabyte"))
-        assert os.path.exists(ckpt_file), f"Checkpoint {ckpt_file}, does not exist."
+        ### ITERATE OVER CKPT_DATA and run eval
+        for (ckpt_file, ckpt_num, seed, selection) in ckpt_data:
+            # make sure ckpt exists
+            # replace /opt/home with /data/petabyte
+            ckpt_file = Path(ckpt_file.as_posix().replace("/opt/home", "/data/petabyte"))
+            assert os.path.exists(ckpt_file), f"Checkpoint {ckpt_file}, does not exist."
 
-        # Load the checkpoint configuration
-        ckpt_cfg = OmegaConf.load(ckpt_file.parent.parent.parent / ".hydra" / "config.yaml")
+            # Load the checkpoint configuration
+            ckpt_cfg = OmegaConf.load(ckpt_file.parent.parent.parent / ".hydra" / "config.yaml")
 
-        # configure and make output folder
-        output_folder = cfg.get("output_folder", "./tree_search_eval")
-        output_folder = os.path.join(
-            output_folder,
-            f"ckpt_{best_ckpt}_seed_{best_seed}",
-            f"horizon_{cfg.planning_horizon}_nodes_{cfg.max_child_nodes}",
-        )
-        os.makedirs(output_folder, exist_ok=True)
-        cfg.output_folder = output_folder
+            # configure and make output folder
+            output_folder = cfg.get("output_folder", "./tree_search_eval")
+            output_folder = Path(output_folder) / ckpt_cfg.algo.name / ckpt_cfg.env.id
+            os.makedirs(output_folder, exist_ok=True)
+            cfg.output_folder = output_folder.as_posix()
 
-        with open_dict(cfg):
-            cfg.checkpoint_path = ckpt_file
-            capture_video = getattr(cfg.env, "capture_video", False)
-            cfg.env = {"capture_video": capture_video, "num_envs": 1}
-            cfg.exp = {}
-            cfg.algo = {}
-            cfg.fabric = {
-                "devices": 1,
-                "num_nodes": 1,
-                "strategy": "auto",
-                "accelerator": getattr(cfg.fabric, "accelerator", "auto"),
-            }
+            # set df path variables
+            baseline_df_path = output_folder / "baseline_ep_data.pkl"
+            ep_df_path = output_folder / "episode_data.pkl"
+            step_df_path = output_folder / "step_data.pkl"
 
-            # Merge configs
-            ckpt_cfg.merge_with(cfg)
+            with open_dict(cfg):
+                cfg.checkpoint_path = ckpt_file.as_posix()
+                capture_video = getattr(cfg.env, "capture_video", False)
+                cfg.env = {"capture_video": capture_video, "num_envs": 1}
+                cfg.exp = {}
+                cfg.algo = {}
+                cfg.fabric = {
+                    "devices": 1,
+                    "num_nodes": 1,
+                    "strategy": "auto",
+                    "accelerator": getattr(cfg.fabric, "accelerator", "auto"),
+                }
 
-            # Update values after merge
-            run_name = Path(
-                os.path.join(
-                    os.path.basename(ckpt_file.parent.parent.parent),
-                    os.path.basename(ckpt_file.parent.parent),
-                    "evaluation",
-                )
+                # Merge configs
+                ckpt_cfg.merge_with(cfg)
+
+                # Update values after merge
+                ckpt_cfg.ckpt_num = int(ckpt_num)
+                ckpt_cfg.last_ckpt = selection == "last_ckpt"
+                ckpt_cfg.selection = selection
+                ckpt_cfg.baseline_df_path = baseline_df_path.as_posix()
+                ckpt_cfg.episode_df_path = ep_df_path.as_posix()
+                ckpt_cfg.step_df_path = step_df_path.as_posix()
+
+            # Check the validity of the configuration and run the evaluation
+            check_configs_evaluation(ckpt_cfg)
+
+            ckpt_cfg = dotdict(OmegaConf.to_container(ckpt_cfg, resolve=True, throw_on_missing=True))
+
+            # TODO: change the number of devices when FSDP will be supported
+            accelerator = ckpt_cfg.fabric.get("accelerator", "auto")
+            fabric: Fabric = hydra.utils.instantiate(
+                ckpt_cfg.fabric,
+                accelerator=accelerator,
+                devices=1,
+                num_nodes=1,
+                _convert_="all",
             )
-            ckpt_cfg.run_name = str(run_name)
-            ckpt_cfg.ckpt_num = int(best_ckpt)
+            # set the seed for the trial
+            fabric.seed_everything(cfg.env_seed)
 
-        # Check the validity of the configuration and run the evaluation
-        check_configs_evaluation(ckpt_cfg)
+            # Load the checkpoint
+            state = fabric.load(ckpt_cfg.checkpoint_path)
 
-        ckpt_cfg = dotdict(OmegaConf.to_container(ckpt_cfg, resolve=True, throw_on_missing=True))
+            # load df and get ckpt/seed version of it to see if data exists in horizon/node loop
+            baseline_dataframes = []
+            episode_dataframes = []
+            step_dataframes = []
+            if baseline_df_path.exists():
+                existing_bdf = pd.read_pickle(baseline_df_path)
+                baseline_dataframes.append(existing_bdf)
+            else:
+                existing_bdf = pd.DataFrame()
+            if ep_df_path.exists():
+                existing_edf = pd.read_pickle(ep_df_path)
+                episode_dataframes.append(existing_edf)
+            else:
+                existing_edf = pd.DataFrame()
+            if step_df_path.exists():
+                existing_sdf = pd.read_pickle(step_df_path)
+                step_dataframes.append(existing_sdf)
+            else:
+                existing_sdf = pd.DataFrame()
 
-        # write final config to output folder
-        with open(f"{output_folder}/config.yaml", "w") as file:  # pylint: disable=W1514
-            yaml.dump(ckpt_cfg, file)
+            # iterate over what is in horizon_node_dict
+            run_baseline = True
+            for planning_horizon in cfg.horizon_node_dict:
+                for max_child_nodes in cfg.horizon_node_dict[planning_horizon]:
+                    # see if we have this data
+                    if skip(
+                        existing_bdf, existing_edf, existing_sdf, ckpt_num, seed, planning_horizon, max_child_nodes, cfg.num_episodes
+                    ):
+                        run_baseline = False
+                        continue
+                    print(f"Running Tree Search for planning horizon {planning_horizon} and child nodes {max_child_nodes}.")
+                    # set vars in config
+                    ckpt_cfg.planning_horizon = planning_horizon
+                    ckpt_cfg.max_child_nodes = max_child_nodes
+                    run_name = output_folder / f"evaluation_ckpt_{ckpt_num}_seed_{seed}_ph_{planning_horizon}_nodes_{max_child_nodes}"
+                    ckpt_cfg.run_name = run_name.as_posix()
 
-        # TODO: change the number of devices when FSDP will be supported
-        accelerator = ckpt_cfg.fabric.get("accelerator", "auto")
-        fabric: Fabric = hydra.utils.instantiate(
-            ckpt_cfg.fabric,
-            accelerator=accelerator,
-            devices=1,
-            num_nodes=1,
-            _convert_="all",
-        )
-        # set the seed for the trial
-        fabric.seed_everything(cfg.env_seed)
+                    # write final config to output folder
+                    config_output = output_folder / "configs"
+                    os.makedirs(config_output, exist_ok=True)
+                    config_output = config_output / f"config_ckpt_{ckpt_num}_seed_{seed}_horizon_{planning_horizon}_nodes_{max_child_nodes}.yaml"
+                    with open(config_output, "w") as file:  # pylint: disable=W1514
+                        yaml.dump(ckpt_cfg, file)
 
-        # Load the checkpoint
-        state = fabric.load(ckpt_cfg.checkpoint_path)
+                    task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
+                    command = task.__dict__["evaluate"]
+                    baseline_df, ep_df, step_df = fabric.launch(command, ckpt_cfg, state, True, run_baseline)
+                    run_baseline = False
 
-        task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
-        command = task.__dict__["evaluate"]
-        baseline_df, ep_df, step_df = fabric.launch(command, ckpt_cfg, state, True)
+                    if not baseline_df.empty:
+                        baseline_dataframes.append(baseline_df)
+                        bdf = pd.concat(baseline_dataframes, ignore_index=True)
+                        bdf.to_pickle(baseline_df_path)
 
-        baseline_df.to_pickle(os.path.join(output_folder, "baseline_ep_data.pkl"))
-        ep_df.to_pickle(os.path.join(output_folder, "episode_data.pkl"))
-        step_df.to_pickle(os.path.join(output_folder, "step_data.pkl"))
+                    episode_dataframes.append(ep_df)
+                    edf = pd.concat(episode_dataframes, ignore_index=True)
+                    edf.to_pickle(ep_df_path)
+                    step_dataframes.append(step_df)
+                    sdf = pd.concat(step_dataframes, ignore_index=True)
+                    sdf.to_pickle(step_df_path)
 
     # Call high level evaluation function
     evaluation()  # pylint: disable=E1120

@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from typing import List, Tuple, Literal
+from typing import Any, Dict, List, Tuple, Literal
 
 from pandas import DataFrame
 
@@ -95,3 +95,40 @@ def best_checkpoint(eval_df: DataFrame, metric_col: str, method: Literal["max", 
         best_metric_ckpt,
         best_metric_seed,
     )
+
+def gather_ckpt_data(eval_df: DataFrame, ckpt_selection: Dict[str, Any]) -> List[Tuple[Path, int, int, str]]:
+    """
+    best_checkpoint Finds the best agent checkpoint and seed by the metric_col using the method.
+
+    Args:
+        eval_df (DataFrame): data
+        metric_col (str): which column is used for finding the best agent
+        method (Literal[&quot;max&quot;, &quot;min&quot;]): method to use for the statistics. "max" or "min"
+
+    Returns:
+        List[Tuple[Path, int, int]]: data for the single checkpoint and seed of the best agent,
+            the best checkpoint, the best seed
+    """
+    ckpt_data = []
+    seeds = eval_df["Seed"].unique()
+    for seed in seeds:
+        # create seed dataframe
+        seed_df = eval_df[eval_df["Seed"] == seed]
+        # add last checkpoint
+        if ckpt_selection.last_ckpts:
+            last_ckpt_df = seed_df[seed_df["Last Checkpoint"]]
+            last_ckpt_path = last_ckpt_df["Checkpoint Path"].unique()[0]
+            last_ckpt_num = last_ckpt_df["Checkpoint"].unique()[0]
+            ckpt_data.append((last_ckpt_path, last_ckpt_num, seed, "last_ckpt"))
+        # add any metric specific checkpoints to check
+        if ckpt_selection.metric != "none":
+            if ckpt_selection.method == "max":
+                best_ckpt_num = seed_df.groupby(["Checkpoint"])[ckpt_selection.metric].mean().idxmax()
+            elif ckpt_selection.method == "min":
+                best_ckpt_num = seed_df.groupby(["Checkpoint"])[ckpt_selection.metric].mean().idxmin()
+            else:
+                print(f"Method {ckpt_selection.method} is not valid. Using max method.")
+                best_ckpt_num = seed_df.groupby(["Checkpoint"])[ckpt_selection.metric].mean().idxmax()
+            best_ckpt_path = seed_df[seed_df["Checkpoint"] == best_ckpt_num]["Checkpoint Path"].unique()[0]
+            ckpt_data.append((best_ckpt_path, best_ckpt_num, seed, f"{ckpt_selection.metric}_{ckpt_selection.method}"))
+    return ckpt_data
