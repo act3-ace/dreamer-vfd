@@ -32,7 +32,7 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any], tree_se
         cfg.env_seed,
         0,
         log_dir,
-        f"videos/seed_{cfg.seed}/ckpt_{cfg.ckpt_num}/test",
+        os.path.join(cfg.output_folder, f"evaluation_ckpt_{cfg.ckpt_num}_seed_{cfg.seed}_ph_{cfg.planning_horizon}_nodes_{cfg.max_child_nodes}"),
         vector_env_idx=0,
     )()
     observation_space = env.observation_space

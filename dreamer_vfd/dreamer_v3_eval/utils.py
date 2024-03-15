@@ -1,7 +1,9 @@
 """
 Module to run evaluation for Dreamer V3/VFD.
 """
+import os
 import sys
+import time
 from typing import TYPE_CHECKING, Any, Dict, List
 import pandas as pd
 import gymnasium as gym
@@ -305,13 +307,15 @@ def tree_search_test(
         "Planning Horizon": [cfg.planning_horizon] * num_eps,
         "Child Nodes": [cfg.max_child_nodes] * num_eps,
         "Checkpoint Selection": [cfg.selection] * num_eps,
+        "Value Bootstrap": [cfg.value_bootstrap] * num_eps,
+        "Task": [cfg.task_str] * num_eps,
         "Eval Episode Index": [],
         "Episode Steps": [],
     }
-    step_data = {"Episode Index": [], "Episode Step": []}
+    step_data = {"Episode Index": [], "Episode Step": [], "Action Times": []}
 
     # create the env
-    env: gym.Env = make_env(cfg, env_seed, 0, log_dir, f"videos/seed_{seed}/ckpt_{cfg.ckpt_num}/test")()
+    env: gym.Env = make_env(cfg, env_seed, 0, os.path.join(cfg.output_folder, f"evaluation_ckpt_{cfg.ckpt_num}_seed_{cfg.seed}_ph_{cfg.planning_horizon}_nodes_{cfg.max_child_nodes}"))()
     # do initial reset with the env seed
     next_obs = env.reset(seed=env_seed)[0]
     # do some one time var init
@@ -331,6 +335,7 @@ def tree_search_test(
         for k in next_obs.keys():
             next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
         player.init_states()
+        action_times = []
         # step through episode until done
         while not done:
             # Act greedly through the environment
@@ -340,6 +345,7 @@ def tree_search_test(
                     preprocessed_obs[k] = v[None, ...].to(device) / 255
                 elif k in cfg.mlp_keys.encoder:
                     preprocessed_obs[k] = v[None, ...].to(device)
+            start = time.time()
             real_actions = actions = player.get_action(
                 preprocessed_obs,
                 False,
@@ -354,6 +360,7 @@ def tree_search_test(
                 critic=models["critic"],
                 is_first=steps == 0,
             )
+            action_times.append(time.time() - start)
             actions = torch.cat(actions, -1).cpu().numpy()
             if player.actor.is_continuous:
                 real_actions = torch.cat(real_actions, -1).cpu().numpy()
@@ -399,6 +406,7 @@ def tree_search_test(
         # add ep and ep step indices
         step_data["Episode Index"].extend([i] * steps)
         step_data["Episode Step"].extend(list(range(1, steps + 1)))
+        step_data["Action Times"].extend(action_times)
 
     # add data to step_data
     step_data_length = len(step_data["Episode Index"])
@@ -412,6 +420,8 @@ def tree_search_test(
         "Planning Horizon": [cfg.planning_horizon] * step_data_length,
         "Child Nodes": [cfg.max_child_nodes] * step_data_length,
         "Checkpoint Selection": [cfg.selection] * step_data_length,
+        "Value Bootstrap": [cfg.value_bootstrap] * step_data_length,
+        "Task": [cfg.task_str] * step_data_length,
     })
 
     # create checkpoint dataframe

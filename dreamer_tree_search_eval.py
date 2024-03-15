@@ -4,7 +4,7 @@ import os
 import re
 import pathlib
 import importlib
-from typing import Tuple
+from typing import Tuple, Dict, Union
 from pathlib import Path
 import yaml
 
@@ -52,7 +52,8 @@ def skip(
     planning_horizon: int,
     child_nodes: int,
     num_episodes: int,
-    value_bootstrap: bool
+    value_bootstrap: bool,
+    task: str
 ) -> bool:
     if baseline_df.empty or episode_df.empty or step_df.empty:
         return False
@@ -79,6 +80,10 @@ def skip(
         return False
     return True
 
+def task_dict_to_str(task: Union[Dict[str, float], str]) -> str:
+    if task == "none":
+        return task
+    return "_".join(str(value) for value in task.values())
 
 if __name__ == "__main__":
     # TODO: get values from cmd line args
@@ -229,6 +234,13 @@ if __name__ == "__main__":
             run_baseline = True
             for planning_horizon in cfg.horizon_node_dict:
                 for max_child_nodes in cfg.horizon_node_dict[planning_horizon]:
+                    # set vars in config
+                    ckpt_cfg.planning_horizon = planning_horizon
+                    ckpt_cfg.max_child_nodes = max_child_nodes
+                    run_name = output_folder / f"evaluation_ckpt_{ckpt_num}_seed_{seed}_ph_{planning_horizon}_nodes_{max_child_nodes}"
+                    ckpt_cfg.run_name = run_name.as_posix()
+                    ckpt_cfg.task_str = task_dict_to_str(cfg.task)
+
                     # see if we have this data
                     if skip(
                         existing_bdf,
@@ -238,16 +250,12 @@ if __name__ == "__main__":
                         planning_horizon,
                         max_child_nodes,
                         cfg.num_episodes,
-                        cfg.value_bootstrap
+                        cfg.value_bootstrap,
+                        ckpt_cfg.task_str
                     ):
                         run_baseline = False
                         continue
                     print(f"Running Tree Search for planning horizon {planning_horizon} and child nodes {max_child_nodes}.")
-                    # set vars in config
-                    ckpt_cfg.planning_horizon = planning_horizon
-                    ckpt_cfg.max_child_nodes = max_child_nodes
-                    run_name = output_folder / f"evaluation_ckpt_{ckpt_num}_seed_{seed}_ph_{planning_horizon}_nodes_{max_child_nodes}"
-                    ckpt_cfg.run_name = run_name.as_posix()
 
                     # write final config to output folder
                     config_output = output_folder / "configs"

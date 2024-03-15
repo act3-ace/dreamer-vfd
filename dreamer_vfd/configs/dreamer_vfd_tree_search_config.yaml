@@ -4,18 +4,21 @@ defaults:
   - _self_
 
 exp_eval_file: /data/petabyte/dreamer_vfd/dreamer_vfd/four-room-v0/ds_8_ss_8_bs_32_sl_32_te_5/eval_data.pkl
-output_folder: /opt/project/tree_search/
 # exp_eval_file: /data/petabyte/dreamer_vfd/dreamer_vfd/mo-lunar-lander-continuous-v2/ds_32_ss_32_bs_32_sl_32_te_8/eval_data.pkl
-# output_folder: /opt/project/tree_search_test/ll_vfd/horizon_16_cn_4/
+# exp_eval_file: /data/petabyte/dreamer_vfd/dreamer_vfd/mo-halfcheetah-v4/ds_32_ss_32/eval_data.pkl
+output_folder: /opt/project/tree_search/
 
-num_episodes: 25
+
+
+num_episodes: 10
+value_bootstrap: True
 horizon_node_dict:
   3:
     - 2
     - 4
   6:
     - 2
-    - 4
+    - 3
   8:
     - 2
     - 3
