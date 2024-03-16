@@ -315,11 +315,11 @@ class ImaginationAccuracy(StepMetric):
 
         ### get step to sample at
         end_range = self.len - self.horizon
-        start_step = randint(0, end_range if end_range > 0 else 0)
+        start_step = randint(1, end_range if end_range > 0 else 1)
         if end_range > 0:
-            self.imagined_indices = list(range(start_step, start_step + self.horizon))
+            self.imagined_indices = list(range(start_step - 1, start_step + self.horizon))
         else:
-            self.imagined_indices = list(range(start_step, start_step + self.len - 1))
+            self.imagined_indices = list(range(start_step - 1, start_step + self.len))
 
         # init vars
         rec_state = self.recurrent_states[start_step]
