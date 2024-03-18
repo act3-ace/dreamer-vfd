@@ -48,42 +48,49 @@ def skip(
     baseline_df: pd.DataFrame,
     episode_df: pd.DataFrame,
     step_df: pd.DataFrame,
-    ckpt: int, seed: int,
+    ckpt: int,
+    seed: int,
     planning_horizon: int,
     child_nodes: int,
     num_episodes: int,
     value_bootstrap: bool,
-    task: str
+    task: str,
 ) -> bool:
     if baseline_df.empty or episode_df.empty or step_df.empty:
         return False
     ckpt_seed_df = baseline_df[(baseline_df["Checkpoint"] == ckpt) & (baseline_df["Seed"] == seed)]
     if ckpt_seed_df.empty or ckpt_seed_df.shape[0] < num_episodes:
         return False
-    ckpt_seed_df = episode_df[(
-        (episode_df["Checkpoint"] == ckpt) &
-        (episode_df["Seed"] == seed) &
-        (episode_df["Planning Horizon"] == planning_horizon) &
-        (episode_df["Child Nodes"] == child_nodes) &
-        (step_df["Value Bootstrap"] == value_bootstrap)
-    )]
+    ckpt_seed_df = episode_df[
+        (
+            (episode_df["Checkpoint"] == ckpt)
+            & (episode_df["Seed"] == seed)
+            & (episode_df["Planning Horizon"] == planning_horizon)
+            & (episode_df["Child Nodes"] == child_nodes)
+            & (step_df["Value Bootstrap"] == value_bootstrap)
+        )
+    ]
     if ckpt_seed_df.empty or ckpt_seed_df.shape[0] < num_episodes:
         return False
-    ckpt_seed_df = step_df[(
-        (step_df["Checkpoint"] == ckpt) &
-        (step_df["Seed"] == seed) &
-        (step_df["Planning Horizon"] == planning_horizon) &
-        (step_df["Child Nodes"] == child_nodes) &
-        (step_df["Value Bootstrap"] == value_bootstrap)
-    )]
+    ckpt_seed_df = step_df[
+        (
+            (step_df["Checkpoint"] == ckpt)
+            & (step_df["Seed"] == seed)
+            & (step_df["Planning Horizon"] == planning_horizon)
+            & (step_df["Child Nodes"] == child_nodes)
+            & (step_df["Value Bootstrap"] == value_bootstrap)
+        )
+    ]
     if ckpt_seed_df.empty or ckpt_seed_df["Episode Index"].unique().shape[0] < num_episodes:
         return False
     return True
+
 
 def task_dict_to_str(task: Union[Dict[str, float], str]) -> str:
     if task == "none":
         return task
     return "_".join(str(value) for value in task.values())
+
 
 if __name__ == "__main__":
     # TODO: get values from cmd line args
@@ -145,6 +152,21 @@ if __name__ == "__main__":
             for ckpt_file, (ckpt_num, ckpt_seed) in zip(ckpt_files, ckpt_nums_seeds):
                 ckpt_data.append((ckpt_file, ckpt_num, ckpt_seed, "manual"))
 
+        # load the first ckpt config to get the first algo name and env name
+        ckpt_cfg = OmegaConf.load(ckpt_data[0][0].parent.parent.parent / ".hydra" / "config.yaml")
+        # configure and make output folder
+        output_folder = cfg.get("output_folder", "./tree_search_eval")
+        output_folder = Path(output_folder) / ckpt_cfg.algo.name / ckpt_cfg.env.id
+        os.makedirs(output_folder, exist_ok=True)
+        cfg.output_folder = output_folder.as_posix()
+        # set df path variables
+        baseline_df_path = output_folder / "baseline_ep_data.pkl"
+        ep_df_path = output_folder / "episode_data.pkl"
+        step_df_path = output_folder / "step_data.pkl"
+        # set up folder to write configs to
+        config_output = output_folder / "configs"
+        os.makedirs(config_output, exist_ok=True)
+
         ### ITERATE OVER CKPT_DATA and run eval
         for (ckpt_file, ckpt_num, seed, selection) in ckpt_data:
             # make sure ckpt exists
@@ -154,17 +176,6 @@ if __name__ == "__main__":
 
             # Load the checkpoint configuration
             ckpt_cfg = OmegaConf.load(ckpt_file.parent.parent.parent / ".hydra" / "config.yaml")
-
-            # configure and make output folder
-            output_folder = cfg.get("output_folder", "./tree_search_eval")
-            output_folder = Path(output_folder) / ckpt_cfg.algo.name / ckpt_cfg.env.id
-            os.makedirs(output_folder, exist_ok=True)
-            cfg.output_folder = output_folder.as_posix()
-
-            # set df path variables
-            baseline_df_path = output_folder / "baseline_ep_data.pkl"
-            ep_df_path = output_folder / "episode_data.pkl"
-            step_df_path = output_folder / "step_data.pkl"
 
             with open_dict(cfg):
                 cfg.checkpoint_path = ckpt_file.as_posix()
@@ -237,7 +248,10 @@ if __name__ == "__main__":
                     # set vars in config
                     ckpt_cfg.planning_horizon = planning_horizon
                     ckpt_cfg.max_child_nodes = max_child_nodes
-                    run_name = output_folder / f"evaluation_ckpt_{ckpt_num}_seed_{seed}_ph_{planning_horizon}_nodes_{max_child_nodes}"
+                    run_name = (
+                        output_folder
+                        / f"evaluation_ckpt_{ckpt_num}_seed_{seed}_ph_{planning_horizon}_nodes_{max_child_nodes}"
+                    )
                     ckpt_cfg.run_name = run_name.as_posix()
                     ckpt_cfg.task_str = task_dict_to_str(cfg.task)
 
@@ -246,22 +260,26 @@ if __name__ == "__main__":
                         existing_bdf,
                         existing_edf,
                         existing_sdf,
-                        ckpt_num, seed,
+                        ckpt_num,
+                        seed,
                         planning_horizon,
                         max_child_nodes,
                         cfg.num_episodes,
                         cfg.value_bootstrap,
-                        ckpt_cfg.task_str
+                        ckpt_cfg.task_str,
                     ):
                         run_baseline = False
                         continue
-                    print(f"Running Tree Search for planning horizon {planning_horizon} and child nodes {max_child_nodes}.")
+                    print(
+                        f"Running Tree Search for planning horizon {planning_horizon} and child nodes {max_child_nodes}."
+                    )
 
                     # write final config to output folder
-                    config_output = output_folder / "configs"
-                    os.makedirs(config_output, exist_ok=True)
-                    config_output = config_output / f"config_ckpt_{ckpt_num}_seed_{seed}_horizon_{planning_horizon}_nodes_{max_child_nodes}.yaml"
-                    with open(config_output, "w") as file:  # pylint: disable=W1514
+                    config_output_file = (
+                        config_output
+                        / f"config_ckpt_{ckpt_num}_seed_{seed}_horizon_{planning_horizon}_nodes_{max_child_nodes}.yaml"
+                    )
+                    with open(config_output_file, "w") as file:  # pylint: disable=W1514
                         yaml.dump(ckpt_cfg, file)
 
                     task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
