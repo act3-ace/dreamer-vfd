@@ -153,16 +153,18 @@ if __name__ == "__main__":
                 ckpt_data.append((ckpt_file, ckpt_num, ckpt_seed, "manual"))
 
         # load the first ckpt config to get the first algo name and env name
-        ckpt_cfg = OmegaConf.load(ckpt_data[0][0].parent.parent.parent / ".hydra" / "config.yaml")
+        ckpt_file = ckpt_data[0][0]
+        ckpt_file = Path(ckpt_file.as_posix().replace("/opt/home", "/data/petabyte"))
+        ckpt_cfg = OmegaConf.load(ckpt_file.parent.parent.parent / ".hydra" / "config.yaml")
         # configure and make output folder
         output_folder = cfg.get("output_folder", "./tree_search_eval")
         output_folder = Path(output_folder) / ckpt_cfg.algo.name / ckpt_cfg.env.id
         os.makedirs(output_folder, exist_ok=True)
         cfg.output_folder = output_folder.as_posix()
         # set df path variables
-        baseline_df_path = output_folder / "baseline_ep_data.pkl"
-        ep_df_path = output_folder / "episode_data.pkl"
-        step_df_path = output_folder / "step_data.pkl"
+        baseline_df_path = output_folder / "baseline_ep_data_new.pkl"
+        ep_df_path = output_folder / "episode_data_new.pkl"
+        step_df_path = output_folder / "step_data_new.pkl"
         # set up folder to write configs to
         config_output = output_folder / "configs"
         os.makedirs(config_output, exist_ok=True)
