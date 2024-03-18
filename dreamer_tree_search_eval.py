@@ -67,7 +67,7 @@ def skip(
             & (episode_df["Seed"] == seed)
             & (episode_df["Planning Horizon"] == planning_horizon)
             & (episode_df["Child Nodes"] == child_nodes)
-            & (step_df["Value Bootstrap"] == value_bootstrap)
+            & (episode_df["Value Bootstrap"] == value_bootstrap)
         )
     ]
     if ckpt_seed_df.empty or ckpt_seed_df.shape[0] < num_episodes:
