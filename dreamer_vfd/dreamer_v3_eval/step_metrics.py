@@ -314,7 +314,7 @@ class ImaginationAccuracy(StepMetric):
         # bootstrap last reward with value if task is none
 
         ### get step to sample at
-        end_range = self.len - self.horizon
+        end_range = self.len - 1 - self.horizon
         start_step = randint(1, end_range if end_range > 0 else 1)
         if end_range > 0:
             self.imagined_indices = list(range(start_step - 1, start_step + self.horizon))
