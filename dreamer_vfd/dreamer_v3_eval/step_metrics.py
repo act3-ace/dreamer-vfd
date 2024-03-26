@@ -284,12 +284,10 @@ class ImaginationAccuracy(StepMetric):
         # increment len
         self.len += 1
         ### Add the real rewards from the env
-        # rewards will contain rew1, rew2, ..., rew_n-1
-        if not done:
-            for rew in self.rewards:
-                # get components from info, if 'original_reward' not in info, use the reward arg
-                # assumes all components WILL BE in info and only 'original_reward' may not
-                self.rewards[rew].append(info.get(rew, reward))
+        for rew in self.rewards:
+            # get components from info, if 'original_reward' not in info, use the reward arg
+            # assumes all components WILL BE in info and only 'original_reward' may not
+            self.rewards[rew].append(info.get(rew, reward))
 
         ### Add the actual actions, recurrent state and stochastic state taken in the environment
         # only add them after the first step. The reward we are getting is one
@@ -331,7 +329,7 @@ class ImaginationAccuracy(StepMetric):
         latent_states = []
 
         ### imagination rollout (first index is posterior, not prior)
-        for i, imag_indx in enumerate(self.imagined_indices):
+        for imag_indx in self.imagined_indices:
             latent_states.append(latent_state)
             # calculate continue
             cont_dist = Independent(Bernoulli(logits=self.world_model.continue_model(latent_state)), 1)
@@ -539,17 +537,48 @@ class ObservationAccuracy(StepMetric):
         self.len += 1
 
         ### Add the actual actions, recurrent state and stochastic state taken in the environment
-        for k in obs:
+        next_obs = kwargs.get("next_obs", None)
+        for k in next_obs:
             if k not in self.observations:
-                self.observations[k] = [obs[k]]
+                self.observations[k] = [next_obs[k]]
             else:
-                self.observations[k].append(obs[k])
-        self.recurrent_states.append(player.recurrent_state)
-        self.stochastic_states.append(player.stochastic_state)
+                self.observations[k].append(next_obs[k])
+        if self.len > 1:
+            self.recurrent_states.append(player.recurrent_state)
+            self.stochastic_states.append(player.stochastic_state)
 
         ### Add reward model and critic if either is none
         if self.world_model is None:
             self.world_model = models["world_model"]
+
+        if done:
+            # preprocess the final observation
+            preprocessed_obs = {}
+            for k, v in next_obs.items():
+                if k in self.cfg.cnn_keys.encoder:
+                    preprocessed_obs[k] = v[None, ...].to(device) / 255
+                elif k in self.cfg.mlp_keys.encoder:
+                    preprocessed_obs[k] = v[None, ...].to(device)
+            # get the embedded obs, from the encoder
+            embedded_obs = models["world_model"].encoder(preprocessed_obs)
+            device = embedded_obs.device
+            recurrent_state = player.recurrent_state.to(embedded_obs)
+            posterior = player.stochastic_state.to(embedded_obs)
+            ### calculate the new recurrent_state and posterior
+            recurrent_state = player.rssm.recurrent_model(
+                torch.cat((posterior, torch.from_numpy(actions).to(device)), -1),
+                recurrent_state,
+            )
+            # set the stochastic state and change shape
+            stoch_logits, _ = player.rssm._representation(recurrent_state, embedded_obs)  # pylint: disable=W0212
+            posterior = compute_stochastic_state(
+                stoch_logits,
+                discrete=player.rssm.discrete,
+                sample=False,
+                validate_args=player.rssm.distribution_cfg.validate_args,
+            )
+            self.recurrent_states.append(recurrent_state)
+            self.stochastic_states.append(posterior)
 
     def get_results(self):
         # init vars
