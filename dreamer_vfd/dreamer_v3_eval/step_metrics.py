@@ -7,6 +7,7 @@ from typing import List, Union, Dict
 import torch
 from torch.distributions import Independent, Bernoulli
 import numpy as np
+from sheeprl.utils.utils import symexp
 from sheeprl.utils.distribution import TwoHotEncodingDistribution
 from sheeprl.algos.dreamer_v2.utils import compute_stochastic_state
 
@@ -270,7 +271,6 @@ class ImaginationAccuracy(StepMetric):
         self.stochastic_states = []
         self.recurrent_states = []
         self.actions = []
-        self.is_first = True
         self.len = 0
         self.imagined_indices = []
         self.continues = []
@@ -284,16 +284,19 @@ class ImaginationAccuracy(StepMetric):
         # increment len
         self.len += 1
         ### Add the real rewards from the env
-        for rew in self.rewards:
-            # get components from info, if 'original_reward' not in info, use the reward arg
-            # assumes all components WILL BE in info and only 'original_reward' may not
-            self.rewards[rew].append(info.get(rew, reward))
+        # rewards will contain rew1, rew2, ..., rew_n-1
+        if not done:
+            for rew in self.rewards:
+                # get components from info, if 'original_reward' not in info, use the reward arg
+                # assumes all components WILL BE in info and only 'original_reward' may not
+                self.rewards[rew].append(info.get(rew, reward))
 
         ### Add the actual actions, recurrent state and stochastic state taken in the environment
-        # only add them after the first step. The observation and reward we are getting is one
+        # only add them after the first step. The reward we are getting is one
         # step AHEAD of the action and latent state. This means we should calculate the latent
         # state for the last step here, but it is unnecessary since the earliest sample we will
         # get from here is self.horizon before the last step
+        # we will have a1 h1 z1, a2 h2 z2, ..., a1-n
         if self.len > 1:
             self.actions.append(actions)
             self.recurrent_states.append(player.recurrent_state)
@@ -315,19 +318,21 @@ class ImaginationAccuracy(StepMetric):
 
         ### get step to sample at
         end_range = self.len - 1 - self.horizon
-        start_step = randint(1, end_range if end_range > 0 else 1)
-        if end_range > 0:
-            self.imagined_indices = list(range(start_step - 1, start_step + self.horizon))
+        start_step = randint(0, end_range if end_range >= 0 else 0)
+        if end_range >= 0:
+            self.imagined_indices = list(range(start_step, start_step + self.horizon))
         else:
-            self.imagined_indices = list(range(start_step - 1, start_step + self.len))
+            self.imagined_indices = list(range(start_step, self.len))
 
         # init vars
         rec_state = self.recurrent_states[start_step]
         stoch_state = self.stochastic_states[start_step]
         latent_state = torch.cat((stoch_state, rec_state), -1)
+        latent_states = []
 
         ### imagination rollout (first index is posterior, not prior)
         for i, imag_indx in enumerate(self.imagined_indices):
+            latent_states.append(latent_state)
             # calculate continue
             cont_dist = Independent(Bernoulli(logits=self.world_model.continue_model(latent_state)), 1)
             self.continues.append(bool(cont_dist.mode))
@@ -345,7 +350,7 @@ class ImaginationAccuracy(StepMetric):
 
             # check if we predict the episode is done by the continue
             if not self.continues[-1]:
-                steps_left = self.imagined_indices[-1] - self.imagined_indices[i]
+                steps_left = self.imagined_indices[-1] - imag_indx
                 if steps_left > 0:
                     for _ in range(steps_left):
                         self.continues.append(False)
@@ -370,6 +375,16 @@ class ImaginationAccuracy(StepMetric):
             )
             latent_state = torch.cat((stoch_state, rec_state), -1)
 
+        # calculate decoded observations
+        latent_states = torch.cat(latent_states, dim=1)
+
+        # decode into observations
+        decoded_obs = self.world_model.observation_model(latent_states)
+        decoded_obs = {k: list(symexp(v).squeeze().cpu().numpy()) for k, v in decoded_obs.items()}
+        for k in decoded_obs:
+            while len(decoded_obs[k]) < len(self.imagined_indices):
+                decoded_obs[k].append(decoded_obs[k][-1])
+
         # return the predicted rewards at the imagined steps and the imagined step indices
         # the data initially goes into a dictionary, so the length must be the same as the number of
         # steps in an episode so put None for the steps where we did not imagine any data
@@ -380,8 +395,10 @@ class ImaginationAccuracy(StepMetric):
             arr = [None] * self.len
             arr[self.imagined_indices[0] : self.imagined_indices[-1] + 1] = self.predicted_rewards[rew_key]
             imagined_dict[f"{rew_key}_imagined_reward"] = arr
-        # df = pd.DataFrame(imagined_dict)
-        # df = df[df["col1", "col2", ...].notnull()] to filter out nan values for graphing
+        for obs_key in decoded_obs:
+            arr = [None] * self.len
+            arr[self.imagined_indices[0] : self.imagined_indices[-1] + 1] = decoded_obs[obs_key]
+            imagined_dict[f"{obs_key}_imagined_obs"] = arr
         return imagined_dict
 
     def reset(self):
@@ -494,4 +511,69 @@ class ImaginedTrajectoryAccuracy(StepMetric):
         self.env_states = []
         self.rewards = {k: [] for k in self.reward_names}
         self.rewards.update({"original_rewards": []})
+        self.len = 0
+
+
+class ObservationAccuracy(StepMetric):
+    """Metric to keep track of each actual reward and predicted
+    reward at each step in an episode.
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+
+        self.cfg = cfg
+        self.task = cfg.task if cfg.task != "none" else None
+
+        # init vars used for reward prediction calculations
+        self.stochastic_states = []
+        self.recurrent_states = []
+        self.observations = {}
+        self.len = 0
+        # models
+        self.world_model = None
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """Predict the component rewards from the reward model"""
+        # increment len
+        self.len += 1
+
+        ### Add the actual actions, recurrent state and stochastic state taken in the environment
+        for k in obs:
+            if k not in self.observations:
+                self.observations[k] = [obs[k]]
+            else:
+                self.observations[k].append(obs[k])
+        self.recurrent_states.append(player.recurrent_state)
+        self.stochastic_states.append(player.stochastic_state)
+
+        ### Add reward model and critic if either is none
+        if self.world_model is None:
+            self.world_model = models["world_model"]
+
+    def get_results(self):
+        # init vars
+        rec_states = torch.cat(self.recurrent_states, dim=1)
+        stoch_states = torch.cat(self.stochastic_states, dim=1)
+        latent_states = torch.cat((stoch_states, rec_states), -1)
+
+        # decode into observations
+        decoded_obs = self.world_model.observation_model(latent_states)
+        decoded_obs = {k: symexp(v).squeeze().cpu().numpy() for k, v in decoded_obs.items()}
+
+        self.observations = {k: torch.cat(v, dim=1).squeeze().cpu().numpy() for k, v in self.observations.items()}
+
+        # return the predicted rewards at the imagined steps and the imagined step indices
+        # the data initially goes into a dictionary, so the length must be the same as the number of
+        # steps in an episode so put None for the steps where we did not imagine any data
+        imagined_dict = dict()
+        for k in self.observations:
+            imagined_dict[f"real_obs_{k}"] = list(self.observations[k])
+            imagined_dict[f"decoded_obs_{k}"] = list(decoded_obs[k])
+        return imagined_dict
+
+    def reset(self):
+        self.stochastic_states = []
+        self.recurrent_states = []
+        self.observations = {}
         self.len = 0

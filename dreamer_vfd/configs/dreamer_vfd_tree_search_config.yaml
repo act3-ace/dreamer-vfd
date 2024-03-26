@@ -44,6 +44,8 @@ step_metrics:
     class: "RewardValueMetric"
   - name: "imagination_accuracy"
     class: "ImaginationAccuracy"
+  - name: "obs_acc"
+    class: "ObservationAccuracy"
 # task:
 #   blue_square: 1
 #   green_triangle: 1

@@ -4,8 +4,10 @@ import os
 import re
 import pathlib
 import importlib
-from typing import Tuple, Dict, Union
 from pathlib import Path
+from copy import deepcopy
+from datetime import datetime
+from typing import Tuple, Dict, Union
 import yaml
 
 import sheeprl
@@ -42,6 +44,16 @@ def parse_ckpt_seed(ckpt_filename: str) -> Tuple[int, int]:
     checkpoint_number = int(checkpoint_match.group(1)) if checkpoint_match else None
 
     return checkpoint_number, seed_number
+
+
+def dotdict_to_dict(dot_dict: dotdict) -> dict:
+    """
+    dotdict_to_dict Converts a sheeprl dot dict back to a normal dict
+    """
+    for k, v in dot_dict.items():
+        if isinstance(v, dotdict):
+            dot_dict[k] = dotdict_to_dict(v)
+    return dict(dot_dict)
 
 
 def skip(
@@ -117,6 +129,8 @@ if __name__ == "__main__":
         Args:
             cfg (DictConfig): Hydra config found by decorator.
         """
+        # set timestamp
+        timestamp = datetime.now().strftime("%m%d%y-%H%M%S")
         # get possible data options
         ckpt_files = cfg.checkpoint_paths
         eval_data_path = cfg.exp_eval_file
@@ -163,10 +177,6 @@ if __name__ == "__main__":
         output_folder = Path(output_folder) / ckpt_cfg.algo.name / ckpt_cfg.env.id
         os.makedirs(output_folder, exist_ok=True)
         cfg.output_folder = output_folder.as_posix()
-        # set df path variables
-        baseline_df_path = output_folder / "baseline_ep_data_new.pkl"
-        ep_df_path = output_folder / "episode_data_new.pkl"
-        step_df_path = output_folder / "step_data_new.pkl"
         # set up folder to write configs to
         config_output = output_folder / "configs"
         os.makedirs(config_output, exist_ok=True)
@@ -201,9 +211,6 @@ if __name__ == "__main__":
                 ckpt_cfg.ckpt_num = int(ckpt_num)
                 ckpt_cfg.last_ckpt = selection == "last_ckpt"
                 ckpt_cfg.selection = selection
-                ckpt_cfg.baseline_df_path = baseline_df_path.as_posix()
-                ckpt_cfg.episode_df_path = ep_df_path.as_posix()
-                ckpt_cfg.step_df_path = step_df_path.as_posix()
 
             # Check the validity of the configuration and run the evaluation
             check_configs_evaluation(ckpt_cfg)
@@ -225,31 +232,12 @@ if __name__ == "__main__":
             # Load the checkpoint
             state = fabric.load(ckpt_cfg.checkpoint_path)
 
-            # load df and get ckpt/seed version of it to see if data exists in horizon/node loop
-            baseline_dataframes = []
-            episode_dataframes = []
-            step_dataframes = []
-            if baseline_df_path.exists():
-                existing_bdf = pd.read_pickle(baseline_df_path)
-                baseline_dataframes.append(existing_bdf)
-            else:
-                existing_bdf = pd.DataFrame()
-            if ep_df_path.exists():
-                existing_edf = pd.read_pickle(ep_df_path)
-                episode_dataframes.append(existing_edf)
-            else:
-                existing_edf = pd.DataFrame()
-            if step_df_path.exists():
-                existing_sdf = pd.read_pickle(step_df_path)
-                step_dataframes.append(existing_sdf)
-            else:
-                existing_sdf = pd.DataFrame()
-
             # iterate over what is in horizon_node_dict
             run_baseline = True
             for planning_horizon in cfg.horizon_node_dict:
                 for max_child_nodes in cfg.horizon_node_dict[planning_horizon]:
                     # set vars in config
+                    ckpt_cfg.timestamp = timestamp
                     ckpt_cfg.planning_horizon = planning_horizon
                     ckpt_cfg.max_child_nodes = max_child_nodes
                     run_name = (
@@ -258,6 +246,43 @@ if __name__ == "__main__":
                     )
                     ckpt_cfg.run_name = run_name.as_posix()
                     ckpt_cfg.task_str = task_dict_to_str(cfg.task)
+
+                    # set up df paths
+                    os.makedirs(output_folder / "dfs", exist_ok=True)
+                    baseline_df_path = output_folder / "dfs" / "baseline_df.pkl"
+                    ep_df_path = (
+                        output_folder
+                        / "dfs"
+                        / f"edf_vb_{cfg.value_bootstrap}_hor_{planning_horizon}_nodes_{max_child_nodes}_task_{ckpt_cfg.task_str}.pkl"
+                    )
+                    step_df_path = (
+                        output_folder
+                        / "dfs"
+                        / f"sdf_vb_{cfg.value_bootstrap}_hor_{planning_horizon}_nodes_{max_child_nodes}_task_{ckpt_cfg.task_str}.pkl"
+                    )
+                    ckpt_cfg.baseline_df_path = baseline_df_path.as_posix()
+                    ckpt_cfg.episode_df_path = ep_df_path.as_posix()
+                    ckpt_cfg.step_df_path = step_df_path.as_posix()
+
+                    # load df and get ckpt/seed version of it to see if data exists in horizon/node loop
+                    baseline_dataframes = []
+                    episode_dataframes = []
+                    step_dataframes = []
+                    if baseline_df_path.exists():
+                        existing_bdf = pd.read_pickle(baseline_df_path)
+                        baseline_dataframes.append(existing_bdf)
+                    else:
+                        existing_bdf = pd.DataFrame()
+                    if ep_df_path.exists():
+                        existing_edf = pd.read_pickle(ep_df_path)
+                        episode_dataframes.append(existing_edf)
+                    else:
+                        existing_edf = pd.DataFrame()
+                    if step_df_path.exists():
+                        existing_sdf = pd.read_pickle(step_df_path)
+                        step_dataframes.append(existing_sdf)
+                    else:
+                        existing_sdf = pd.DataFrame()
 
                     # see if we have this data
                     if skip(
@@ -281,10 +306,11 @@ if __name__ == "__main__":
                     # write final config to output folder
                     config_output_file = (
                         config_output
-                        / f"config_ckpt_{ckpt_num}_seed_{seed}_horizon_{planning_horizon}_nodes_{max_child_nodes}.yaml"
+                        / f"config_vb_{cfg.value_bootstrap}_hor_{planning_horizon}_nodes_{max_child_nodes}_task_{ckpt_cfg.task_str}.yaml"
                     )
                     with open(config_output_file, "w") as file:  # pylint: disable=W1514
-                        yaml.dump(ckpt_cfg, file)
+                        dict_config = dotdict_to_dict(deepcopy(ckpt_cfg))
+                        yaml.dump(dict_config, file)
 
                     task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
                     command = task.__dict__["evaluate"]

@@ -23,7 +23,13 @@ from dreamer_vfd.dreamer_v3_eval.metrics import (
     PredictionAccuracy,
     VisualizeImagination,
 )
-from dreamer_vfd.dreamer_v3_eval.step_metrics import StepMetric, RewardValueMetric, ImaginationAccuracy, ImaginedTrajectoryAccuracy
+from dreamer_vfd.dreamer_v3_eval.step_metrics import (
+    StepMetric,
+    RewardValueMetric,
+    ImaginationAccuracy,
+    ImaginedTrajectoryAccuracy,
+    ObservationAccuracy,
+)
 
 
 if TYPE_CHECKING:
@@ -149,6 +155,7 @@ def test(
 
     # set up data collection
     eval_data = {
+        "Timestamp": [cfg.timestamp] * num_eps,
         "Experiment": [cfg.exp_name] * num_eps,
         "Environment": [cfg.env.id] * num_eps,
         "Seed": [cfg.seed] * num_eps,
@@ -297,6 +304,7 @@ def tree_search_test(
 
     # set up data collection
     episode_data = {
+        "Timestamp": [cfg.timestamp] * num_eps,
         "Experiment": [cfg.exp_name] * num_eps,
         "Environment": [cfg.env.id] * num_eps,
         "Seed": [cfg.seed] * num_eps,
@@ -315,7 +323,15 @@ def tree_search_test(
     step_data = {"Episode Index": [], "Episode Step": [], "Action Times": []}
 
     # create the env
-    env: gym.Env = make_env(cfg, env_seed, 0, os.path.join(cfg.output_folder, f"evaluation_ckpt_{cfg.ckpt_num}_seed_{cfg.seed}_ph_{cfg.planning_horizon}_nodes_{cfg.max_child_nodes}"))()
+    env: gym.Env = make_env(
+        cfg,
+        env_seed,
+        0,
+        os.path.join(
+            cfg.output_folder,
+            f"evaluation_ckpt_{cfg.ckpt_num}_seed_{cfg.seed}_ph_{cfg.planning_horizon}_nodes_{cfg.max_child_nodes}",
+        ),
+    )()
     # do initial reset with the env seed
     next_obs = env.reset(seed=env_seed)[0]
     # do some one time var init
@@ -378,16 +394,7 @@ def tree_search_test(
             # process metrics each step
             for metric in episode_metrics + step_metrics:
                 metric.process(
-                    fabric,
-                    models,
-                    player,
-                    env,
-                    preprocessed_obs,
-                    actions,
-                    reward,
-                    done,
-                    info,
-                    next_obs=next_obs
+                    fabric, models, player, env, preprocessed_obs, actions, reward, done, info, next_obs=next_obs
                 )
 
         # record episode steps metric
@@ -410,19 +417,22 @@ def tree_search_test(
 
     # add data to step_data
     step_data_length = len(step_data["Episode Index"])
-    step_data.update({
-        "Experiment": [cfg.exp_name] * step_data_length,
-        "Environment": [cfg.env.id] * step_data_length,
-        "Seed": [cfg.seed] * step_data_length,
-        "Checkpoint": [cfg.ckpt_num] * step_data_length,
-        "Checkpoint Path": [cfg.checkpoint_path] * step_data_length,
-        "Last Checkpoint": [cfg.last_ckpt] * step_data_length,
-        "Planning Horizon": [cfg.planning_horizon] * step_data_length,
-        "Child Nodes": [cfg.max_child_nodes] * step_data_length,
-        "Checkpoint Selection": [cfg.selection] * step_data_length,
-        "Value Bootstrap": [cfg.value_bootstrap] * step_data_length,
-        "Task": [cfg.task_str] * step_data_length,
-    })
+    step_data.update(
+        {
+            "Timestamp": [cfg.timestamp] * step_data_length,
+            "Experiment": [cfg.exp_name] * step_data_length,
+            "Environment": [cfg.env.id] * step_data_length,
+            "Seed": [cfg.seed] * step_data_length,
+            "Checkpoint": [cfg.ckpt_num] * step_data_length,
+            "Checkpoint Path": [cfg.checkpoint_path] * step_data_length,
+            "Last Checkpoint": [cfg.last_ckpt] * step_data_length,
+            "Planning Horizon": [cfg.planning_horizon] * step_data_length,
+            "Child Nodes": [cfg.max_child_nodes] * step_data_length,
+            "Checkpoint Selection": [cfg.selection] * step_data_length,
+            "Value Bootstrap": [cfg.value_bootstrap] * step_data_length,
+            "Task": [cfg.task_str] * step_data_length,
+        }
+    )
 
     # create checkpoint dataframe
     episode_dataframe = pd.DataFrame(episode_data)
