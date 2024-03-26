@@ -556,9 +556,9 @@ class ObservationAccuracy(StepMetric):
             preprocessed_obs = {}
             for k, v in next_obs.items():
                 if k in self.cfg.cnn_keys.encoder:
-                    preprocessed_obs[k] = v[None, ...].to(device) / 255
+                    preprocessed_obs[k] = v[None, ...].to(models["world_model"].encoder.device) / 255
                 elif k in self.cfg.mlp_keys.encoder:
-                    preprocessed_obs[k] = v[None, ...].to(device)
+                    preprocessed_obs[k] = v[None, ...].to(models["world_model"].encoder.device)
             # get the embedded obs, from the encoder
             embedded_obs = models["world_model"].encoder(preprocessed_obs)
             device = embedded_obs.device
@@ -578,7 +578,7 @@ class ObservationAccuracy(StepMetric):
                 validate_args=player.rssm.distribution_cfg.validate_args,
             )
             self.recurrent_states.append(recurrent_state)
-            self.stochastic_states.append(posterior)
+            self.stochastic_states.append(posterior.view(1, 1, -1))
 
     def get_results(self):
         # init vars
@@ -590,7 +590,7 @@ class ObservationAccuracy(StepMetric):
         decoded_obs = self.world_model.observation_model(latent_states)
         decoded_obs = {k: symexp(v).squeeze().cpu().numpy() for k, v in decoded_obs.items()}
 
-        self.observations = {k: torch.cat(v, dim=1).squeeze().cpu().numpy() for k, v in self.observations.items()}
+        self.observations = {k: torch.cat(v, dim=0).cpu().numpy() for k, v in self.observations.items()}
 
         # return the predicted rewards at the imagined steps and the imagined step indices
         # the data initially goes into a dictionary, so the length must be the same as the number of
