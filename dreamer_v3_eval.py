@@ -13,6 +13,7 @@ import pathlib
 from pathlib import Path
 import importlib
 import sheeprl  # pylint: disable=W0406
+
 # import argparse
 
 
@@ -23,7 +24,7 @@ import sheeprl  # pylint: disable=W0406
 #     config_args = parser.parse_args()
 #     return config_args
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     # # read config path and name from command line
     # args = parse_args()
     # config_path = args.config_path
@@ -53,33 +54,50 @@ if __name__ == '__main__':
             cfg (DictConfig): Hydra config found by decorator.
         """
         exp_path = Path(cfg.experiment_path)
-        assert os.path.exists(exp_path), f"The experiment path {exp_path} doesn't exist."
+        assert os.path.exists(
+            exp_path
+        ), f"The experiment path {exp_path} doesn't exist."
         print(f"Finding seeds for experiment: {exp_path.name}")
         seed_paths = get_seed_paths(exp_path)
-        print(f"Found seeds: {[seed_path.name for seed_path in seed_paths]}\nFinding checkpoints.")
+        print(
+            f"Found seeds: {[seed_path.name for seed_path in seed_paths]}\nFinding checkpoints."
+        )
         ckpt_data = get_checkpoint_data(seed_paths)
         dataframes = []
 
         output_path = cfg.get("output_path", "./test_data.pkl")
-        if os.path.exists(output_path) and not cfg.get('rerun', False):
+        if os.path.exists(output_path) and not cfg.get("rerun", False):
             # load eval data
             eval_dataframe = pd.read_pickle(output_path)
             # add current data to dataframes list so it will be concatenated to new data
             dataframes.append(eval_dataframe)
             # get only rows with current exp name
-            eval_dataframe = eval_dataframe.loc[eval_dataframe['Experiment'] == exp_path.name]
+            eval_dataframe = eval_dataframe.loc[
+                eval_dataframe["Experiment"] == exp_path.name
+            ]
             # if the current exp name is not in past evals, skip looking
             if not eval_dataframe.empty:
                 # form ckpt_data tuples
-                ckpt_data_columns = ['Seed', 'Checkpoint', 'Checkpoint Path', 'Last Checkpoint']
-                past_eval_data = set(eval_dataframe[ckpt_data_columns].itertuples(index=False, name=None))
+                ckpt_data_columns = [
+                    "Seed",
+                    "Checkpoint",
+                    "Checkpoint Path",
+                    "Last Checkpoint",
+                ]
+                past_eval_data = set(
+                    eval_dataframe[ckpt_data_columns].itertuples(index=False, name=None)
+                )
                 # remove seeds and ckpts already ran
                 ckpt_data = sorted(list(set(ckpt_data).difference(past_eval_data)))
 
         if cfg.get("all_checkpoints", True):
-            print("The 'all_checkpoints' flag is True, so every checkpoint will be run.")
+            print(
+                "The 'all_checkpoints' flag is True, so every checkpoint will be run."
+            )
         else:
-            print("The 'all_checkpoints' flag is False, so only the last checkpoint will be run.")
+            print(
+                "The 'all_checkpoints' flag is False, so only the last checkpoint will be run."
+            )
 
         for _, ckpt in enumerate(ckpt_data):
             # if we only want the last checkpoint, skip if it isn't last one
@@ -88,7 +106,9 @@ if __name__ == '__main__':
 
             # Load the checkpoint configuration
             checkpoint_path = ckpt[2]
-            ckpt_cfg = OmegaConf.load(checkpoint_path.parent.parent.parent / ".hydra" / "config.yaml")
+            ckpt_cfg = OmegaConf.load(
+                checkpoint_path.parent.parent.parent / ".hydra" / "config.yaml"
+            )
 
             with open_dict(cfg):
                 cfg.checkpoint_path = checkpoint_path
@@ -118,15 +138,30 @@ if __name__ == '__main__':
                 ckpt_cfg.ckpt_num = ckpt[1]
                 ckpt_cfg.last_ckpt = ckpt[3]
 
+                # ckpt_cfg.algo.player.action_strategy = {
+                #     "class_name": "GreedyImaginationActionStrategy",
+                #     "config": {
+                #         "recurrent_state_size": "${algo.world_model.recurrent_model.recurrent_state_size}",
+                #         "stochastic_size": "${algo.world_model.stochastic_size}",
+                #         "discrete_size": "${algo.world_model.discrete_size}",
+                #     },
+                # }
+
             # Check the validity of the configuration and run the evaluation
             check_configs_evaluation(ckpt_cfg)
 
-            ckpt_cfg = dotdict(OmegaConf.to_container(ckpt_cfg, resolve=True, throw_on_missing=True))
+            ckpt_cfg = dotdict(
+                OmegaConf.to_container(ckpt_cfg, resolve=True, throw_on_missing=True)
+            )
 
             # TODO: change the number of devices when FSDP will be supported
             accelerator = ckpt_cfg.fabric.get("accelerator", "auto")
             fabric: Fabric = hydra.utils.instantiate(
-                ckpt_cfg.fabric, accelerator=accelerator, devices=1, num_nodes=1, _convert_="all"
+                ckpt_cfg.fabric,
+                accelerator=accelerator,
+                devices=1,
+                num_nodes=1,
+                _convert_="all",
             )
             # set the seed for the trial
             fabric.seed_everything(cfg.env_seed)
@@ -135,7 +170,7 @@ if __name__ == '__main__':
             state = fabric.load(ckpt_cfg.checkpoint_path)
 
             task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
-            command = task.__dict__['evaluate']
+            command = task.__dict__["evaluate"]
             checkpoint_dataframe = fabric.launch(command, ckpt_cfg, state)
             dataframes.append(checkpoint_dataframe)
 
@@ -143,4 +178,4 @@ if __name__ == '__main__':
             dataframe.to_pickle(output_path)
 
     # Call high level evaluation function
-    evaluation() # pylint: disable=E1120
+    evaluation()  # pylint: disable=E1120
