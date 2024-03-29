@@ -67,10 +67,13 @@ def skip(
     num_episodes: int,
     value_bootstrap: bool,
     task: str,
+    exp_name: str,
 ) -> bool:
     if baseline_df.empty or episode_df.empty or step_df.empty:
         return False
-    ckpt_seed_df = baseline_df[(baseline_df["Checkpoint"] == ckpt) & (baseline_df["Seed"] == seed)]
+    ckpt_seed_df = baseline_df[
+        (baseline_df["Checkpoint"] == ckpt) & (baseline_df["Seed"] == seed) & (baseline_df["Experiment"] == exp_name)
+    ]
     if ckpt_seed_df.empty or ckpt_seed_df.shape[0] < num_episodes:
         return False
     ckpt_seed_df = episode_df[
@@ -81,6 +84,7 @@ def skip(
             & (episode_df["Child Nodes"] == child_nodes)
             & (episode_df["Value Bootstrap"] == value_bootstrap)
             & (episode_df["Task"] == task)
+            & (episode_df["Experiment"] == exp_name)
         )
     ]
     if ckpt_seed_df.empty or ckpt_seed_df.shape[0] < num_episodes:
@@ -93,6 +97,7 @@ def skip(
             & (step_df["Child Nodes"] == child_nodes)
             & (step_df["Value Bootstrap"] == value_bootstrap)
             & (step_df["Task"] == task)
+            & (step_df["Experiment"] == exp_name)
         )
     ]
     if ckpt_seed_df.empty or ckpt_seed_df["Episode Index"].unique().shape[0] < num_episodes:
@@ -170,6 +175,7 @@ if __name__ == "__main__":
 
         # load the first ckpt config to get the first algo name and env name
         ckpt_file = ckpt_data[0][0]
+        ckpt_file = Path(ckpt_file.as_posix().replace("/opt/project/logs/runs", "/data/petabyte/dreamer_vfd"))
         ckpt_file = Path(ckpt_file.as_posix().replace("/opt/home", "/data/petabyte"))
         ckpt_cfg = OmegaConf.load(ckpt_file.parent.parent.parent / ".hydra" / "config.yaml")
         # configure and make output folder
@@ -186,6 +192,7 @@ if __name__ == "__main__":
             # make sure ckpt exists
             # replace /opt/home with /data/petabyte
             ckpt_file = Path(ckpt_file.as_posix().replace("/opt/home", "/data/petabyte"))
+            ckpt_file = Path(ckpt_file.as_posix().replace("/opt/project/logs/runs", "/data/petabyte/dreamer_vfd"))
             assert os.path.exists(ckpt_file), f"Checkpoint {ckpt_file}, does not exist."
 
             # Load the checkpoint configuration
@@ -296,6 +303,7 @@ if __name__ == "__main__":
                         cfg.num_episodes,
                         cfg.value_bootstrap,
                         ckpt_cfg.task_str,
+                        ckpt_cfg.exp_name,
                     ):
                         run_baseline = False
                         continue
