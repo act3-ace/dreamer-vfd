@@ -6,20 +6,21 @@ defaults:
   - _self_
 
 # Experiment
-exp_name: "ds_8_ss_8_bs_32_sl_32_te_5"
+exp_name: "ds32_ss32_bs16_sl64_te4_mse_decoder"
 run_name: ${exp_name}/seed_${seed}
 seed: 5
-per_rank_batch_size: 32
-per_rank_sequence_length: 32
+per_rank_batch_size: 16
+per_rank_sequence_length: 64
 total_steps: 1000000
 mlp_keys:
   encoder:
     - obs
+# mlp_decoder_dist: mse
 
 # Fabric
 fabric:
   accelerator: "gpu"
-  devices: "auto"
+  devices: 1
 
 # Environment
 env:
@@ -27,23 +28,23 @@ env:
 
 # Checkpoint
 checkpoint:
-  every: 5000
+  every: 10000
 
 # Buffer
 buffer:
-  size: 100000
+  size: 1000000
   checkpoint: True
   memmap: True
 
 # Algorithm
 algo:
-  learning_starts: 10000
-  train_every: 5
+  learning_starts: 2000
+  train_every: 4
   dense_units: 256
   mlp_layers: 2
   world_model:
-    discrete_size: 8
-    stochastic_size: 8
+    discrete_size: 32
+    stochastic_size: 32
     encoder:
       cnn_channels_multiplier: 32
     recurrent_model:
@@ -67,4 +68,4 @@ algo:
 
 # Metric
 metric:
-  log_every: 500
+  log_every: 1000

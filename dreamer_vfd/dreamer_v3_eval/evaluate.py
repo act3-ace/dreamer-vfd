@@ -12,7 +12,9 @@ from dreamer_vfd.dreamer_v3_eval.utils import test, tree_search_test
 import dreamer_vfd.algo.action_strategies as action_strategies
 
 
-def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any], tree_search: bool = False, run_baseline: bool = True):
+def evaluate(
+    fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any], tree_search: bool = False, run_baseline: bool = True
+):
     # dynamic imports for algorithm used in experiment
     algorithm_name = cfg.algo.name
     if algorithm_name == "dreamer_vfd":
@@ -25,14 +27,14 @@ def evaluate(fabric: Fabric, cfg: Dict[str, Any], state: Dict[str, Any], tree_se
                 "Tree search eval for Dreamer V3 has not been implemented. A new PlayerDV3 class must be implemented that accounts for the action strategy."
             )
 
-    log_dir = os.path.join(Path(cfg.output_folder), "evaluation")
+    log_dir = Path(cfg.get("output_folder", cfg.get("experiment_path", None))) / "evaluation"
 
     env = make_env(
         cfg,
         cfg.env_seed,
         0,
-        log_dir,
-        os.path.join(cfg.output_folder, f"evaluation_ckpt_{cfg.ckpt_num}_seed_{cfg.seed}_ph_{cfg.planning_horizon}_nodes_{cfg.max_child_nodes}"),
+        log_dir.as_posix(),
+        os.path.join(f"seed_{cfg.seed}", f"ckpt_{cfg.ckpt_num}"),
         vector_env_idx=0,
     )()
     observation_space = env.observation_space

@@ -142,12 +142,21 @@ def train(
     po = {
         k: MSEDistribution(reconstructed_obs[k], dims=len(reconstructed_obs[k].shape[2:])) for k in cfg.cnn_keys.decoder
     }
-    po.update(
-        {
-            k: SymlogDistribution(reconstructed_obs[k], dims=len(reconstructed_obs[k].shape[2:]))
-            for k in cfg.mlp_keys.decoder
-        }
-    )
+    dec_mlp_dist = cfg.get("mlp_decoder_dist", "symlog")
+    if dec_mlp_dist == "mse":
+        po.update(
+            {
+                k: MSEDistribution(reconstructed_obs[k], dims=len(reconstructed_obs[k].shape[2:]))
+                for k in cfg.mlp_keys.decoder
+            }
+        )
+    else:
+        po.update(
+            {
+                k: SymlogDistribution(reconstructed_obs[k], dims=len(reconstructed_obs[k].shape[2:]))
+                for k in cfg.mlp_keys.decoder
+            }
+        )
 
     # Compute the distribution over the component rewards
     decomposed_logits = world_model.reward_model(latent_states)
