@@ -30,6 +30,34 @@
             "justMyCode": false
         },
         {
+            "name": "DV3 Scalar MO-LL",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_v3_lunar_lander",
+                "algo=dreamer_v3"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DV3 Scalar Inspection",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_v3_inspection",
+                "algo=dreamer_v3"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
             "name": "DVFD half-cheetah",
             "type": "python",
             "python": "${command:python.interpreterPath}",
@@ -67,20 +95,6 @@
             "args": [
                 "exp=dreamer_vfd_lunar_lander",
                 "algo=dreamer_vfd"
-            ],
-            "console": "integratedTerminal",
-            "justMyCode": false
-        },
-        {
-            "name": "DV3 Scalar MO-LL",
-            "type": "python",
-            "python": "${command:python.interpreterPath}",
-            "cwd": "${workspaceFolder}",
-            "request": "launch",
-            "module": "dreamer_vfd",
-            "args": [
-                "exp=dreamer_v3_lunar_lander",
-                "algo=dreamer_v3"
             ],
             "console": "integratedTerminal",
             "justMyCode": false
@@ -130,7 +144,6 @@
                 // "dreamer_v3_eval_config"
                 "dreamer_vfd_eval_config"
             ],
-
             // change experiment_path in eval config
             "console": "integratedTerminal",
             "justMyCode": false
