@@ -1,6 +1,6 @@
 include:
   - project: devsecops/cicd/pipeline
-    ref: v18.0.8
+    ref: v19.0.3
     file: main.yml
 
 variables:
