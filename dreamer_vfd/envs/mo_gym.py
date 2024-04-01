@@ -93,7 +93,7 @@ class ScalarMOGymWrapper(gym.Wrapper):
 
 
 class ScalarInspectionGymWrapper(gym.Wrapper):
-    """Wrapper for a mo-gymansium environment. Instead of return reward as a numpy array, we
+    """Wrapper for an Inspection gymnasium environment. Instead of return reward as a numpy array, we
     return the scalar reward and add the component rewards to the info dict individually.
 
     The names for the componenet rewards are specified in the component_reward_config key in
