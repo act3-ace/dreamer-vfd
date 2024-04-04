@@ -50,6 +50,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 
+
 # Install Poetry
 # TODO create method for installing in 620
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -97,25 +98,25 @@ WORKDIR ${PROJECT_DIR}
 
 RUN apt-get update && \
     apt-get install --no-install-recommends --yes \
-    wget \
-    bzip2 \
-    ca-certificates \
-    git \
-    tini \
-    bash-completion \
-    locales \
-    tmux \
-    unzip \
-    libgl1-mesa-dev \
-    libgl1-mesa-glx \
-    libglfw3 \
-    libglew-dev \
-    libosmesa6-dev \
-    software-properties-common \
-    net-tools \
-    patchelf \
-    swig \
-    pre-commit
+        wget \
+        bzip2 \
+        ca-certificates \
+        git \
+        tini \
+        bash-completion \
+        locales \
+        tmux \
+        unzip \
+        libgl1-mesa-dev \
+        libgl1-mesa-glx \
+        libglfw3 \
+        libglew-dev \
+        libosmesa6-dev \
+        software-properties-common \
+        net-tools \
+        patchelf \
+        swig \
+        pre-commit
 
 # Install Poetry
 # TODO create method for installing in 620
@@ -129,36 +130,36 @@ COPY . .
 
 RUN poetry install --with lint,test,dev,torch && \
     code-server --force \
-    --install-extension alefragnani.project-manager \
-    --install-extension bierner.markdown-preview-github-styles \
-    --install-extension DavidAnson.vscode-markdownlint \
-    --install-extension donjayamanne.python-environment-manager \
-    --install-extension eamodio.gitlens \
-    --install-extension exiasr.hadolint \
-    --install-extension foxundermoon.shell-format \
-    --install-extension GitLab.gitlab-workflow \
-    --install-extension KevinRose.vsc-python-indent \
-    --install-extension mhutchie.git-graph \
-    --install-extension ms-python.black-formatter \
-    --install-extension ms-python.isort \
-    --install-extension ms-python.mypy-type-checker \
-    --install-extension ms-python.pylint \
-    --install-extension ms-python.python \
-    --install-extension ms-vscode.test-adapter-converter \
-    --install-extension njpwerner.autodocstring \
-    --install-extension redhat.vscode-yaml \
-    --install-extension shardulm94.trailing-spaces \
-    --install-extension shd101wyy.markdown-preview-enhanced \
-    --install-extension streetsidesoftware.code-spell-checker \
-    --install-extension tamasfe.even-better-toml \
-    --install-extension yzhang.markdown-all-in-one
+        --install-extension alefragnani.project-manager \
+        --install-extension bierner.markdown-preview-github-styles \
+        --install-extension DavidAnson.vscode-markdownlint \
+        --install-extension donjayamanne.python-environment-manager \
+        --install-extension eamodio.gitlens \
+        --install-extension exiasr.hadolint \
+        --install-extension foxundermoon.shell-format \
+        --install-extension GitLab.gitlab-workflow \
+        --install-extension KevinRose.vsc-python-indent \
+        --install-extension mhutchie.git-graph \
+        --install-extension ms-python.black-formatter \
+        --install-extension ms-python.isort \
+        --install-extension ms-python.mypy-type-checker \
+        --install-extension ms-python.pylint \
+        --install-extension ms-python.python \
+        --install-extension ms-vscode.test-adapter-converter \
+        --install-extension njpwerner.autodocstring \
+        --install-extension redhat.vscode-yaml \
+        --install-extension shardulm94.trailing-spaces \
+        --install-extension shd101wyy.markdown-preview-enhanced \
+        --install-extension streetsidesoftware.code-spell-checker \
+        --install-extension tamasfe.even-better-toml \
+        --install-extension yzhang.markdown-all-in-one
 
 # set up pre-commit
+RUN curl -L -o /bin/hadolint https://github.com/hadolint/hadolint/releases/download/v2.12.0/hadolint-Linux-x86_64 && chmod +x /bin/hadolint
 RUN pre-commit install --install-hooks
 
 # launch code server
 CMD ["code-server", "/opt/project/.vscode/dev/dev-workspace.code-workspace", "--auth", "none", "--port", "8888", "--host", "0.0.0.0"]
-
 
 #########################################################################################
 # the CI/CD pipeline uses the last stage by default so set your stage for CI/CD here with FROM your_ci_cd_stage as cicd
