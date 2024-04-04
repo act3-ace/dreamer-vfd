@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "dreamer-vfd"
-version = "1.5.0"
+version = "1.6.0-beta.1"
 description = "Combining Value Function Decomposition with DreamerV3."
 authors = [
     "John McCarroll <jtm5356@rit.edu>",
@@ -57,6 +57,7 @@ black = "^24.0.0"
 line-length = 120
 
 
+
 [tool.poetry.group.test]
 optional = true
 
@@ -65,6 +66,7 @@ pytest = "^7.1.2"
 pytest-cov = "4.0.0"
 pyinstrument = "^4.3.0"
 twine = "^4.0.2"
+
 
 
 [tool.poetry.group.docs]
@@ -90,8 +92,10 @@ pymdown-extensions = "^9.5"
 inari = { version = "0.2.1", extras = ["mkdocs"], python = ">=3.9,<3.11" }
 
 
+
 [tool.poetry.group.torch.dependencies]
 torch = ">=1.13.0"
+
 
 
 [tool.poetry.group.tensor.dependencies]
@@ -99,9 +103,11 @@ tensorflow = "^2.11.0"
 tensorboard = "^2.11.0"
 
 
+
 [tool.poetry.group.dev.dependencies]
 pre-commit = "^3.0.0"
 pre-commit-hooks = "^4.5.0"
+
 
 
 [tool.poetry.group.super_mario.dependencies]
