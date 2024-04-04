@@ -30,6 +30,34 @@
             "justMyCode": false
         },
         {
+            "name": "DVFD half-cheetah",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_half_cheetah.yaml",
+                "algo=dreamer_vfd"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DVFD four rooms",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_four_rooms.yaml",
+                "algo=dreamer_vfd"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
             "name": "DVFD MO-LL",
             "type": "python",
             "python": "${command:python.interpreterPath}",
@@ -58,12 +86,29 @@
             "justMyCode": false
         },
         {
+            "name": "DVFD MO Super Mario",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_super_mario",
+                "algo=dreamer_vfd"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
             "name": "DV3/DVFD Eval",
             "type": "python",
             "python": "${command:python.interpreterPath}",
             "cwd": "${workspaceFolder}",
             "request": "launch",
             "program": "dreamer_v3_eval.py",
+            // "env": {
+            //     "MUJOCO_GL": "egl"
+            // },
             // change experiment_path in eval config
             "console": "integratedTerminal",
             "justMyCode": false
@@ -74,12 +119,18 @@
             "python": "${command:python.interpreterPath}",
             "cwd": "${workspaceFolder}",
             "request": "launch",
-            "program": "dreamer_vfd/dreamer_v3_eval/unpickle.py",
-            // "args": [
-            //     "--config_name",
-            //     // "dreamer_v3_eval_config"
-            //     "dreamer_vfd_eval_config"
-            // ],
+            //"program": "dreamer_vfd/dreamer_v3_eval/visualizer.py",
+            "module": "dreamer_vfd.dreamer_v3_eval.visualizer",
+            "env": {
+                "MUJOCO_GL": "egl",
+                "PYOPENGL_PLATFORM": "egl"
+            },
+            "args": [
+                "--config_name",
+                // "dreamer_v3_eval_config"
+                "dreamer_vfd_eval_config"
+            ],
+
             // change experiment_path in eval config
             "console": "integratedTerminal",
             "justMyCode": false
