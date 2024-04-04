@@ -4,7 +4,7 @@
             "path": "/opt/project"
         },
         {
-            "path": "/opt/home/dreamer_vfd"
+            "path": "/data/petabyte/dreamer_vfd"
         }
     ],
     "extensions": {

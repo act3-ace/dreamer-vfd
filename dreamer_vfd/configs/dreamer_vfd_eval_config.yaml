@@ -22,7 +22,7 @@ experiment_path: /opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v
 # output_path: /opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/2024-01-16_16-38-53_default_5/eval_data.pkl
 output_path: /opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/pretrained/du_256_ts_500k_te_8/eval_data.pkl
 
-metrics:
+episode_metrics:
   - name: "scalar reward"
     class: "ScalarReward"
   - name: "losses"

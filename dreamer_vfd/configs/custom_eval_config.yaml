@@ -10,6 +10,9 @@ fabric:
 
 experiment_path: ???
 
+action_strategy:
+  class_name: DefaultGreedyActionStrategy
+
 num_episodes: 100
 env_seed: 5
 all_checkpoints: False
@@ -17,6 +20,6 @@ log_level: 1
 checkpoint_path: none
 rerun: False
 name: custom_evaluation
-metrics:
+episode_metrics:
   - name: "scalar reward"
     class: "ScalarReward"

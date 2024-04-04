@@ -53,6 +53,9 @@ detect-secrets = "1.4.0"
 toml = "^0.10.2"
 black = "^24.0.0"
 
+[tool.black]
+line-length = 120
+
 
 [tool.poetry.group.test]
 optional = true
@@ -90,6 +93,7 @@ inari = { version = "0.2.1", extras = ["mkdocs"], python = ">=3.9,<3.11" }
 [tool.poetry.group.torch.dependencies]
 torch = ">=1.13.0"
 
+
 [tool.poetry.group.tensor.dependencies]
 tensorflow = "^2.11.0"
 tensorboard = "^2.11.0"
@@ -102,6 +106,7 @@ pre-commit-hooks = "^4.5.0"
 
 [tool.poetry.group.super_mario.dependencies]
 gym-super-mario-bros = "^7.4.0"
+
 
 [build-system]
 requires = ["poetry-core"]

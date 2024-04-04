@@ -1,0 +1,13 @@
+# specify here default training configuration
+defaults:
+  - tree_search_config
+  - _self_
+
+exp_eval_file: /opt/home/dreamer_vfd/dreamer_v3/four-room-v0/ds_8_ss_8_bs_32_sl_32_te_5/eval_data.pkl
+output_folder: /opt/project/tree_search_test/fr_v3/
+
+num_episodes: 100
+
+checkpoint_selection:
+  metric: scalar reward
+  method: max
