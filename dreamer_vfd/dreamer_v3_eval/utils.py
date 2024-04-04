@@ -10,6 +10,9 @@ import gymnasium as gym
 import numpy as np
 import torch
 from lightning import Fabric
+from dreamer_vfd.dreamer_v3_eval.metrics import ScalarReward, Losses, LunarLanderSuccessReward, VisualizeImagination, VisualizeTrajectory # pylint: disable=W0406
+from sheeprl.utils.env import make_env
+import dreamer_vfd.algo.action_strategies as action_strategies
 from sheeprl.utils.env import make_env
 
 # pylint: disable=W0406,W0611
@@ -198,9 +201,7 @@ def test(
                 elif k in cfg.mlp_keys.encoder:
                     preprocessed_obs[k] = v[None, ...].to(device)
             real_actions = actions = player.get_action(
-                preprocessed_obs,
-                sample_actions,
-                {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")},
+                preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}, is_continuous=player.actor.is_continuous
             )
             actions = torch.cat(actions, -1).cpu().numpy()
             if player.actor.is_continuous:
@@ -227,8 +228,8 @@ def test(
                     actions,
                     reward,
                     done,
-                    info,
-                )
+                    info
+                    )
 
         # record episode steps metric
         eval_data["Episode Steps"].append(steps)

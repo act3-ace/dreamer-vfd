@@ -358,18 +358,33 @@ class Losses(EpisodeMetric):
     def __init__(self, cfg, name, **kwargs):
         super().__init__(cfg, name, **kwargs)
 
+        if len(cfg.cnn_keys.encoder) > 0:
+            self.obs_key = cfg.cnn_keys.encoder[0]
+        else:
+            self.obs_key = 'obs'
+
         self.losses_dict = {}
-        self.data = {"obs": None, "actions": None, "rewards": None, "dones": None, "is_first": None}
-        self.reward_components = (
-            list(cfg.env["component_reward_config"]) if "component_reward_config" in cfg.env else []
-        )
+        self.data = {
+            self.obs_key: None,
+            "actions": None,
+            "rewards": None,
+            "dones" : None,
+            "is_first": None
+        }
+        self.reward_components = list(cfg.env["component_reward_config"]) if "component_reward_config" in cfg.env else []
         for reward_component in self.reward_components:
             self.data[reward_component] = None
         self.cfg = cfg
 
     def reset(self):
         self.losses_dict = {}
-        self.data = {"obs": None, "actions": None, "rewards": None, "dones": None, "is_first": None}
+        self.data = {
+            self.obs_key: None,
+            "actions": None,
+            "rewards": None,
+            "dones" : None,
+            "is_first": None
+        }
         for reward_component in self.reward_components:
             self.data[reward_component] = None
 
@@ -386,41 +401,39 @@ class Losses(EpisodeMetric):
         """
         # collect trajectory
         # shape: [1, sequence_length, batch_size, value]
-        obs = obs["obs"].unsqueeze(0)
+        obs = obs[self.obs_key].unsqueeze(0)
         device = obs.device
-        actions = torch.Tensor([actions]).to(device)
-        rewards = torch.Tensor([[[[reward]]]]).to(device)
-        is_first = torch.Tensor([[[[0.0]]]]).to(device)
-        dones = torch.Tensor([[[[done]]]]).to(device)
+        actions = torch.Tensor(actions).unsqueeze(0).unsqueeze(0).to(device)
+        rewards = torch.Tensor([reward]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
+        is_first = torch.Tensor([0.0]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
+        dones = torch.Tensor([done]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
 
-        if self.data["obs"] is None:
+        if self.data[self.obs_key] is None:
             # first step, assign tensors
-            is_first = torch.Tensor([[[[1.0]]]]).to(device)
-            self.data["obs"] = obs
-            self.data["actions"] = actions
-            self.data["rewards"] = rewards
-            self.data["is_first"] = is_first
-            self.data["dones"] = dones
+            is_first = torch.Tensor([1.0]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
+            self.data[self.obs_key] = obs
+            self.data['actions'] = actions
+            self.data['rewards'] = rewards
+            self.data['is_first'] = is_first
+            self.data['dones'] = dones
 
             for reward_component in self.reward_components:
                 assert reward_component in info, f"{reward_component} is not in info dict returned from env.step()"
                 reward_value = info[reward_component]
-                self.data[reward_component] = torch.Tensor([[[[reward_value]]]]).to(device)
+                self.data[reward_component] = torch.Tensor([reward_value]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
         else:
             # concatenate tensors to build trajectory
             trajectory_dim = 1  # the 'sequence length' dimension
-            self.data["obs"] = torch.cat((self.data["obs"], obs), dim=trajectory_dim)
-            self.data["actions"] = torch.cat((self.data["actions"], actions), dim=trajectory_dim)
-            self.data["rewards"] = torch.cat((self.data["rewards"], rewards), dim=trajectory_dim)
-            self.data["is_first"] = torch.cat((self.data["is_first"], is_first), dim=trajectory_dim)
-            self.data["dones"] = torch.cat((self.data["dones"], dones), dim=trajectory_dim)
+            self.data[self.obs_key] = torch.cat((self.data[self.obs_key], obs), dim=trajectory_dim)
+            self.data['actions'] = torch.cat((self.data['actions'], actions), dim=trajectory_dim)
+            self.data['rewards'] = torch.cat((self.data['rewards'], rewards), dim=trajectory_dim)
+            self.data['is_first'] = torch.cat((self.data['is_first'], is_first), dim=trajectory_dim)
+            self.data['dones'] = torch.cat((self.data['dones'], dones), dim=trajectory_dim)
 
             for reward_component in self.reward_components:
                 assert reward_component in info, f"{reward_component} is not in info dict returned from env.step()"
                 reward_value = info[reward_component]
-                self.data[reward_component] = torch.cat(
-                    (self.data[reward_component], torch.Tensor([[[[reward_value]]]]).to(device)), dim=trajectory_dim
-                )
+                self.data[reward_component] = torch.cat((self.data[reward_component], torch.Tensor([reward_value]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)), dim=trajectory_dim)
 
         # calculate losses for the episode
         if done:
@@ -445,17 +458,15 @@ class Losses(EpisodeMetric):
         _extended_summary_
         """
         # TODO: BETTER WAY TO AVOID DUPLICATE CODE?
-        data = TensorDict(self.data, batch_size=self.data["obs"].shape[0:3]).view(
-            self.data["obs"].shape[1], self.data["obs"].shape[2]
-        )
+        data = TensorDict(self.data, batch_size=self.data[self.obs_key].shape[0:3]).view(self.data[self.obs_key].shape[1], self.data[self.obs_key].shape[2])
         world_model = models["world_model"]
         actor = models["actor"]
         critic = models["critic"]
         target_critic = models["target_critic"]
         moments = Moments(fabric, max_=1.0)
 
-        batch_size = self.data["obs"].shape[2]
-        sequence_length = self.data["obs"].shape[1]
+        batch_size = self.data[self.obs_key].shape[2]
+        sequence_length = self.data[self.obs_key].shape[1]
 
         validate_args = cfg.distribution.validate_args
         recurrent_state_size = cfg.algo.world_model.recurrent_model.recurrent_state_size
@@ -901,9 +912,8 @@ class VisualizeImagination(EpisodeMetric):
     Args:
         name (str): The name of the metric for storage
     """
-
     def __init__(self, cfg, name, **kwargs):
-        super().__init__(name, **kwargs)
+        super().__init__(cfg, name, **kwargs)
         self.imagined_trajectories = []
 
     def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
@@ -911,3 +921,48 @@ class VisualizeImagination(EpisodeMetric):
 
     def get_results(self):
         return self.imagined_trajectories
+
+    def reset(self):
+        self.imagined_trajectories = []
+
+
+class VisualizeTrajectory(Metric):
+    """
+    Class responsible for storing the state of each timestep in an evaluation episode, for later comparison to imagined trajectories.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.trajectory = []
+        self.reward_components = list(cfg.env["component_reward_config"]) if "component_reward_config" in cfg.env else []
+        if cfg.env.id == "mo-lunar-lander-continuous-v2":
+            self.reward_components.append("original_reward")
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        # self.imagined_trajectories.append(player.action_strategy.get_visualization_data())
+        """Get the observations, actions, rewards, and values at the current timestep"""
+        # TODO: fix current hack to get critic model from action_strategy (cannot rely on action strat to have critic)
+        values = player.action_strategy.critic(torch.cat((player.stochastic_state, player.recurrent_state), -1))
+        values = {
+            k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in values.items()
+        }
+        rewards = {key:info[key] for key in self.reward_components}
+        rewards = {k:torch.Tensor([value]).unsqueeze(0).unsqueeze(0) for k,value in rewards.items()}
+        obs_key = 'obs'
+        if 'obs' not in obs and 'rgb' in obs:
+            obs_key = 'rgb'
+        step_data = {
+            "obs": obs[obs_key],
+            "actions": torch.from_numpy(actions).unsqueeze(0),
+            "rewards": rewards,
+            "values": values,
+        }
+        self.trajectory.append(step_data)
+
+    def get_results(self):
+        return self.trajectory
+
+    def reset(self):
+        self.trajectory = []
