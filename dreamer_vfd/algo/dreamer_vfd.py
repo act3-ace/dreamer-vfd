@@ -43,7 +43,8 @@ from dreamer_vfd.algo.loss import reconstruction_loss
 from dreamer_vfd.algo.utils import Moments, compute_lambda_values, test
 from dreamer_vfd.algo.component_reward_utils import (
     reconcile_final_infos,
-    add_component_rewards_metrics
+    add_component_rewards_metrics,
+    sum_and_scale_reward_loss
 )
 from dreamer_vfd.utils.env import make_vfd_env
 
@@ -68,7 +69,7 @@ def train(
     cfg: Dict[str, Any],
     is_continuous: bool,
     actions_dim: Sequence[int],
-    moments: Moments,
+    moments_dict: Dict[str, Moments],
 ) -> None:
     """Runs one-step update of the agent.
 
@@ -352,7 +353,7 @@ def train(
 
     advantage = None
     for reward_component, lambda_values in decomposed_lambda_values_dict.items():
-        offset, invscale = moments(lambda_values)
+        offset, invscale = moments_dict[reward_component](lambda_values)
         normed_lambda_values = (lambda_values - offset) / invscale
         normed_baseline = (decomposed_baselines_dict[reward_component] - offset) / invscale
         if advantage is None:
@@ -403,13 +404,9 @@ def train(
     value_loss_dict = {k: -decomposed_qv_dist_dict[k].log_prob(lambda_values.detach()) for k, lambda_values in decomposed_lambda_values_dict.items() }
     value_loss_dict = {k: value_loss - decomposed_qv_dist_dict[k].log_prob(decomposed_predicted_target_values_dict[k].detach()) for k, value_loss in value_loss_dict.items() }
 
-    value_loss = None
     for reward_component, component_value_loss in value_loss_dict.items():
-        if value_loss is None:
-            value_loss = component_value_loss * discount[:-1].squeeze(-1)
-        else:
-            value_loss += component_value_loss * discount[:-1].squeeze(-1)
-    value_loss = torch.mean(value_loss)
+        value_loss_dict[reward_component] = component_value_loss * discount[:-1].squeeze(-1)
+    value_loss = sum_and_scale_reward_loss(cfg.algo.critic.reward_loss_scale, value_loss_dict).mean()
 
     fabric.backward(value_loss)
     if cfg.algo.critic.clip_gradients is not None and cfg.algo.critic.clip_gradients > 0:
@@ -550,15 +547,28 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
     world_optimizer, actor_optimizer, critic_optimizer = fabric.setup_optimizers(
         world_optimizer, actor_optimizer, critic_optimizer
     )
-    moments = Moments(
-        fabric,
-        cfg.algo.actor.moments.decay,
-        cfg.algo.actor.moments.max,
-        cfg.algo.actor.moments.percentile.low,
-        cfg.algo.actor.moments.percentile.high,
-    )
+    moments_dict = {}
+    for rew_com in cfg.env.component_reward_config:
+        moments_dict[rew_com] = Moments(
+            fabric,
+            cfg.algo.actor.moments.decay,
+            cfg.algo.actor.moments.max,
+            cfg.algo.actor.moments.percentile.low,
+            cfg.algo.actor.moments.percentile.high,
+        )
+    if cfg.algo.critic.original_rewards:
+        moments_dict.update({
+            "original_rewards": Moments(
+                fabric,
+                cfg.algo.actor.moments.decay,
+                cfg.algo.actor.moments.max,
+                cfg.algo.actor.moments.percentile.low,
+                cfg.algo.actor.moments.percentile.high,
+            )
+        })
     if cfg.checkpoint.resume_from:
-        moments.load_state_dict(state["moments"])
+        for rew_com, moment in moments_dict.items():
+            moment.load_state_dict(state[f"moments_{rew_com}"])
 
     # Metrics
     aggregator = None
@@ -806,7 +816,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
                         cfg,
                         is_continuous,
                         actions_dim,
-                        moments,
+                        moments_dict,
                     )
                     per_rank_gradient_steps += 1
                 train_step += world_size
@@ -871,12 +881,14 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
                 "actor_optimizer": actor_optimizer.state_dict(),
                 "critic_optimizer": critic_optimizer.state_dict(),
                 "expl_decay_steps": expl_decay_steps,
-                "moments": moments.state_dict(),
                 "update": update * fabric.world_size,
                 "batch_size": cfg.per_rank_batch_size * fabric.world_size,
                 "last_log": last_log,
                 "last_checkpoint": last_checkpoint,
             }
+            state.update({
+                f"moments_{k}": v for k, v in moments_dict.items()
+            })
             ckpt_path = log_dir + f"/checkpoint/ckpt_{policy_step}_{fabric.global_rank}.ckpt"
             fabric.call(
                 "on_checkpoint_coupled",
