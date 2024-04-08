@@ -69,7 +69,7 @@ def train(
     cfg: Dict[str, Any],
     is_continuous: bool,
     actions_dim: Sequence[int],
-    moments: Moments,
+    moments_dict: Dict[str, Moments],
 ) -> None:
     """Runs one-step update of the agent.
 
@@ -353,7 +353,7 @@ def train(
 
     advantage = None
     for reward_component, lambda_values in decomposed_lambda_values_dict.items():
-        offset, invscale = moments(lambda_values)
+        offset, invscale = moments_dict[reward_component](lambda_values)
         normed_lambda_values = (lambda_values - offset) / invscale
         normed_baseline = (decomposed_baselines_dict[reward_component] - offset) / invscale
         if advantage is None:
@@ -547,15 +547,28 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
     world_optimizer, actor_optimizer, critic_optimizer = fabric.setup_optimizers(
         world_optimizer, actor_optimizer, critic_optimizer
     )
-    moments = Moments(
-        fabric,
-        cfg.algo.actor.moments.decay,
-        cfg.algo.actor.moments.max,
-        cfg.algo.actor.moments.percentile.low,
-        cfg.algo.actor.moments.percentile.high,
-    )
+    moments_dict = {}
+    for rew_com in cfg.env.component_reward_config:
+        moments_dict[rew_com] = Moments(
+            fabric,
+            cfg.algo.actor.moments.decay,
+            cfg.algo.actor.moments.max,
+            cfg.algo.actor.moments.percentile.low,
+            cfg.algo.actor.moments.percentile.high,
+        )
+    if cfg.algo.critic.original_rewards:
+        moments_dict.update({
+            "original_rewards": Moments(
+                fabric,
+                cfg.algo.actor.moments.decay,
+                cfg.algo.actor.moments.max,
+                cfg.algo.actor.moments.percentile.low,
+                cfg.algo.actor.moments.percentile.high,
+            )
+        })
     if cfg.checkpoint.resume_from:
-        moments.load_state_dict(state["moments"])
+        for rew_com, moment in moments_dict.items():
+            moment.load_state_dict(state[f"moments_{rew_com}"])
 
     # Metrics
     aggregator = None
@@ -803,7 +816,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
                         cfg,
                         is_continuous,
                         actions_dim,
-                        moments,
+                        moments_dict,
                     )
                     per_rank_gradient_steps += 1
                 train_step += world_size
@@ -868,12 +881,14 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
                 "actor_optimizer": actor_optimizer.state_dict(),
                 "critic_optimizer": critic_optimizer.state_dict(),
                 "expl_decay_steps": expl_decay_steps,
-                "moments": moments.state_dict(),
                 "update": update * fabric.world_size,
                 "batch_size": cfg.per_rank_batch_size * fabric.world_size,
                 "last_log": last_log,
                 "last_checkpoint": last_checkpoint,
             }
+            state.update({
+                f"moments_{k}": v for k, v in moments_dict.items()
+            })
             ckpt_path = log_dir + f"/checkpoint/ckpt_{policy_step}_{fabric.global_rank}.ckpt"
             fabric.call(
                 "on_checkpoint_coupled",
