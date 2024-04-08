@@ -27,24 +27,23 @@ itsdangerous = "^2.1.2"
 numpy = "^1.23.5"
 uvicorn = "^0.29.0"
 python-multipart = "^0.0.9"
-importlib-metadata = "^5.1.0"
-Pillow = "^9.3.0"
+importlib-metadata = "^7.0.0"
+Pillow = "^10.0.0"
 Jinja2 = "^3.1.2"
-fastapi = "^0.109.0"
-httpx = "^0.26.0"
+fastapi = "^0.110.0"
+httpx = "^0.27.0"
 mo-gymnasium = "^1.0.1"
 sheeprl = { url = "https://github.com/Eclectic-Sheep/sheeprl/archive/refs/tags/v0.4.5.tar.gz" }
 pandas = { version = "^2.1.4", python = ">=3.9,<3.11" }
-
 
 [tool.poetry.group.lint]
 optional = true
 
 [tool.poetry.group.lint.dependencies]
-pylint = "2.17.7"
-flake8 = "3.9.2"
+pylint = "3.1.0"
+flake8 = { version = "7.0.0", python = ">=3.8.1,<3.11" }
 # yapf = "^0.40.0"
-mypy = "0.991"
+mypy = "1.9.0"
 isort = "5.13.2"
 bashate = "^2.1.0"
 velin = "^0.0.11"
@@ -56,41 +55,35 @@ black = "^24.0.0"
 [tool.black]
 line-length = 120
 
-
-
-
 [tool.poetry.group.test]
 optional = true
 
 [tool.poetry.group.test.dependencies]
-pytest = "^7.1.2"
-pytest-cov = "4.0.0"
+pytest = "^8.0.0"
+pytest-cov = "5.0.0"
 pyinstrument = "^4.3.0"
-twine = "^4.0.2"
-
-
-
+twine = "^5.0.0"
 
 [tool.poetry.group.docs]
 optional = true
 
 [tool.poetry.group.docs.dependencies]
 mkdocs-git-revision-date-localized-plugin = "^1.1.0"
-mkdocs-macros-plugin = "^0.7.0"
-mkdocs-material = "^8.4.2"
+mkdocs-macros-plugin = "^1.0.0"
+mkdocs-material = "^9.0.0"
 mkdocs-material-extensions = "^1.0.3"
 mkdocs-mermaid-plugin = "^0.1.1"
 mkdocs-pdf-export-plugin = "^0.5.10"
 mktheapidocs = { extras = ["plugin"], version = "^0.3.1" }
-mkdocstrings = "0.24.0"
-mkdocs-autorefs = "^0.5.0"
-mkdocs-coverage = "^0.2.5"
+mkdocstrings = "0.24.3"
+mkdocs-autorefs = "^1.0.0"
+mkdocs-coverage = "^1.0.0"
 mkdocs-gen-files = "^0.5.0"
 mkdocs-literate-nav = "^0.6.0"
 mkdocs-section-index = "^0.3.4"
 mkdocs-with-pdf = "^0.9.3"
 papermill = "^2.4.0"
-pymdown-extensions = "^9.5"
+pymdown-extensions = "^10.0"
 inari = { version = "0.2.1", extras = ["mkdocs"], python = ">=3.9,<3.11" }
 
 
