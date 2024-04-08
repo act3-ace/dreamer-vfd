@@ -1,3 +1,11 @@
+## [1.6.1](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.6.0...v1.6.1) (2024-04-08)
+
+
+### Bug Fixes
+
+* **algo bugs:** scale value loss ([438ba80](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/438ba8038e542e2536fab37593d8cb06afee92b4))
+* **deps:** large dependency update ([0c0f925](https://git.act3-ace.com/stalwart/dreamer-vfd/commit/0c0f925e894072113d9503cf98d550a013a210cf))
+
 # [1.6.0](https://git.act3-ace.com/stalwart/dreamer-vfd/compare/v1.5.0...v1.6.0) (2024-04-04)
 
 
