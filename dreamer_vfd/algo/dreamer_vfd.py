@@ -43,7 +43,8 @@ from dreamer_vfd.algo.loss import reconstruction_loss
 from dreamer_vfd.algo.utils import Moments, compute_lambda_values, test
 from dreamer_vfd.algo.component_reward_utils import (
     reconcile_final_infos,
-    add_component_rewards_metrics
+    add_component_rewards_metrics,
+    sum_and_scale_reward_loss
 )
 from dreamer_vfd.utils.env import make_vfd_env
 
@@ -403,13 +404,9 @@ def train(
     value_loss_dict = {k: -decomposed_qv_dist_dict[k].log_prob(lambda_values.detach()) for k, lambda_values in decomposed_lambda_values_dict.items() }
     value_loss_dict = {k: value_loss - decomposed_qv_dist_dict[k].log_prob(decomposed_predicted_target_values_dict[k].detach()) for k, value_loss in value_loss_dict.items() }
 
-    value_loss = None
     for reward_component, component_value_loss in value_loss_dict.items():
-        if value_loss is None:
-            value_loss = component_value_loss * discount[:-1].squeeze(-1)
-        else:
-            value_loss += component_value_loss * discount[:-1].squeeze(-1)
-    value_loss = torch.mean(value_loss)
+        value_loss_dict[reward_component] = component_value_loss * discount[:-1].squeeze(-1)
+    value_loss = sum_and_scale_reward_loss(cfg.algo.critic.reward_loss_scale, value_loss_dict).mean()
 
     fabric.backward(value_loss)
     if cfg.algo.critic.clip_gradients is not None and cfg.algo.critic.clip_gradients > 0:
