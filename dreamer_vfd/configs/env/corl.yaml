@@ -1,0 +1,14 @@
+defaults:
+  - default_scalar_mo_gym
+  - _self_
+
+# Override from default config
+id: CorlGymnasiumEnv-v0
+
+# Wrapper to be instantiated
+wrapper:
+  _target_: dreamer_vfd.envs.mo_gym.ScalarInspectionGymWrapper
+  id: ${env.id}
+  # render_mode: rgb_array
+  # add inspection config to gymnasium kwargs
+  config: /opt/project/dreamer_vfd/configs/corl/translational-inspection/experiment.yml

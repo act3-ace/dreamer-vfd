@@ -55,7 +55,7 @@ repos:
         language: python
         types: [yaml]
         exclude: "(^config.*|^test.*|^docs.*|mkdocs.yml$)"
-        args: ["--allow-multiple-documents"]
+        args: ["--allow-multiple-documents", '--unsafe']
       - id: trailing-whitespace
         name: Trim Whitespace
         description: Trims trailing whitespace
