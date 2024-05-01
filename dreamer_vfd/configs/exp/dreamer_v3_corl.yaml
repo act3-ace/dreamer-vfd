@@ -2,7 +2,7 @@
 
 defaults:
   - dreamer_v3
-  - override /env: corl
+  - override /env: scalar_corl
   - _self_
 
 # Experiment

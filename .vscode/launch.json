@@ -72,6 +72,20 @@
             "justMyCode": false
         },
         {
+            "name": "DVFD CoRL",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_corl",
+                "algo=dreamer_vfd"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
             "name": "DVFD Inspection",
             "type": "python",
             "python": "${command:python.interpreterPath}",
