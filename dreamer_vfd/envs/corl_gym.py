@@ -87,7 +87,7 @@ class SheeprlExperiment(BaseExperiment):
 class CorlGymEnv(Env):
     """gymnaisum Env that wraps the ACT3MultiAgentEnv so it can be used with other training frameworks"""
 
-    def __init__(self, config: dict[str, typing.Any]) -> None:
+    def __init__(self, config: dict[str, typing.Any], is_mo: bool = False) -> None:
         self.corl_ma_env = ACT3MultiAgentEnv(config)
 
         # Convert the spaces to gymnasium spaces
@@ -95,19 +95,26 @@ class CorlGymEnv(Env):
         self.observation_space = self._convert_obs_space()
 
         self._episode_length = 0
+        self.is_mo = is_mo
 
     def step(self, action):
-
         if self._episode_length == 0:
             action = self.action_space.sample()
 
         corl_actions = self._convert_action(action)
 
         trainable_observations, trainable_rewards, trainable_dones, dones, trainable_info = self.corl_ma_env.step(corl_actions)
+        reward = next(iter(trainable_rewards.values()))
+
+        if self.is_mo:
+            # parse decomposed reward info
+            trainable_info = self.corl_ma_env.reward_info['blue0_ctrl'] #TODO: remove hardcode
+            reward = np.array([elem for elem in trainable_info.values()])
+            trainable_info['original_reward'] = next(iter(trainable_rewards.values()))
 
         return (
             self._convert_obs(trainable_observations),
-            next(iter(trainable_rewards.values())),
+            reward,
             any(trainable_dones.values()),
             any(dones.values()),
             trainable_info,
@@ -149,7 +156,7 @@ class CorlGymEnv(Env):
 class CorlInspectionGym(CorlGymEnv):
     """gymnaisum Env that wraps the ACT3MultiAgentEnv so it can be used with other training frameworks"""
 
-    def __init__(self, config: str) -> None:
+    def __init__(self, config: str, is_mo: bool = False) -> None:
         # parse experiment config
         args = parse_corl_args(["--cfg", config])
         # cfg = load_file(config_filename=args.cfg)
@@ -162,7 +169,7 @@ class CorlInspectionGym(CorlGymEnv):
         experiment_class.config.env_config["agents"], experiment_class.config.env_config["agent_platforms"] = experiment_class.create_agents(
             experiment_file_validated.platform_config, experiment_file_validated.agent_config
         )
-        super().__init__(experiment_class.config.env_config)
+        super().__init__(experiment_class.config.env_config, is_mo=is_mo)
 
     def _convert_action_space(self):
         """

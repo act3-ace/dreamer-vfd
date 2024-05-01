@@ -13,9 +13,19 @@ wrapper:
   # render_mode: rgb_array
   # add inspection config to gymnasium kwargs
   config: /opt/project/dreamer_vfd/configs/corl/translational-inspection/experiment.yml
+  is_mo: True
   reward_config: ${env.component_reward_config}
 
 component_reward_config:
-  comp_rew:
+  ObservedPointsReward:
     index: 0
+    scale: 1
+  InspectionSuccessReward:
+    index: 1
+    scale: 1
+  InspectionCrashReward:
+    index: 2
+    scale: 1
+  InspectionDeltaVReward:
+    index: 3
     scale: 1
