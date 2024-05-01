@@ -14,7 +14,7 @@ generate episode artifacts.
 
 import typing
 from abc import abstractmethod
-
+import numpy as np
 from gymnasium import Env
 import gymnasium
 
@@ -168,8 +168,15 @@ class CorlInspectionGym(CorlGymEnv):
         """
         Override with desired action space conversion
         """
-        # test training w Dict action space
-        self.action_space = gymnasium.spaces.Dict(flatten_dict.flatten(self.corl_ma_env.action_space))
+        # convert nested space to Box #TODO: genericise w recursive helper function
+        # flat_spaces = flatten_dict.flatten(self.corl_ma_env.action_space)
+        x_thrust = self.corl_ma_env.action_space['blue0_ctrl']['RTAModule'][0]['x_thrust']
+        y_thrust = self.corl_ma_env.action_space['blue0_ctrl']['RTAModule'][1]['y_thrust']
+        z_thrust = self.corl_ma_env.action_space['blue0_ctrl']['RTAModule'][2]['z_thrust']
+        low = np.append(np.append(x_thrust.low, y_thrust.low), z_thrust.low)
+        high = np.append(np.append(x_thrust.high, y_thrust.high), z_thrust.high)
+
+        self.action_space = gymnasium.spaces.Box(low=low, high=high, shape=(3,))
         return self.action_space
 
         # self._single_layer_action = convert_gymnasium_space(self.corl_ma_env.action_space, SingleLayerDict)
@@ -187,7 +194,18 @@ class CorlInspectionGym(CorlGymEnv):
         """
         Override with desired action conversion
         """
-        return action
+        # convert sheeprl action into corl action_dict
+        action_dict = {
+            'blue0_ctrl': {
+                'RTAModule': (
+                    {'x_thrust': np.array([action[0]])},
+                    {'y_thrust': np.array([action[1]])},
+                    {'z_thrust': np.array([action[2]])},
+                )
+            }
+        }
+
+        return action_dict
         # new_sample = self._single_layer_action.sample()
         # for i, key in enumerate(self._single_layer_action):
         #     new_sample[key] = action[i]
@@ -200,15 +218,36 @@ class CorlInspectionGym(CorlGymEnv):
         """
         # observation space
         # self.observation_space = self.env.observation_space['blue0_ctrl']
-        self.observation_space = gymnasium.spaces.Dict(flatten_dict.flatten(self.corl_ma_env.observation_space))
-        return self.observation_space
+        # self.observation_space = gymnasium.spaces.Dict(flatten_dict.flatten(self.corl_ma_env.observation_space))
+        # return self.observation_space
         # return convert_gymnasium_space(input_space=self.corl_ma_env.observation_space, output_type=spaces.Box)
+        # TODO: genericize
+        position = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_Position']['direct_observation']
+        velocity = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_Velocity']['direct_observation']
+        inspected_points = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_InspectedPoints']['direct_observation']
+        uninspected_points = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_UninspectedPoints']['direct_observation']
+        sun_angle = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_SunAngle']['direct_observation']
+
+        low = np.append(np.append(np.append(np.append(position.low, velocity.low), inspected_points.low), uninspected_points.low), sun_angle.low)
+        high = np.append(np.append(np.append(np.append(position.high, velocity.high), inspected_points.high), uninspected_points.high), sun_angle.high)
+
+        self.observation_space = gymnasium.spaces.Box(low=low, high=high, shape=(11,))
+        return self.observation_space
 
     def _convert_obs(self, obs):
         """
         Override with desired observation conversion
         """
-        return obs
+        # convert corl obs to sheeprl obs
+        # TODO: genericize
+        position = obs['blue0_ctrl']['Obs_Sensor_Position']['direct_observation']
+        velocity = obs['blue0_ctrl']['Obs_Sensor_Velocity']['direct_observation']
+        inspected_points = obs['blue0_ctrl']['Obs_Sensor_InspectedPoints']['direct_observation']
+        uninspected_points = obs['blue0_ctrl']['Obs_Sensor_UninspectedPoints']['direct_observation']
+        sun_angle = obs['blue0_ctrl']['Obs_Sensor_SunAngle']['direct_observation']
+
+        sheeprl_obs = np.append(np.append(np.append(np.append(position, velocity), inspected_points), uninspected_points), sun_angle)
+        return sheeprl_obs
         # return convert_sample(obs, self.corl_ma_env.observation_space, self.observation_space)
 
 
