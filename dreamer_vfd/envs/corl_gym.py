@@ -73,21 +73,23 @@ def convert_continuous_nested_spaces(spaces, lows, highs, dims, keys, path):
         # Unsupported space type
         raise ValueError("Unsupported space type encountered: {}".format(type(spaces)))
 
-def access_obs(keys, obs):
-    if len(keys) > 1:
-        key = keys.pop(0)
+def access_obs(keys, key_index, obs):
+    if key_index < len(keys) - 1:
+        key = keys[key_index]
+        key_index += 1
         sub_obs = obs[key]
-        return access_obs(keys, sub_obs)
+        return access_obs(keys, key_index, sub_obs)
     else:
-        return obs[keys[0]]
+        return obs[keys[key_index]]
 
-def assign_actions(keys, index, action_dict, action):
-    if len(keys) > 1:
-        key = keys.pop(0)
+def assign_actions(keys, key_index, action_dict, action, action_index):
+    if key_index < len(keys) - 1:
+        key = keys[key_index]
+        key_index += 1
         sub_action_dict = action_dict[key]
-        assign_actions(keys, index, sub_action_dict, action)
+        assign_actions(keys, key_index, sub_action_dict, action, action_index)
     else:
-        action_dict[keys[0]] = action[index]
+        action_dict[keys[key_index]] = action[action_index]
 
 def construct_action_dict(spaces):
     if isinstance(spaces, gymnasium.spaces.Box):
@@ -291,10 +293,10 @@ class CorlInspectionGym(CorlGymEnv):
 
         # generic action_dict construction
         action_dict = copy.deepcopy(self.empty_action_dict)
-        index = 0
+        action_index = 0
         for keys in self.action_keys:
-            assign_actions(keys, index, action_dict, action)
-            index += 1
+            assign_actions(keys, 0, action_dict, action, action_index)
+            action_index += 1
         return action_dict
 
     def _convert_obs_space(self):
@@ -351,7 +353,7 @@ class CorlInspectionGym(CorlGymEnv):
         # generic obs conversion
         sheeprl_obs = np.array([])
         for keys in self.obs_keys:
-            value = access_obs(keys, obs)
+            value = access_obs(keys, 0, obs)
             if isinstance(value, np.ndarray):
                 sheeprl_obs = np.append(sheeprl_obs, value)
             else:
