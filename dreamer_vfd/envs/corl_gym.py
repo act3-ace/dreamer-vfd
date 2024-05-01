@@ -17,7 +17,7 @@ from abc import abstractmethod
 import numpy as np
 from gymnasium import Env
 import gymnasium
-
+import copy
 from corl.environment.multi_agent_env import ACT3MultiAgentEnv
 
 from corl.libraries.env_space_util import SingleLayerDict, convert_gymnasium_space, convert_sample
@@ -44,6 +44,64 @@ import typing
 from corl.experiments.base_experiment import BaseExperiment, BaseExperimentValidator, ExperimentFileParse
 from pydantic import ImportString
 # from stable_baselines3 import A2C
+
+
+def convert_continuous_nested_spaces(spaces, lows, highs, dims, keys, path):
+    """
+    recursive function to parse nested gymnasium spaces. compiles a list of keys for future
+    access to actions / obs.
+    """
+    if isinstance(spaces, gymnasium.spaces.Box):
+        # Append current Box's bounds to lows and highs
+        new_lows = np.append(lows, spaces.low)
+        new_highs = np.append(highs, spaces.high)
+        for i in range(0, spaces.shape[0]):  # Assuming spaces are flat
+            dims += 1
+            keys = keys + [path + [i]]
+        return new_lows, new_highs, dims, keys
+    elif isinstance(spaces, gymnasium.spaces.Dict):
+        # Recursively handle Dict
+        for key, space in spaces.spaces.items():
+            lows, highs, dims, keys = convert_continuous_nested_spaces(space, lows, highs, dims, keys, path + [key])
+        return lows, highs, dims, keys
+    elif isinstance(spaces, gymnasium.spaces.Tuple):
+        # Recursively handle Tuple
+        for index, space in enumerate(spaces.spaces):
+            lows, highs, dims, keys = convert_continuous_nested_spaces(space, lows, highs, dims, keys, path + [index])
+        return lows, highs, dims, keys
+    else:
+        # Unsupported space type
+        raise ValueError("Unsupported space type encountered: {}".format(type(spaces)))
+
+def access_obs(keys, obs):
+    if len(keys) > 1:
+        key = keys.pop(0)
+        sub_obs = obs[key]
+        return access_obs(keys, sub_obs)
+    else:
+        return obs[keys[0]]
+
+def assign_actions(keys, index, action_dict, action):
+    if len(keys) > 1:
+        key = keys.pop(0)
+        sub_action_dict = action_dict[key]
+        assign_actions(keys, index, sub_action_dict, action)
+    else:
+        action_dict[keys[0]] = action[index]
+
+def construct_action_dict(spaces):
+    if isinstance(spaces, gymnasium.spaces.Box):
+        # Replace gymnasium.spaces.Box with an empty numpy array of the same shape
+        return np.empty(spaces.shape, dtype=spaces.dtype)
+    elif isinstance(spaces, gymnasium.spaces.Dict):
+        # Recursively convert each item in the dictionary
+        return {key: construct_action_dict(space) for key, space in spaces.spaces.items()}
+    elif isinstance(spaces, gymnasium.spaces.Tuple):
+        # Recursively convert each item in the tuple
+        return tuple(construct_action_dict(space) for space in spaces.spaces)
+    else:
+        # Unsupported space type
+        raise ValueError("Unsupported space type encountered: {}".format(type(spaces)))
 
 
 class SheeprlExperimentValidator(BaseExperimentValidator):
@@ -82,7 +140,6 @@ class SheeprlExperiment(BaseExperiment):
 
         # # Train the agent
         # model.learn(total_timesteps=self.config.steps)
-
 
 class CorlGymEnv(Env):
     """gymnaisum Env that wraps the ACT3MultiAgentEnv so it can be used with other training frameworks"""
@@ -152,7 +209,6 @@ class CorlGymEnv(Env):
         """
         raise NotImplementedError
 
-
 class CorlInspectionGym(CorlGymEnv):
     """gymnaisum Env that wraps the ACT3MultiAgentEnv so it can be used with other training frameworks"""
 
@@ -175,18 +231,7 @@ class CorlInspectionGym(CorlGymEnv):
         """
         Override with desired action space conversion
         """
-        # convert nested space to Box #TODO: genericise w recursive helper function
-        # flat_spaces = flatten_dict.flatten(self.corl_ma_env.action_space)
-        x_thrust = self.corl_ma_env.action_space['blue0_ctrl']['RTAModule'][0]['x_thrust']
-        y_thrust = self.corl_ma_env.action_space['blue0_ctrl']['RTAModule'][1]['y_thrust']
-        z_thrust = self.corl_ma_env.action_space['blue0_ctrl']['RTAModule'][2]['z_thrust']
-        low = np.append(np.append(x_thrust.low, y_thrust.low), z_thrust.low)
-        high = np.append(np.append(x_thrust.high, y_thrust.high), z_thrust.high)
-
-        self.action_space = gymnasium.spaces.Box(low=low, high=high, shape=(3,))
-        return self.action_space
-
-        # self._single_layer_action = convert_gymnasium_space(self.corl_ma_env.action_space, SingleLayerDict)
+                # self._single_layer_action = convert_gymnasium_space(self.corl_ma_env.action_space, SingleLayerDict)
         # flat_spaces = space_utils.flatten_space(self._single_layer_action)
 
         # discrete_dim = []
@@ -197,27 +242,60 @@ class CorlInspectionGym(CorlGymEnv):
 
         # return spaces.MultiDiscrete(discrete_dim)
 
+        # # convert nested space to Box #TODO: genericise w recursive helper function
+        # # flat_spaces = flatten_dict.flatten(self.corl_ma_env.action_space)
+        # x_thrust = self.corl_ma_env.action_space['blue0_ctrl']['RTAModule'][0]['x_thrust']
+        # y_thrust = self.corl_ma_env.action_space['blue0_ctrl']['RTAModule'][1]['y_thrust']
+        # z_thrust = self.corl_ma_env.action_space['blue0_ctrl']['RTAModule'][2]['z_thrust']
+        # low = np.append(np.append(x_thrust.low, y_thrust.low), z_thrust.low)
+        # high = np.append(np.append(x_thrust.high, y_thrust.high), z_thrust.high)
+
+        # self.action_space = gymnasium.spaces.Box(low=low, high=high, shape=(3,))
+        # return self.action_space
+
+        # use generic func
+        spaces = self.corl_ma_env.action_space
+        self.empty_action_dict = construct_action_dict(spaces)
+        lows = np.array([])
+        highs = np.array([])
+        dims = 0
+        keys = []
+        path = []
+        lows, highs, dims, keys = convert_continuous_nested_spaces(spaces, lows, highs, dims, keys, path)
+        self.action_keys = keys
+        action_space = gymnasium.spaces.Box(low=lows, high=highs, shape=(dims,))
+        return action_space
+
     def _convert_action(self, action):
         """
         Override with desired action conversion
         """
-        # convert sheeprl action into corl action_dict
-        action_dict = {
-            'blue0_ctrl': {
-                'RTAModule': (
-                    {'x_thrust': np.array([action[0]])},
-                    {'y_thrust': np.array([action[1]])},
-                    {'z_thrust': np.array([action[2]])},
-                )
-            }
-        }
-
-        return action_dict
         # new_sample = self._single_layer_action.sample()
         # for i, key in enumerate(self._single_layer_action):
         #     new_sample[key] = action[i]
 
         # return convert_sample(new_sample, self._single_layer_action, self.corl_ma_env.action_space)
+
+        # convert sheeprl action into corl action_dict
+        # action_dict = {
+        #     'blue0_ctrl': {
+        #         'RTAModule': (
+        #             {'x_thrust': np.array([action[0]])},
+        #             {'y_thrust': np.array([action[1]])},
+        #             {'z_thrust': np.array([action[2]])},
+        #         )
+        #     }
+        # }
+
+        # return action_dict
+
+        # generic action_dict construction
+        action_dict = copy.deepcopy(self.empty_action_dict)
+        index = 0
+        for keys in self.action_keys:
+            assign_actions(keys, index, action_dict, action)
+            index += 1
+        return action_dict
 
     def _convert_obs_space(self):
         """
@@ -228,34 +306,59 @@ class CorlInspectionGym(CorlGymEnv):
         # self.observation_space = gymnasium.spaces.Dict(flatten_dict.flatten(self.corl_ma_env.observation_space))
         # return self.observation_space
         # return convert_gymnasium_space(input_space=self.corl_ma_env.observation_space, output_type=spaces.Box)
-        # TODO: genericize
-        position = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_Position']['direct_observation']
-        velocity = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_Velocity']['direct_observation']
-        inspected_points = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_InspectedPoints']['direct_observation']
-        uninspected_points = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_UninspectedPoints']['direct_observation']
-        sun_angle = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_SunAngle']['direct_observation']
 
-        low = np.append(np.append(np.append(np.append(position.low, velocity.low), inspected_points.low), uninspected_points.low), sun_angle.low)
-        high = np.append(np.append(np.append(np.append(position.high, velocity.high), inspected_points.high), uninspected_points.high), sun_angle.high)
+        # # TODO: genericize
+        # position = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_Position']['direct_observation']
+        # velocity = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_Velocity']['direct_observation']
+        # inspected_points = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_InspectedPoints']['direct_observation']
+        # uninspected_points = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_UninspectedPoints']['direct_observation']
+        # sun_angle = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_SunAngle']['direct_observation']
 
-        self.observation_space = gymnasium.spaces.Box(low=low, high=high, shape=(11,))
-        return self.observation_space
+        # low = np.append(np.append(np.append(np.append(position.low, velocity.low), inspected_points.low), uninspected_points.low), sun_angle.low)
+        # high = np.append(np.append(np.append(np.append(position.high, velocity.high), inspected_points.high), uninspected_points.high), sun_angle.high)
+
+        # self.observation_space = gymnasium.spaces.Box(low=low, high=high, shape=(11,))
+        # return self.observation_space
+
+        # use generic func
+        spaces = self.corl_ma_env.observation_space
+        lows = np.array([])
+        highs = np.array([])
+        dims = 0
+        keys = []
+        path = []
+        lows, highs, dims, keys = convert_continuous_nested_spaces(spaces, lows, highs, dims, keys, path)
+        self.obs_keys = keys
+        obs_space = gymnasium.spaces.Box(low=lows, high=highs, shape=(dims,))
+        return obs_space
 
     def _convert_obs(self, obs):
         """
         Override with desired observation conversion
         """
+        # return convert_sample(obs, self.corl_ma_env.observation_space, self.observation_space)
         # convert corl obs to sheeprl obs
         # TODO: genericize
-        position = obs['blue0_ctrl']['Obs_Sensor_Position']['direct_observation']
-        velocity = obs['blue0_ctrl']['Obs_Sensor_Velocity']['direct_observation']
-        inspected_points = obs['blue0_ctrl']['Obs_Sensor_InspectedPoints']['direct_observation']
-        uninspected_points = obs['blue0_ctrl']['Obs_Sensor_UninspectedPoints']['direct_observation']
-        sun_angle = obs['blue0_ctrl']['Obs_Sensor_SunAngle']['direct_observation']
+        # position = obs['blue0_ctrl']['Obs_Sensor_Position']['direct_observation']
+        # velocity = obs['blue0_ctrl']['Obs_Sensor_Velocity']['direct_observation']
+        # inspected_points = obs['blue0_ctrl']['Obs_Sensor_InspectedPoints']['direct_observation']
+        # uninspected_points = obs['blue0_ctrl']['Obs_Sensor_UninspectedPoints']['direct_observation']
+        # sun_angle = obs['blue0_ctrl']['Obs_Sensor_SunAngle']['direct_observation']
 
-        sheeprl_obs = np.append(np.append(np.append(np.append(position, velocity), inspected_points), uninspected_points), sun_angle)
+        # sheeprl_obs = np.append(np.append(np.append(np.append(position, velocity), inspected_points), uninspected_points), sun_angle)
+        # return sheeprl_obs
+
+        # generic obs conversion
+        sheeprl_obs = np.array([])
+        for keys in self.obs_keys:
+            value = access_obs(keys, obs)
+            if isinstance(value, np.ndarray):
+                sheeprl_obs = np.append(sheeprl_obs, value)
+            else:
+                sheeprl_obs = np.append(sheeprl_obs, np.array([value]))
         return sheeprl_obs
-        # return convert_sample(obs, self.corl_ma_env.observation_space, self.observation_space)
+
+
 
 
 
