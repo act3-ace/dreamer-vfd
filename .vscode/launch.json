@@ -5,14 +5,6 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python: Current File",
-            "type": "python",
-            "request": "launch",
-            "program": "${file}",
-            "console": "integratedTerminal",
-            "justMyCode": true
-        },
-        {
             "name": "DV3 Walker Walk",
             "type": "python",
             "python": "${command:python.interpreterPath}",
@@ -179,6 +171,17 @@
             // "env": {
             //     "MUJOCO_GL": "egl"
             // },
+            // change experiment_path in eval config
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DV3/DVFD TS Eval",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "program": "dreamer_tree_search_eval.py",
             // change experiment_path in eval config
             "console": "integratedTerminal",
             "justMyCode": false

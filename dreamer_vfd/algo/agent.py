@@ -17,18 +17,13 @@ from torch.distributions.utils import probs_to_logits
 from sheeprl.algos.dreamer_v2.agent import WorldModel
 from sheeprl.algos.dreamer_v2.utils import compute_stochastic_state
 from sheeprl.models.models import CNN, MLP, DeCNN, LayerNormGRUCell, MultiDecoder, MultiEncoder
-from sheeprl.utils.distribution import (
-    OneHotCategoricalStraightThroughValidateArgs,
-    OneHotCategoricalValidateArgs,
-    TruncatedNormal,
-)
+from sheeprl.utils.distribution import TruncatedNormal, OneHotCategoricalStraightThroughValidateArgs
 from sheeprl.utils.model import LayerNormChannelLast, ModuleType, cnn_forward
 from sheeprl.utils.utils import symlog
 
 from dreamer_vfd.algo.utils import init_weights, uniform_init_weights
 
 import dreamer_vfd.algo.action_strategies as action_strategies
-
 
 
 class CNNEncoder(nn.Module):
@@ -543,11 +538,7 @@ class PlayerDV3(nn.Module):
             )[1].reshape(1, len(reset_envs), -1)
 
     def get_action(
-        self,
-        obs: Dict[str, Tensor],
-        is_training: bool = True,
-        mask: Optional[Dict[str, np.ndarray]] = None,
-        **kwargs
+        self, obs: Dict[str, Tensor], is_training: bool = True, mask: Optional[Dict[str, np.ndarray]] = None, **kwargs
     ) -> Tuple:
         """
         get_action is responsible for calling the appropriate action selection strategy
@@ -564,13 +555,7 @@ class PlayerDV3(nn.Module):
         """
 
         # Delegate to Strategy Pattern
-        return self.action_strategy.get_action(
-            self,
-            obs,
-            is_training,
-            mask,
-            **kwargs
-        )
+        return self.action_strategy.get_action(self, obs, is_training, mask, **kwargs)
 
 
 class Actor(nn.Module):
@@ -618,7 +603,7 @@ class Actor(nn.Module):
     ) -> None:
         super().__init__()
         self.distribution_cfg = distribution_cfg
-        self.distribution = distribution_cfg.pop("type").lower()
+        self.distribution = distribution_cfg.get("type", "auto").lower()
         if self.distribution not in ("auto", "normal", "tanh_normal", "discrete", "trunc_normal"):
             raise ValueError(
                 "The distribution must be on of: `auto`, `discrete`, `normal`, `tanh_normal` and `trunc_normal`. "
@@ -814,24 +799,25 @@ class DecomposedRewardModel(nn.Module):
         reward_model_cfg (Dict[str, Any]): config for the high level and each component reward model
         component_reward_cfg (Dict[str, Any): env config for component rewards
     """
+
     def __init__(
         self,
         input_dims: Union[int, Sequence[int]],
         reward_model_cfg: Dict[str, Any],
-        component_reward_cfg: Dict[str, Any]
+        component_reward_cfg: Dict[str, Any],
     ) -> None:
         super().__init__()
 
         # get the component reward names
         self.component_reward_names = [k for k in component_reward_cfg]
         # are we using separate mlps for each component?
-        self.separate_mlps = reward_model_cfg.get('separate_mlps', True)
+        self.separate_mlps = reward_model_cfg.get("separate_mlps", True)
         # init module names
-        self.module_names = self.component_reward_names if self.separate_mlps else ['components']
+        self.module_names = self.component_reward_names if self.separate_mlps else ["components"]
         # add a reward module for the original reward if configured
-        if reward_model_cfg.get('original_rewards', False):
+        if reward_model_cfg.get("original_rewards", False):
             self.predicts_original_reward = True
-            self.module_names.append('original_rewards')
+            self.module_names.append("original_rewards")
         else:
             self.predicts_original_reward = False
 
@@ -842,7 +828,7 @@ class DecomposedRewardModel(nn.Module):
         for module_name in self.module_names:
             output_dim = self.num_bins
             # if combined mlp, output bins * num component rewards
-            output_dim *= len(self.component_reward_names) if 'components' == module_name else 1
+            output_dim *= len(self.component_reward_names) if "components" == module_name else 1
             self.add_module(
                 module_name,
                 MLP(
@@ -856,12 +842,11 @@ class DecomposedRewardModel(nn.Module):
                     if reward_model_cfg.layer_norm
                     else None,
                     norm_args=[
-                        {"normalized_shape": reward_model_cfg.dense_units}
-                        for _ in range(reward_model_cfg.mlp_layers)
+                        {"normalized_shape": reward_model_cfg.dense_units} for _ in range(reward_model_cfg.mlp_layers)
                     ]
                     if reward_model_cfg.layer_norm
                     else None,
-                )
+                ),
             )
 
     @no_type_check
@@ -869,28 +854,25 @@ class DecomposedRewardModel(nn.Module):
         return self.predict_rewards(obs, True, self.predicts_original_reward)
 
     @no_type_check
-    def predict_rewards(
-        self,
-        obs: Tensor,
-        components: bool = True,
-        original_reward: bool = True
-    ) -> Dict[str, Tensor]:
+    def predict_rewards(self, obs: Tensor, components: bool = True, original_reward: bool = True) -> Dict[str, Tensor]:
         output_dict = dict()
         for module_name in self.module_names:
             # skip prediction of original reward
-            if 'original_rewards' == module_name and not original_reward:
+            if "original_rewards" == module_name and not original_reward:
                 continue
             # skip prediction of components
-            if module_name in self.component_reward_names + ['components'] and not components:
+            if module_name in self.component_reward_names + ["components"] and not components:
                 continue
             # raise an error if trying to predict the original reward without the model configured to do so
             if original_reward and not self.predicts_original_reward:
-                raise RuntimeError('Trying to predict the orignal reward but the model was configured \
-                                   with reward_model_cfg.original_reward set to False.')
+                raise RuntimeError(
+                    "Trying to predict the orignal reward but the model was configured \
+                                   with reward_model_cfg.original_reward set to False."
+                )
             # perform forward pass on the module
             output = self._modules[module_name](obs)
             # split output if using combined mlps
-            if 'components' == module_name:
+            if "components" == module_name:
                 # split the component outputs
                 component_outputs = torch.split(output, self.num_bins, dim=-1)
                 # TODO do shape checking
@@ -905,6 +887,7 @@ class DecomposedRewardModel(nn.Module):
     def last_layer_weight_init(self, fn: Callable):
         for module_name in self.module_names:
             self._modules[module_name].model[-1].apply(fn)
+
 
 def build_models(
     fabric: Fabric,
@@ -1046,7 +1029,7 @@ def build_models(
     reward_model = DecomposedRewardModel(
         input_dims=latent_state_size,
         reward_model_cfg=world_model_cfg.reward_model,
-        component_reward_cfg=cfg.env.component_reward_config
+        component_reward_cfg=cfg.env.component_reward_config,
     )
     continue_model = MLP(
         input_dims=latent_state_size,
@@ -1099,9 +1082,7 @@ def build_models(
     #     else None,
     # )
     critic = DecomposedRewardModel(
-        input_dims=latent_state_size,
-        reward_model_cfg=critic_cfg,
-        component_reward_cfg=cfg.env.component_reward_config
+        input_dims=latent_state_size, reward_model_cfg=critic_cfg, component_reward_cfg=cfg.env.component_reward_config
     )
 
     actor.apply(init_weights)
