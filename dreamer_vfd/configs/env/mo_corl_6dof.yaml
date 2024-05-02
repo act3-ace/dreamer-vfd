@@ -1,5 +1,5 @@
 defaults:
-  - default_scalar_mo_gym
+  - default_mo_gym
   - _self_
 
 # Override from default config
@@ -12,7 +12,7 @@ wrapper:
   id: ${env.id}
   # render_mode: rgb_array
   # add inspection config to gymnasium kwargs
-  config: /opt/project/dreamer_vfd/configs/corl/translational-inspection/experiment.yml
+  config: /opt/project/dreamer_vfd/configs/corl/weighted-six-dof-inspection/experiment.yml
   is_mo: True
   reward_config: ${env.component_reward_config}
 

@@ -46,7 +46,7 @@ from pydantic import ImportString
 # from stable_baselines3 import A2C
 
 
-def convert_continuous_nested_spaces(spaces, lows, highs, dims, keys, path):
+def convert_continuous_nested_spaces_to_box(spaces, lows, highs, dims, keys, path):
     """
     recursive function to parse nested gymnasium spaces. compiles a list of keys for future
     access to actions / obs.
@@ -62,12 +62,12 @@ def convert_continuous_nested_spaces(spaces, lows, highs, dims, keys, path):
     elif isinstance(spaces, gymnasium.spaces.Dict):
         # Recursively handle Dict
         for key, space in spaces.spaces.items():
-            lows, highs, dims, keys = convert_continuous_nested_spaces(space, lows, highs, dims, keys, path + [key])
+            lows, highs, dims, keys = convert_continuous_nested_spaces_to_box(space, lows, highs, dims, keys, path + [key])
         return lows, highs, dims, keys
     elif isinstance(spaces, gymnasium.spaces.Tuple):
         # Recursively handle Tuple
         for index, space in enumerate(spaces.spaces):
-            lows, highs, dims, keys = convert_continuous_nested_spaces(space, lows, highs, dims, keys, path + [index])
+            lows, highs, dims, keys = convert_continuous_nested_spaces_to_box(space, lows, highs, dims, keys, path + [index])
         return lows, highs, dims, keys
     else:
         # Unsupported space type
@@ -91,16 +91,16 @@ def assign_actions(keys, key_index, action_dict, action, action_index):
     else:
         action_dict[keys[key_index]] = action[action_index]
 
-def construct_action_dict(spaces):
+def construct_action_dict_from_action_space(spaces):
     if isinstance(spaces, gymnasium.spaces.Box):
         # Replace gymnasium.spaces.Box with an empty numpy array of the same shape
         return np.empty(spaces.shape, dtype=spaces.dtype)
     elif isinstance(spaces, gymnasium.spaces.Dict):
         # Recursively convert each item in the dictionary
-        return {key: construct_action_dict(space) for key, space in spaces.spaces.items()}
+        return {key: construct_action_dict_from_action_space(space) for key, space in spaces.spaces.items()}
     elif isinstance(spaces, gymnasium.spaces.Tuple):
         # Recursively convert each item in the tuple
-        return tuple(construct_action_dict(space) for space in spaces.spaces)
+        return tuple(construct_action_dict_from_action_space(space) for space in spaces.spaces)
     else:
         # Unsupported space type
         raise ValueError("Unsupported space type encountered: {}".format(type(spaces)))
@@ -233,7 +233,7 @@ class CorlInspectionGym(CorlGymEnv):
         """
         Override with desired action space conversion
         """
-                # self._single_layer_action = convert_gymnasium_space(self.corl_ma_env.action_space, SingleLayerDict)
+        # self._single_layer_action = convert_gymnasium_space(self.corl_ma_env.action_space, SingleLayerDict)
         # flat_spaces = space_utils.flatten_space(self._single_layer_action)
 
         # discrete_dim = []
@@ -257,13 +257,13 @@ class CorlInspectionGym(CorlGymEnv):
 
         # use generic func
         spaces = self.corl_ma_env.action_space
-        self.empty_action_dict = construct_action_dict(spaces)
+        self.empty_action_dict = construct_action_dict_from_action_space(spaces)
         lows = np.array([])
         highs = np.array([])
         dims = 0
         keys = []
         path = []
-        lows, highs, dims, keys = convert_continuous_nested_spaces(spaces, lows, highs, dims, keys, path)
+        lows, highs, dims, keys = convert_continuous_nested_spaces_to_box(spaces, lows, highs, dims, keys, path)
         self.action_keys = keys
         action_space = gymnasium.spaces.Box(low=lows, high=highs, shape=(dims,))
         return action_space
@@ -329,7 +329,7 @@ class CorlInspectionGym(CorlGymEnv):
         dims = 0
         keys = []
         path = []
-        lows, highs, dims, keys = convert_continuous_nested_spaces(spaces, lows, highs, dims, keys, path)
+        lows, highs, dims, keys = convert_continuous_nested_spaces_to_box(spaces, lows, highs, dims, keys, path)
         self.obs_keys = keys
         obs_space = gymnasium.spaces.Box(low=lows, high=highs, shape=(dims,))
         return obs_space

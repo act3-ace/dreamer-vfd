@@ -1,8 +1,8 @@
 # @package _global_
 
 defaults:
-  - dreamer_v3
-  - override /env: scalar_corl
+  - dreamer_vfd
+  - override /env: mo_corl_translational
   - _self_
 
 # Experiment
