@@ -22,7 +22,6 @@ from gymnasium import Env
 import gymnasium
 import copy
 from corl.environment.multi_agent_env import ACT3MultiAgentEnv
-import typing
 from pydantic import ImportString
 from corl.experiments.base_experiment import BaseExperiment, BaseExperimentValidator, ExperimentFileParse
 from corl.train_rl import parse_corl_args, build_experiment
