@@ -8,8 +8,11 @@
 # limitation or restriction. See accompanying README and LICENSE for details.
 # ---------------------------------------------------------------------------
 """
-Extra callbacks that can be for evaluating during training to
-generate episode artifacts.
+This module defines the nessecary classes for running CoRL environments in Sheeprl.
+This includes an abstract CoRLGymEnv, CorlInspectionGym, and SheeprlExperiment classes.
+They encapsulate CoRL, parse CoRL experiment configs to set up CoRL experiments
+inside a gymnasium wrapper and handle action and observation space conversions, so that
+CoRL experiments can be run with Value Function Decomposition in sheeprl.
 """
 
 import typing
@@ -19,36 +22,22 @@ from gymnasium import Env
 import gymnasium
 import copy
 from corl.environment.multi_agent_env import ACT3MultiAgentEnv
-
-from corl.libraries.env_space_util import SingleLayerDict, convert_gymnasium_space, convert_sample
-from gymnasium import spaces
-from ray.rllib.utils.spaces import space_utils
-from corl.train_rl import build_experiment, parse_corl_args
-import flatten_dict
-from corl.experiments.base_experiment import BaseExperiment, ExperimentFileParse, ExperimentParse
-from corl.parsers.yaml_loader import load_file
-from corl.train_rl import merge_cfg_and_args
-
-
-# ---------------------------------------------------------------------------
-# Air Force Research Laboratory (AFRL) Autonomous Capabilities Team (ACT3)
-# Reinforcement Learning (RL) Core.
-#
-# This is a US Government Work not subject to copyright protection in the US.
-#
-# The use, dissemination or disclosure of data in this file is subject to
-# limitation or restriction. See accompanying README and LICENSE for details.
-# ---------------------------------------------------------------------------
 import typing
-
-from corl.experiments.base_experiment import BaseExperiment, BaseExperimentValidator, ExperimentFileParse
 from pydantic import ImportString
-# from stable_baselines3 import A2C
+from corl.experiments.base_experiment import BaseExperiment, BaseExperimentValidator, ExperimentFileParse
+from corl.train_rl import parse_corl_args, build_experiment
 
 
-def convert_continuous_nested_spaces_to_box(spaces, lows, highs, dims, keys, path):
+def convert_continuous_nested_spaces_to_box(
+    spaces: gymnasium.spaces.Box | gymnasium.spaces.Dict | gymnasium.spaces.Tuple,
+    lows: np.ndarray,
+    highs: np.ndarray,
+    dims: int,
+    keys: typing.List[typing.List[str|int]],
+    path: typing.List[typing.List[str|int]]
+) -> (np.ndarray, np.ndarray, int, typing.List[typing.List]):
     """
-    recursive function to parse nested gymnasium spaces. compiles a list of keys for future
+    Recursive function to parse nested gymnasium spaces. compiles a list of keys for future
     access to actions / obs.
     """
     if isinstance(spaces, gymnasium.spaces.Box):
@@ -73,7 +62,15 @@ def convert_continuous_nested_spaces_to_box(spaces, lows, highs, dims, keys, pat
         # Unsupported space type
         raise ValueError("Unsupported space type encountered: {}".format(type(spaces)))
 
-def access_obs(keys, key_index, obs):
+def access_obs(
+    keys: typing.List[typing.List[str|int]],
+    key_index: int,
+    obs: gymnasium.spaces.Box | gymnasium.spaces.Dict | gymnasium.spaces.Tuple
+) -> float | np.float32:
+    """
+    Recursive function responsible for accessing values from a CoRL observation using stored
+    observation keys.
+    """
     if key_index < len(keys) - 1:
         key = keys[key_index]
         key_index += 1
@@ -82,7 +79,17 @@ def access_obs(keys, key_index, obs):
     else:
         return obs[keys[key_index]]
 
-def assign_actions(keys, key_index, action_dict, action, action_index):
+def assign_actions(
+    keys: typing.List[typing.List[str|int]],
+    key_index: int,
+    action_dict: typing.Dict | typing.OrderedDict,
+    action: np.ndarray,
+    action_index: int
+):
+    """
+    Recursive function responsible for assigning sheeprl action values into an action_dict
+    using stored action_keys and empty_action_dict structure.
+    """
     if key_index < len(keys) - 1:
         key = keys[key_index]
         key_index += 1
@@ -91,7 +98,11 @@ def assign_actions(keys, key_index, action_dict, action, action_index):
     else:
         action_dict[keys[key_index]] = action[action_index]
 
-def construct_action_dict_from_action_space(spaces):
+def construct_action_dict_from_action_space(spaces: gymnasium.spaces.Box | gymnasium.spaces.Dict | gymnasium.spaces.Tuple) -> dict:
+    """
+    Recursive function responsible for using a nested action space to construct an empty action_dict.
+    This function assumes the action space is continuous and makes use of gymnasium.spaces.Box objects.
+    """
     if isinstance(spaces, gymnasium.spaces.Box):
         # Replace gymnasium.spaces.Box with an empty numpy array of the same shape
         return np.empty(spaces.shape, dtype=spaces.dtype)
@@ -110,13 +121,11 @@ class SheeprlExperimentValidator(BaseExperimentValidator):
     """ """
     env_config: dict[str, typing.Any]
     gym: ImportString
-    # policy: str = "MlpPolicy"
-    # steps: int = 10_000
 
 
 class SheeprlExperiment(BaseExperiment):
     """
-    The Stable Baseline Experiment is an experiment for running the corl envs with stable baselines.
+    The SheeprlExperiment is an experiment for running the corl envs with Sheeprl.
     """
 
     def __init__(self, **kwargs) -> None:
@@ -128,20 +137,9 @@ class SheeprlExperiment(BaseExperiment):
         return SheeprlExperimentValidator
 
     def run_experiment(self, args: ExperimentFileParse) -> None:
+        # the experiment class is used to parse the CoRL configs, while sheeprl initializes the
+        # CorlInspectionGym and runs training
         pass
-        # # Create environment
-        # self.config.env_config["agents"], self.config.env_config["agent_platforms"] = self.create_agents(
-        #     args.platform_config,
-        #     args.agent_config,
-        # )
-
-        # environment = self.config.gym(self.config.env_config)
-
-        # # SB3 is single agent and the corl agent policies are not used
-        # model = A2C(self.config.policy, environment, verbose=1)
-
-        # # Train the agent
-        # model.learn(total_timesteps=self.config.steps)
 
 class CorlGymEnv(Env):
     """gymnaisum Env that wraps the ACT3MultiAgentEnv so it can be used with other training frameworks"""
@@ -167,7 +165,10 @@ class CorlGymEnv(Env):
 
         if self.is_mo:
             # parse decomposed reward info
-            trainable_info = self.corl_ma_env.reward_info['blue0_ctrl'] #TODO: remove hardcode
+            if len(self.corl_ma_env.reward_info.keys()) != 1:
+                # assuming 1 agent for now
+                raise ValueError("environment's reward_info is either empty or contains more than one agent")
+            trainable_info = next(iter(self.corl_ma_env.reward_info.values()))
             reward = np.array([elem for elem in trainable_info.values()])
             trainable_info['original_reward'] = next(iter(trainable_rewards.values()))
 
@@ -215,14 +216,8 @@ class CorlInspectionGym(CorlGymEnv):
     """gymnaisum Env that wraps the ACT3MultiAgentEnv so it can be used with other training frameworks"""
 
     def __init__(self, config: str, is_mo: bool = False) -> None:
-        # parse experiment config
+        # parse CoRL experiment config
         args = parse_corl_args(["--cfg", config])
-        # cfg = load_file(config_filename=args.cfg)
-        # cfg = merge_cfg_and_args(cfg, args)
-        # experiment_file_validated = ExperimentFileParse(**cfg)
-        # config = load_file(config_filename=str(experiment_file_validated.config))
-        # experiment_parse = ExperimentParse(**config)
-
         experiment_class, experiment_file_validated = build_experiment(args)
         experiment_class.config.env_config["agents"], experiment_class.config.env_config["agent_platforms"] = experiment_class.create_agents(
             experiment_file_validated.platform_config, experiment_file_validated.agent_config
@@ -233,29 +228,6 @@ class CorlInspectionGym(CorlGymEnv):
         """
         Override with desired action space conversion
         """
-        # self._single_layer_action = convert_gymnasium_space(self.corl_ma_env.action_space, SingleLayerDict)
-        # flat_spaces = space_utils.flatten_space(self._single_layer_action)
-
-        # discrete_dim = []
-        # for space in flat_spaces:
-        #     if not isinstance(space, spaces.Discrete):
-        #         raise ValueError(f"unexpected space type space {type(space)}")
-        #     discrete_dim.append(space.n)
-
-        # return spaces.MultiDiscrete(discrete_dim)
-
-        # # convert nested space to Box #TODO: genericise w recursive helper function
-        # # flat_spaces = flatten_dict.flatten(self.corl_ma_env.action_space)
-        # x_thrust = self.corl_ma_env.action_space['blue0_ctrl']['RTAModule'][0]['x_thrust']
-        # y_thrust = self.corl_ma_env.action_space['blue0_ctrl']['RTAModule'][1]['y_thrust']
-        # z_thrust = self.corl_ma_env.action_space['blue0_ctrl']['RTAModule'][2]['z_thrust']
-        # low = np.append(np.append(x_thrust.low, y_thrust.low), z_thrust.low)
-        # high = np.append(np.append(x_thrust.high, y_thrust.high), z_thrust.high)
-
-        # self.action_space = gymnasium.spaces.Box(low=low, high=high, shape=(3,))
-        # return self.action_space
-
-        # use generic func
         spaces = self.corl_ma_env.action_space
         self.empty_action_dict = construct_action_dict_from_action_space(spaces)
         lows = np.array([])
@@ -272,26 +244,6 @@ class CorlInspectionGym(CorlGymEnv):
         """
         Override with desired action conversion
         """
-        # new_sample = self._single_layer_action.sample()
-        # for i, key in enumerate(self._single_layer_action):
-        #     new_sample[key] = action[i]
-
-        # return convert_sample(new_sample, self._single_layer_action, self.corl_ma_env.action_space)
-
-        # convert sheeprl action into corl action_dict
-        # action_dict = {
-        #     'blue0_ctrl': {
-        #         'RTAModule': (
-        #             {'x_thrust': np.array([action[0]])},
-        #             {'y_thrust': np.array([action[1]])},
-        #             {'z_thrust': np.array([action[2]])},
-        #         )
-        #     }
-        # }
-
-        # return action_dict
-
-        # generic action_dict construction
         action_dict = copy.deepcopy(self.empty_action_dict)
         action_index = 0
         for keys in self.action_keys:
@@ -303,26 +255,6 @@ class CorlInspectionGym(CorlGymEnv):
         """
         Override with desired observation space conversion
         """
-        # observation space
-        # self.observation_space = self.env.observation_space['blue0_ctrl']
-        # self.observation_space = gymnasium.spaces.Dict(flatten_dict.flatten(self.corl_ma_env.observation_space))
-        # return self.observation_space
-        # return convert_gymnasium_space(input_space=self.corl_ma_env.observation_space, output_type=spaces.Box)
-
-        # # TODO: genericize
-        # position = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_Position']['direct_observation']
-        # velocity = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_Velocity']['direct_observation']
-        # inspected_points = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_InspectedPoints']['direct_observation']
-        # uninspected_points = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_UninspectedPoints']['direct_observation']
-        # sun_angle = self.corl_ma_env.observation_space['blue0_ctrl']['Obs_Sensor_SunAngle']['direct_observation']
-
-        # low = np.append(np.append(np.append(np.append(position.low, velocity.low), inspected_points.low), uninspected_points.low), sun_angle.low)
-        # high = np.append(np.append(np.append(np.append(position.high, velocity.high), inspected_points.high), uninspected_points.high), sun_angle.high)
-
-        # self.observation_space = gymnasium.spaces.Box(low=low, high=high, shape=(11,))
-        # return self.observation_space
-
-        # use generic func
         spaces = self.corl_ma_env.observation_space
         lows = np.array([])
         highs = np.array([])
@@ -338,19 +270,6 @@ class CorlInspectionGym(CorlGymEnv):
         """
         Override with desired observation conversion
         """
-        # return convert_sample(obs, self.corl_ma_env.observation_space, self.observation_space)
-        # convert corl obs to sheeprl obs
-        # TODO: genericize
-        # position = obs['blue0_ctrl']['Obs_Sensor_Position']['direct_observation']
-        # velocity = obs['blue0_ctrl']['Obs_Sensor_Velocity']['direct_observation']
-        # inspected_points = obs['blue0_ctrl']['Obs_Sensor_InspectedPoints']['direct_observation']
-        # uninspected_points = obs['blue0_ctrl']['Obs_Sensor_UninspectedPoints']['direct_observation']
-        # sun_angle = obs['blue0_ctrl']['Obs_Sensor_SunAngle']['direct_observation']
-
-        # sheeprl_obs = np.append(np.append(np.append(np.append(position, velocity), inspected_points), uninspected_points), sun_angle)
-        # return sheeprl_obs
-
-        # generic obs conversion
         sheeprl_obs = np.array([])
         for keys in self.obs_keys:
             value = access_obs(keys, 0, obs)
@@ -359,179 +278,3 @@ class CorlInspectionGym(CorlGymEnv):
             else:
                 sheeprl_obs = np.append(sheeprl_obs, np.array([value]))
         return sheeprl_obs
-
-
-
-
-
-# from __future__ import annotations
-
-# from typing import Any, Dict, SupportsFloat, Tuple
-
-# import mo_gymnasium as mo_gym
-# import gymnasium as gym
-
-# from dreamer_vfd.utils.imports import _IS_MO_GYM_AVAILABLE
-
-# if not _IS_MO_GYM_AVAILABLE:
-#     raise ModuleNotFoundError(_IS_MO_GYM_AVAILABLE)
-
-# # try:
-# #     from safe_autonomy_simulation.gym_envs.inspection_env import InspectionEnv
-# # except:
-# #     print("safe-autonomy-simulation not installed")
-
-# from corl.environment.multi_agent_env import ACT3MultiAgentEnv
-# from corl.test_utils import full_training
-# from corl.train_rl import build_experiment, parse_corl_args
-# from corl.episode_parameter_providers.remote import RemoteEpisodeParameterProvider
-# from corl.libraries.factory import Factory
-# from corl.environment.base_multi_agent_env import BaseCorlMultiAgentEnv
-# import gc
-# import gymnasium
-# import flatten_dict
-# import ray
-# # from corl.experiments.base_experiment import BaseExperiment, BaseExperimentValidator, ExperimentFileParse
-
-
-# class CoRLGym(gymnasium.Env):
-
-#     def __init__(self, cfg: str):
-#         # Parse configs
-#         experiment_config = cfg
-#         ppo_rllib_config = {
-#             "rollout_fragment_length": 10,
-#             "train_batch_size": 10,
-#             "sgd_minibatch_size": 10,
-#             "num_workers": 1,
-#             "num_cpus_per_worker": 1,
-#             "num_envs_per_worker": 1,
-#             "num_cpus_for_driver": 1,
-#             "num_gpus_per_worker": 0,
-#             "num_gpus": 0,
-#             "num_sgd_iter": 30,
-#             "seed": 1,
-#         }  # TODO: stop criteria? ckpt freq?
-
-
-#         tmp_path = "/opt/project/dreamer_vfd/logs/default_corl_training"
-#         args = parse_corl_args(["--cfg", experiment_config])
-#         experiment_class, experiment_file_validated = build_experiment(args)
-
-#         # TODO: remove?
-#         self.update_rllib_experiment_for_test(experiment_class, experiment_file_validated, ppo_rllib_config, tmp_path)
-#         # experiment_class.config.tune_config["stop"]["training_iteration"] = 2
-#         # experiment_class.config.tune_config["keep_checkpoints_num"] = 1
-#         # experiment_class.run_experiment(experiment_file_validated)
-
-
-#         # set up from RllibExperiment.run_experiment()
-#         rllib_config = experiment_class._select_rllib_config(args.compute_platform)
-
-#         # experiment_class.initialize_ray(args.compute_platform, args.debug)
-
-#         experiment_class.config.env_config["agents"], experiment_class.config.env_config["agent_platforms"] = experiment_class.create_agents(
-#             experiment_file_validated.platform_config, experiment_file_validated.agent_config
-#         )
-
-#         if experiment_file_validated.output:
-#             experiment_class.config.env_config["output_path"] = str(experiment_file_validated.output)
-#             # experiment_class.config.tune_config["storage_path"] = str(experiment_file_validated.output)
-
-#         if experiment_file_validated.name:
-#             experiment_class.config.env_config["TrialName"] = experiment_file_validated.name
-
-#         experiment_class._add_trial_creator()
-
-#         if not experiment_class.config.ray_config["local_mode"]:
-#             experiment_class.config.env_config["episode_parameter_provider"] = RemoteEpisodeParameterProvider.wrap_epp_factory(
-#                 Factory(**experiment_class.config.env_config["episode_parameter_provider"]),
-#                 actor_name=BaseCorlMultiAgentEnv.episode_parameter_provider_name,
-#             )
-
-#             for agent_name, agent_configs in experiment_class.config.env_config["agents"].items():
-#                 agent_configs.class_config.config["episode_parameter_provider"] = RemoteEpisodeParameterProvider.wrap_epp_factory(
-#                     Factory(**agent_configs.class_config.config["episode_parameter_provider"]), agent_name
-#                 )
-#         # tmp_env: ACT3MultiAgentEnv = experiment_class.create_environment()
-#         tmp_env = ACT3MultiAgentEnv(experiment_class.config.env_config)
-#         experiment_class.config.env_config["epp_registry"] = tmp_env.config.epp_registry
-#         policies, train_policies, available_policies = experiment_class.create_policies(tmp_env)
-
-#         experiment_class._update_rllib_config(rllib_config, train_policies, policies, experiment_file_validated, available_policies)
-#         # experiment_class._update_tune_config()
-
-#         experiment_class._enable_episode_parameter_provider_checkpointing()
-
-#         search_class = None
-#         if experiment_class.config.hparam_search_class is not None:
-#             if experiment_class.config.hparam_search_config is not None:
-#                 search_class = experiment_class.config.hparam_search_class(**experiment_class.config.hparam_search_config)
-#             else:
-#                 search_class = experiment_class.config.hparam_search_class()
-#             search_class.add_algorithm_hparams(rllib_config, experiment_class.config.tune_config)
-
-#         experiment_class.on_configuration_end(experiment_file_validated, rllib_config)
-
-#         # if experiment_class.config.configuration_only:
-#         #     return
-#         # this environment may have initialized something on worker process, so just be to sure it is not going to collide
-#         # with anything
-#         del tmp_env
-#         gc.collect()
-
-#         # self.env = experiment_class.create_environment()
-#         self.env = ACT3MultiAgentEnv(experiment_class.config.env_config)
-
-#         # super().__init__(env)
-
-#         # self.observation_space.seed(seed)
-#         # self.action_space.seed(seed)
-
-#         # Set up obs and action space
-#         # action space
-#         # self.action_space = self.env.action_space['blue0_ctrl'] # TODO: flatten obs space instead of remove top level
-#         self.action_space = gymnasium.spaces.Dict(flatten_dict.flatten(self.env.action_space))
-#         # observation space
-#         # self.observation_space = self.env.observation_space['blue0_ctrl']
-#         self.observation_space = gymnasium.spaces.Dict(flatten_dict.flatten(self.env.observation_space))
-#         # reward range
-#         # self.reward_range
-#         # spec
-#         # metadata
-#         # np random
-#         self.np_random = self.env.rng
-
-#         # shut down ray cluster
-#         ray.shutdown()
-#         # self.action_space = gymnasium.spaces.Box(1,1,[1])
-#         # self.observation_space = gymnasium.spaces.Box(1,1,[1])
-
-
-#     def step(self, action: Any) -> tuple[Any, SupportsFloat, bool, bool, dict[str, Any]]:
-#         # convert action to action_dict?
-#         return self.env.step(action)
-
-#     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> tuple[Any, dict[str, Any]]:
-#         return self.env.reset(seed)
-
-#     def render(self):
-#         ...
-
-#     def close(self):
-#         ...
-
-#     def update_rllib_experiment_for_test(self, experiment_class, experiment_file_validated, test_rllib_config, tmp_path):
-#         experiment_class.config.rllib_configs["local"].update(test_rllib_config)
-#         if "model" in experiment_class.config.rllib_configs["local"]:
-#             experiment_class.config.rllib_configs["local"]["model"].reset()
-
-#         experiment_class.config.ray_config["ignore_reinit_error"] = True
-#         if "_temp_dir" in experiment_class.config.ray_config:
-#             del experiment_class.config.ray_config["_temp_dir"]
-#         experiment_class.config.env_config["output_path"] = str(tmp_path + "/training")
-#         experiment_class.config.tune_config["stop"]["training_iteration"] = 1
-#         experiment_class.config.tune_config["storage_path"] = str(tmp_path + "/training")
-#         experiment_class.config.tune_config["checkpoint_freq"] = 1
-#         experiment_class.config.tune_config["max_failures"] = 1
-#         experiment_file_validated.compute_platform = "local"
