@@ -20,12 +20,21 @@ component_reward_config:
   ObservedPointsReward:
     index: 0
     scale: 1
-  InspectionSuccessReward:
+  SafeInspectionSuccessReward:
     index: 1
     scale: 1
   InspectionCrashReward:
     index: 2
     scale: 1
-  InspectionDeltaVReward:
+  MaxDistanceDoneReward:
     index: 3
+    scale: 1
+  LiveTimestepReward:
+    index: 4
+    scale: 1
+  FacingChiefReward:
+    index: 5
+    scale: 1
+  InspectionDeltaVReward:
+    index: 6
     scale: 1

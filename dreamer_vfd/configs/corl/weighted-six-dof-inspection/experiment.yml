@@ -1,3 +1,4 @@
+---
 #--------------------------------------------------------------------------
 #Air Force Research Laboratory (AFRL) Autonomous Capabilities Team (ACT3)
 #Reinforcement Learning (RL) Core Extension.
@@ -12,12 +13,12 @@
 # Experiment Setup
 ##################
 
-"config": "configs/weighted-six-dof-inspection/task.yml"
+"config": "/opt/project/dreamer_vfd/configs/corl/weighted-six-dof-inspection/task.yml"
 "platform_config":
   - name: "blue0"
-    config: "configs/weighted-six-dof-inspection/platform.yml"
+    config: "/opt/project/dreamer_vfd/configs/corl/weighted-six-dof-inspection/platform.yml"
 "agent_config":
   - name: "blue0_ctrl"
     platforms: ["blue0"]
-    config: "configs/weighted-six-dof-inspection/agent.yml"
-    policy: "configs/weighted-six-dof-inspection/ppo.yml"
+    config: "/opt/project/dreamer_vfd/configs/corl/weighted-six-dof-inspection/agent.yml"
+    policy: "/opt/project/dreamer_vfd/configs/corl/weighted-six-dof-inspection/ppo.yml"

@@ -284,5 +284,5 @@
             },
         },
     ],
-    "reference_store": !include configs/weighted-six-dof-inspection/parameters.yml
+    "reference_store": !include /opt/project/dreamer_vfd/configs/corl/weighted-six-dof-inspection/parameters.yml
 }
