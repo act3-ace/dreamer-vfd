@@ -64,15 +64,15 @@
             "justMyCode": false
         },
         {
-            "name": "DVFD CoRL Translational",
+            "name": "DV3 CoRL 6DOF Inspection",
             "type": "python",
             "python": "${command:python.interpreterPath}",
             "cwd": "${workspaceFolder}",
             "request": "launch",
             "module": "dreamer_vfd",
             "args": [
-                "exp=dreamer_vfd_corl_translational",
-                "algo=dreamer_vfd"
+                "exp=dreamer_v3_corl_6dof",
+                "algo=dreamer_v3"
             ],
             "console": "integratedTerminal",
             "justMyCode": false
@@ -86,6 +86,20 @@
             "module": "dreamer_vfd",
             "args": [
                 "exp=dreamer_vfd_corl_6dof",
+                "algo=dreamer_vfd"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DVFD CoRL Translational",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_corl_translational",
                 "algo=dreamer_vfd"
             ],
             "console": "integratedTerminal",

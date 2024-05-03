@@ -143,7 +143,7 @@ class SheeprlExperiment(BaseExperiment):
 class CorlGymEnv(Env):
     """gymnaisum Env that wraps the ACT3MultiAgentEnv so it can be used with other training frameworks"""
 
-    def __init__(self, config: dict[str, typing.Any], is_mo: bool = False) -> None:
+    def __init__(self, config: dict[str, typing.Any]) -> None:#, is_mo: bool = False) -> None:
         self.corl_ma_env = ACT3MultiAgentEnv(config)
 
         # Convert the spaces to gymnasium spaces
@@ -153,31 +153,31 @@ class CorlGymEnv(Env):
         self._episode_length = 0
         # self.is_mo = is_mo
 
-    def step(self, action):
-        if self._episode_length == 0:
-            action = self.action_space.sample()
+    # def step(self, action):
+    #     if self._episode_length == 0:
+    #         action = self.action_space.sample()
 
-        corl_actions = self._convert_action(action)
+    #     corl_actions = self._convert_action(action)
 
-        trainable_observations, trainable_rewards, trainable_dones, dones, trainable_info = self.corl_ma_env.step(corl_actions)
-        reward = next(iter(trainable_rewards.values()))
+    #     trainable_observations, trainable_rewards, trainable_dones, dones, trainable_info = self.corl_ma_env.step(corl_actions)
+    #     reward = next(iter(trainable_rewards.values()))
 
-        # if self.is_mo:
-        #     # parse decomposed reward info
-        #     if len(self.corl_ma_env.reward_info.keys()) != 1:
-        #         # assuming 1 agent for now
-        #         raise ValueError("environment's reward_info is either empty or contains more than one agent")
-        #     trainable_info = next(iter(self.corl_ma_env.reward_info.values()))
-        #     reward = np.array([elem for elem in trainable_info.values()])
-        #     trainable_info['original_reward'] = next(iter(trainable_rewards.values()))
+    #     if self.is_mo:
+    #         # parse decomposed reward info
+    #         if len(self.corl_ma_env.reward_info.keys()) != 1:
+    #             # assuming 1 agent for now
+    #             raise ValueError("environment's reward_info is either empty or contains more than one agent")
+    #         trainable_info = next(iter(self.corl_ma_env.reward_info.values()))
+    #         reward = np.array([elem for elem in trainable_info.values()])
+    #         trainable_info['original_reward'] = next(iter(trainable_rewards.values()))
 
-        return (
-            self._convert_obs(trainable_observations),
-            reward,
-            any(trainable_dones.values()),
-            any(dones.values()),
-            trainable_info,
-        )
+    #     return (
+    #         self._convert_obs(trainable_observations),
+    #         reward,
+    #         any(trainable_dones.values()),
+    #         any(dones.values()),
+    #         trainable_info,
+    #     )
 
     def reset(self, *, seed=None, options=None):
         # Get the trainable items from the base environment
