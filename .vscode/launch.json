@@ -5,14 +5,6 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python: Current File",
-            "type": "python",
-            "request": "launch",
-            "program": "${file}",
-            "console": "integratedTerminal",
-            "justMyCode": true
-        },
-        {
             "name": "DV3 Walker Walk",
             "type": "python",
             "python": "${command:python.interpreterPath}",
@@ -25,6 +17,104 @@
             "args": [
                 "exp=dreamer_v3_dmc_walker_walk",
                 "algo=dreamer_v3"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DV3 Scalar MO-LL",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_v3_lunar_lander",
+                "algo=dreamer_v3"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DV3 Scalar Inspection",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_v3_inspection",
+                "algo=dreamer_v3"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DV3 CoRL Translational",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_v3_corl_translational",
+                "algo=dreamer_v3"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DV3 CoRL 6DOF Inspection",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_v3_corl_6dof",
+                "algo=dreamer_v3"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DVFD CoRL 6DOF Inspection",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_corl_6dof",
+                "algo=dreamer_vfd"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DVFD CoRL Translational",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_corl_translational",
+                "algo=dreamer_vfd"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "DVFD Inspection",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_inspection",
+                "algo=dreamer_vfd"
             ],
             "console": "integratedTerminal",
             "justMyCode": false
@@ -67,20 +157,6 @@
             "args": [
                 "exp=dreamer_vfd_lunar_lander",
                 "algo=dreamer_vfd"
-            ],
-            "console": "integratedTerminal",
-            "justMyCode": false
-        },
-        {
-            "name": "DV3 Scalar MO-LL",
-            "type": "python",
-            "python": "${command:python.interpreterPath}",
-            "cwd": "${workspaceFolder}",
-            "request": "launch",
-            "module": "dreamer_vfd",
-            "args": [
-                "exp=dreamer_v3_lunar_lander",
-                "algo=dreamer_v3"
             ],
             "console": "integratedTerminal",
             "justMyCode": false
@@ -141,7 +217,6 @@
                 // "dreamer_v3_eval_config"
                 "dreamer_vfd_eval_config"
             ],
-
             // change experiment_path in eval config
             "console": "integratedTerminal",
             "justMyCode": false

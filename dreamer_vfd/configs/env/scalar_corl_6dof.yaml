@@ -1,0 +1,45 @@
+defaults:
+  - default_scalar_mo_gym
+  - _self_
+
+# Override from default config
+id: CorlGymnasiumEnv-v0
+sync_env: True
+
+# Wrapper to be instantiated
+wrapper:
+  _target_: dreamer_vfd.envs.corl_gym.CorlInspectionGym
+  # id: ${env.id}
+  # render_mode: rgb_array
+  # add inspection config to gymnasium kwargs
+  config: /opt/project/dreamer_vfd/configs/corl/weighted-six-dof-inspection/experiment.yml
+
+#   _target_: dreamer_vfd.envs.mo_gym.MOGymWrapper
+#   id: ${env.id}
+#   # render_mode: rgb_array
+#   # add inspection config to gymnasium kwargs
+#   config: /opt/project/dreamer_vfd/configs/corl/weighted-six-dof-inspection/experiment.yml
+#   reward_config: ${env.component_reward_config}
+
+# component_reward_config:
+#   ObservedPointsReward:
+#     index: 0
+#     scale: 1
+#   SafeInspectionSuccessReward:
+#     index: 1
+#     scale: 1
+#   InspectionCrashReward:
+#     index: 2
+#     scale: 1
+#   MaxDistanceDoneReward:
+#     index: 3
+#     scale: 1
+#   LiveTimestepReward:
+#     index: 4
+#     scale: 1
+#   FacingChiefReward:
+#     index: 5
+#     scale: 1
+#   InspectionDeltaVReward:
+#     index: 6
+#     scale: 1
