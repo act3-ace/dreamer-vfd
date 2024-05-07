@@ -1,6 +1,16 @@
 """Dreamer VFD custom distributions"""
 import torch
 from sheeprl.utils.distribution import OneHotCategoricalStraightThroughValidateArgs
+from torch.distributions import Bernoulli
+
+class BernoulliSafeMode(Bernoulli):
+    def __init__(self, probs=None, logits=None, validate_args=None):
+        super().__init__(probs, logits, validate_args)
+
+    @property
+    def mode(self):
+        mode = (self.probs > 0.5).to(self.probs)
+        return mode
 
 
 # pylint: disable=W0223
