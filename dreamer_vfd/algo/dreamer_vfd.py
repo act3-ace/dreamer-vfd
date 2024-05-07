@@ -18,7 +18,12 @@ from lightning.fabric.wrappers import _FabricModule
 from tensordict import TensorDict
 from tensordict.tensordict import TensorDictBase
 from torch import Tensor
-from torch.distributions import Bernoulli, Distribution, Independent
+
+# TODO: update sheeprl for torch.dist.bernoulli NaN bug fix
+# from torch.distributions import Bernoulli, Distribution, Independent
+from torch.distributions import Distribution, Independent
+from dreamer_vfd.utils.distribution import BernoulliSafeMode as Bernoulli
+
 from torch.distributions.utils import logits_to_probs
 from torch.optim import Optimizer
 from torch.utils.data import BatchSampler
@@ -300,26 +305,8 @@ def train(
         k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_rewards_dict.items()
     }
 
-    # taking the mode later on will result in nans if any logit value is 0 (> -eps or < eps).
-    # Issue when the logit being zero forces the probability to 0.5 (based on bernoulli.probs which calles the
-    # logits_to_probs method in torch.distributions.utils.py on the logits), which is then changed to nan in the
-    # mode function of torch.distributions.bernoulli.py. This ended up in actor parameters being nan.
-    cont_bernoulli = Bernoulli(logits=world_model.continue_model(imagined_trajectories), validate_args=validate_args)
-    # get the eps value for the specific logits dtype
-    cont_eps = torch.finfo(cont_bernoulli.logits.dtype).eps
-    # change any value between -eps to eps in logits to eps
-    cont_bernoulli.logits = torch.where(
-        (cont_bernoulli.logits < -2 * cont_eps) | (cont_bernoulli.logits > 2 * cont_eps),
-        cont_bernoulli.logits,
-        cont_eps * 2
-    )
-    # recalc and set probs since it is a lazy property
-    cont_bernoulli.probs = logits_to_probs(cont_bernoulli.logits, is_binary=True)
-    continues = Independent(
-        cont_bernoulli,
-        1,
-        validate_args=validate_args,
-    ).mode
+    continues = Independent(Bernoulli(logits=world_model.continue_model(imagined_trajectories)), 1).mode
+
     true_done = (1 - data["dones"]).flatten().reshape(1, -1, 1)
     continues = torch.cat((true_done, continues[1:]))
 
