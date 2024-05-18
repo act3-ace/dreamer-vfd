@@ -6,7 +6,7 @@ defaults:
   - _self_
 
 # num_episodes: 100
-num_episodes: 3
+num_episodes: 5
 env_seed: 100
 all_checkpoints: True
 log_level: 1
