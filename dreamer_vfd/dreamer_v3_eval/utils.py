@@ -10,7 +10,16 @@ import gymnasium as gym
 import numpy as np
 import torch
 from lightning import Fabric
-from dreamer_vfd.dreamer_v3_eval.metrics import ScalarReward, Losses, LunarLanderSuccessReward, VisualizeImagination, VisualizeTrajectory # pylint: disable=W0406
+from dreamer_vfd.dreamer_v3_eval.metrics import (
+    ScalarReward,
+    Losses,
+    LunarLanderSuccessReward,
+    VisualizeImagination,
+    VisualizeTrajectory,
+    InspectedPoints,
+    InspectionSuccess,
+    DeltaV
+) # pylint: disable=W0406
 from sheeprl.utils.env import make_env
 import dreamer_vfd.algo.action_strategies as action_strategies
 from sheeprl.utils.env import make_env
@@ -34,6 +43,7 @@ from dreamer_vfd.dreamer_v3_eval.step_metrics import (
     ObservationAccuracy,
 )
 
+import dreamer_vfd
 
 if TYPE_CHECKING:
     from sheeprl.algos.dreamer_v3.agent import PlayerDV3
@@ -200,9 +210,14 @@ def test(
                     preprocessed_obs[k] = v[None, ...].to(device) / 255
                 elif k in cfg.mlp_keys.encoder:
                     preprocessed_obs[k] = v[None, ...].to(device)
-            real_actions = actions = player.get_action(
-                preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}, is_continuous=player.actor.is_continuous
-            )
+            if isinstance(player, dreamer_vfd.algo.agent.PlayerDV3):
+                real_actions = actions = player.get_action(
+                    preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}, is_continuous=player.actor.is_continuous
+                )
+            else:
+                real_actions = actions = player.get_greedy_action(
+                    preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}
+                )
             actions = torch.cat(actions, -1).cpu().numpy()
             if player.actor.is_continuous:
                 real_actions = torch.cat(real_actions, -1).cpu().numpy()

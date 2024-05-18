@@ -1,0 +1,33 @@
+# @package _global_
+
+# specify here default training configuration
+defaults:
+  - custom_eval_config
+  - _self_
+
+# num_episodes: 100
+num_episodes: 3
+env_seed: 100
+all_checkpoints: True
+log_level: 1
+rerun: False
+name: eval_inspection_scalar
+checkpoint_path: none
+experiment_path: /data/petabyte/dreamer_vfd/dreamer_v3/inspection_translation_4envs/ds_32_ss_32_bs_32_sl_32_te_8/
+# experiment_path: <enter your exp path>
+output_path: /data/petabyte/dreamer_vfd/dreamer_v3/inspection_translation_4envs/ds_32_ss_32_bs_32_sl_32_te_8/eval_data.pkl
+
+env:
+  capture_video: False
+
+episode_metrics:
+  - name: "scalar reward"
+    class: "ScalarReward"
+  # - name: "losses"
+  #   class: "Losses"
+  - name: "success"
+    class: "InspectionSuccess"
+  - name: "DeltaV"
+    class: "DeltaV"
+  - name: "InspectedPoints"
+    class: "InspectedPoints"
