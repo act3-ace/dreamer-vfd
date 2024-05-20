@@ -10,7 +10,17 @@ import gymnasium as gym
 import numpy as np
 import torch
 from lightning import Fabric
+from sheeprl.utils.env import make_env
+import dreamer_vfd.algo.action_strategies as action_strategies
+from sheeprl.utils.env import make_env
+
+# pylint: disable=W0406,W0611
 from dreamer_vfd.dreamer_v3_eval.metrics import (
+    EpisodeMetric,
+    ComponentRewards,
+    FourRoomsSuccessReward,
+    PredictionAccuracy,
+    VisualizeImagination,
     ScalarReward,
     Losses,
     LunarLanderSuccessReward,
@@ -19,21 +29,6 @@ from dreamer_vfd.dreamer_v3_eval.metrics import (
     InspectedPoints,
     InspectionSuccess,
     DeltaV
-) # pylint: disable=W0406
-from sheeprl.utils.env import make_env
-import dreamer_vfd.algo.action_strategies as action_strategies
-from sheeprl.utils.env import make_env
-
-# pylint: disable=W0406,W0611
-from dreamer_vfd.dreamer_v3_eval.metrics import (
-    EpisodeMetric,
-    ScalarReward,
-    Losses,
-    LunarLanderSuccessReward,
-    ComponentRewards,
-    FourRoomsSuccessReward,
-    PredictionAccuracy,
-    VisualizeImagination,
 )
 from dreamer_vfd.dreamer_v3_eval.step_metrics import (
     StepMetric,
