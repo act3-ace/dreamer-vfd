@@ -8,7 +8,8 @@ defaults:
 # Experiment
 exp_name: "ds_32_ss_32_bs_32_sl_32_te_8"
 run_name: ${exp_name}/seed_${seed}
-seed: 36
+seed: 17
+
 per_rank_batch_size: 32
 per_rank_sequence_length: 32
 total_steps: 1000000

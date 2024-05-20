@@ -1,0 +1,51 @@
+exp_pickle_files:
+  - path: /data/petabyte/dreamer_vfd/dreamer_v3/inspection_translation2/CorlGymnasiumEnv-v0/ds_32_ss_32_bs_32_sl_32_te_8/eval_data.pkl
+    legend_name: DreamerV3
+  - path: /data/petabyte/dreamer_vfd/dreamer_vfd/inspection_translation/CorlGymnasiumEnv-v0/dreamer_vfd_no_img/eval_data.pkl
+    legend_name: DreamerVFD
+  - path: /data/petabyte/dreamer_vfd/dreamer_vfd/inspection_translation_img/CorlGymnasiumEnv-v0/ds_32_ss_32_bs_32_sl_32_te_8/eval_data.pkl
+    legend_name: DreamerVFD-img
+
+output_path: /data/petabyte/dreamer_vfd/plots/inspection_translation
+
+plots:
+  - name: Total Reward
+    x_axis: Checkpoint
+    y_axis: scalar reward
+    plot_type: std
+    file_name: total_reward.png
+  - name: Success
+    x_axis: Checkpoint
+    y_axis: success
+    plot_type: std
+    file_name: success.png
+  - name: Inspected Points
+    x_axis: Checkpoint
+    y_axis: InspectedPoints
+    plot_type: std
+    file_name: inspected_points.png
+  - name: DeltaV
+    x_axis: Checkpoint
+    y_axis: DeltaV
+    plot_type: std
+    file_name: deltav.png
+  # - name: Best Agent Total Reward
+  #   x_axis: best agent
+  #   y_axis: scalar reward
+  #   file_name: best_agent_total_reward.png
+  # - name: Best Agent (by Value Loss) Total Reward
+  #   x_axis: best agent
+  #   best_metric: losses.value_loss
+  #   method: min
+  #   y_axis: scalar reward
+  #   file_name: best_agent_total_reward_by_value_loss.png
+  # - name: Best Agent Value Loss
+  #   x_axis: best agent
+  #   method: min
+  #   y_axis: losses.value_loss
+  #   file_name: best_agent_value_loss.png
+  # - name: Best Agent (by Total Reward) Value Loss
+  #   x_axis: best agent
+  #   best_metric: scalar reward
+  #   y_axis: losses.value_loss
+  #   file_name: best_agent_value_loss_by_reward.png
