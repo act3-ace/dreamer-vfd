@@ -11,11 +11,11 @@ env_seed: 100
 all_checkpoints: True
 log_level: 1
 rerun: False
-name: eval_inspection_scalar
+name: eval_inspection_vfd
 checkpoint_path: none
-experiment_path: /data/petabyte/dreamer_vfd/dreamer_v3/inspection_translation_4envs/ds_32_ss_32_bs_32_sl_32_te_8/
+experiment_path: /data/petabyte/dreamer_vfd/dreamer_vfd/inspection_translation_img/CorlGymnasiumEnv-v0/ds_32_ss_32_bs_32_sl_32_te_8/
 # experiment_path: <enter your exp path>
-output_path: /data/petabyte/dreamer_vfd/dreamer_v3/inspection_translation_4envs/ds_32_ss_32_bs_32_sl_32_te_8/eval_data.pkl
+output_path: /data/petabyte/dreamer_vfd/dreamer_vfd/inspection_translation_img/CorlGymnasiumEnv-v0/ds_32_ss_32_bs_32_sl_32_te_8/eval_data.pkl
 
 env:
   capture_video: False
