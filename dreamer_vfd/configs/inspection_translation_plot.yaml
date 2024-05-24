@@ -1,51 +1,114 @@
 exp_pickle_files:
-  - path: /data/petabyte/dreamer_vfd/dreamer_v3/inspection_translation2/CorlGymnasiumEnv-v0/ds_32_ss_32_bs_32_sl_32_te_8/eval_data.pkl
+  - path: /opt/project/logs/runs/dreamer_v3/CorlGymnasiumEnv-v0/ds_32_ss_32_bs_32_sl_32_te_8/eval_data.pkl
     legend_name: DreamerV3
-  - path: /data/petabyte/dreamer_vfd/dreamer_vfd/inspection_translation/CorlGymnasiumEnv-v0/dreamer_vfd_no_img/eval_data.pkl
-    legend_name: DreamerVFD
-  - path: /data/petabyte/dreamer_vfd/dreamer_vfd/inspection_translation_img/CorlGymnasiumEnv-v0/ds_32_ss_32_bs_32_sl_32_te_8/eval_data.pkl
-    legend_name: DreamerVFD-img
+  # - path: /data/petabyte/dreamer_vfd/dreamer_vfd/inspection_translation/CorlGymnasiumEnv-v0/dreamer_vfd_no_img/eval_data.pkl
+  #   legend_name: DreamerVFD
+  # - path: /data/petabyte/dreamer_vfd/dreamer_vfd/inspection_translation_img/CorlGymnasiumEnv-v0/ds_32_ss_32_bs_32_sl_32_te_8/eval_data.pkl
+  #   legend_name: DreamerVFD-img
 
-output_path: /data/petabyte/dreamer_vfd/plots/inspection_translation
+output_path: /opt/project/output
 
 plots:
-  - name: Total Reward
+  - name: Episode Lengths
     x_axis: Checkpoint
-    y_axis: scalar reward
-    plot_type: std
-    file_name: total_reward.png
-  - name: Success
+    y_axis: Episode Steps
+    plot_type: mean
+    file_name: EpisodeLength.png
+  - name: DoneStatus
     x_axis: Checkpoint
-    y_axis: success
+    y_axis: DoneStatus
     plot_type: std
-    file_name: success.png
-  - name: Inspected Points
-    x_axis: Checkpoint
-    y_axis: InspectedPoints
-    plot_type: std
-    file_name: inspected_points.png
-  - name: DeltaV
-    x_axis: Checkpoint
-    y_axis: DeltaV
-    plot_type: std
-    file_name: deltav.png
-  # - name: Best Agent Total Reward
-  #   x_axis: best agent
+    file_name: DoneStatus.png
+
+  # - name: Total Reward
+  #   x_axis: Checkpoint
   #   y_axis: scalar reward
-  #   file_name: best_agent_total_reward.png
-  # - name: Best Agent (by Value Loss) Total Reward
-  #   x_axis: best agent
-  #   best_metric: losses.value_loss
-  #   method: min
-  #   y_axis: scalar reward
-  #   file_name: best_agent_total_reward_by_value_loss.png
-  # - name: Best Agent Value Loss
-  #   x_axis: best agent
-  #   method: min
+  #   plot_type: std
+  #   file_name: total_reward.png
+
+  # - name: Success
+  #   x_axis: Checkpoint
+  #   y_axis: success
+  #   plot_type: std
+  #   file_name: success.png
+  # - name: Inspected Points
+  #   x_axis: Checkpoint
+  #   y_axis: InspectedPoints
+  #   plot_type: std
+  #   file_name: inspected_points.png
+  # - name: DeltaV
+  #   x_axis: Checkpoint
+  #   y_axis: DeltaV
+  #   plot_type: std
+  #   file_name: deltav.png
+
+  # - name: ValueLoss
+  #   x_axis: Checkpoint
   #   y_axis: losses.value_loss
-  #   file_name: best_agent_value_loss.png
-  # - name: Best Agent (by Total Reward) Value Loss
-  #   x_axis: best agent
-  #   best_metric: scalar reward
-  #   y_axis: losses.value_loss
-  #   file_name: best_agent_value_loss_by_reward.png
+  #   plot_type: std
+  #   file_name: ValueLoss.png
+  # - name: PolicyLoss
+  #   x_axis: Checkpoint
+  #   y_axis: losses.policy_loss
+  #   plot_type: std
+  #   file_name: PolicyLoss.png
+  # - name: RecLoss
+  #   x_axis: Checkpoint
+  #   y_axis: losses.rec_loss
+  #   plot_type: std
+  #   file_name: RecLoss.png
+  # - name: KlLoss
+  #   x_axis: Checkpoint
+  #   y_axis: losses.kl
+  #   plot_type: std
+  #   file_name: KlLoss.png
+  # - name: StateLoss
+  #   x_axis: Checkpoint
+  #   y_axis: losses.state_loss
+  #   plot_type: std
+  #   file_name: StateLoss.png
+  # - name: RewardLoss
+  #   x_axis: Checkpoint
+  #   y_axis: losses.reward_loss
+  #   plot_type: std
+  #   file_name: RewardLoss.png
+  # - name: ObsLoss
+  #   x_axis: Checkpoint
+  #   y_axis: losses.observation_loss
+  #   plot_type: std
+  #   file_name: ObsLoss.png
+  # - name: ContinueLoss
+  #   x_axis: Checkpoint
+  #   y_axis: losses.continue_loss
+  #   plot_type: std
+  #   file_name: ContinueLoss.png
+  # - name: OgRewardAvgPredictionAccuracy
+  #   x_axis: Checkpoint
+  #   y_axis: PredictionAccuracy.original_rewards_avg
+  #   plot_type: std
+  #   file_name: OgRewardAvgPredictionAccuracy.png
+  # - name: OgRewardDiffAvgPredictionAccuracy
+  #   x_axis: Checkpoint
+  #   y_axis: PredictionAccuracy.original_rewards_diff_avg
+  #   plot_type: std
+  #   file_name: OgRewardDiffAvgPredictionAccuracy.png
+  # - name: OgRewardDiffStdPredictionAccuracy
+  #   x_axis: Checkpoint
+  #   y_axis: PredictionAccuracy.original_rewards_diff_std
+  #   plot_type: std
+  #   file_name: OgRewardDiffStdPredictionAccuracy.png
+  # - name: OgRewardsValueAvgPredictionAccuracy
+  #   x_axis: Checkpoint
+  #   y_axis: PredictionAccuracy.original_rewards_value_avg
+  #   plot_type: std
+  #   file_name: OgRewardsValueAvgPredictionAccuracy.png
+  # - name: OgRewardsValueDiffAvgredictionAccuracy
+  #   x_axis: Checkpoint
+  #   y_axis: PredictionAccuracy.original_rewards_value_diff_avg
+  #   plot_type: std
+  #   file_name: OgRewardsValueDiffAvgredictionAccuracy.png
+  # - name: OgRewardsValueDiffStdPredictionAccuracy
+  #   x_axis: Checkpoint
+  #   y_axis: PredictionAccuracy.original_rewards_value_diff_std
+  #   plot_type: std
+  #   file_name: OgRewardsValueDiffStdPredictionAccuracy.png

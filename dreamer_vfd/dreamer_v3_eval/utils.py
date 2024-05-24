@@ -28,7 +28,8 @@ from dreamer_vfd.dreamer_v3_eval.metrics import (
     VisualizeTrajectory,
     InspectedPoints,
     InspectionSuccess,
-    DeltaV
+    DeltaV,
+    CorlDoneStatus
 )
 from dreamer_vfd.dreamer_v3_eval.step_metrics import (
     StepMetric,
@@ -239,7 +240,7 @@ def test(
                     reward,
                     done,
                     info
-                    )
+                )
 
         # record episode steps metric
         eval_data["Episode Steps"].append(steps)

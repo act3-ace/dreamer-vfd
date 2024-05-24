@@ -403,7 +403,8 @@ class Losses(EpisodeMetric):
         # shape: [1, sequence_length, batch_size, value]
         obs = obs[self.obs_key].unsqueeze(0)
         device = obs.device
-        actions = torch.Tensor(actions).unsqueeze(0).unsqueeze(0).to(device)
+        # actions = torch.Tensor(actions).unsqueeze(0).unsqueeze(0).to(device)
+        actions = torch.Tensor(actions).unsqueeze(0).to(device)
         rewards = torch.Tensor([reward]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
         is_first = torch.Tensor([0.0]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
         dones = torch.Tensor([done]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
@@ -1071,3 +1072,41 @@ class DeltaV(EpisodeMetric):
 
     def reset(self):
         self.arr = 0.0
+
+
+class CorlDoneStatus(EpisodeMetric):
+    """
+    Class responsible for the calculation of deltaV used by deputy in inspection envs.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.done_status = None
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        # grab done function outputs
+
+        done_info = env.unwrapped.corl_ma_env._done_info
+        for done_func, status in done_info['blue0'].items():
+            if status:
+                self.done_status = done_func
+
+    def get_results(self):
+        return self.done_status
+
+    def reset(self):
+        self.done_status = None
+
