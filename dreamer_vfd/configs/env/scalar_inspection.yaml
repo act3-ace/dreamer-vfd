@@ -12,7 +12,7 @@ wrapper:
   # render_mode: rgb_array
   # add inspection config to gymnasium kwargs
   config:
-    frame_rate: 1
+    frame_rate: 0.1
     entities:
       sun:
         _target_: safe_autonomy_simulation.inspection.sun_model.SunEntity
@@ -20,9 +20,9 @@ wrapper:
       deputy:
         _target_: safe_autonomy_simulation.spacecraft.point_model.CWHSpacecraft
         name: deputy
-        x: 50
-        y: 50
-        z: 50
+        x: 100
+        y: 100
+        z: 100
       chief:
         _target_: safe_autonomy_simulation.spacecraft.point_model.CWHSpacecraft
         name: chief
@@ -30,5 +30,5 @@ wrapper:
       - deputy
     inspection_points_map:
       chief:
-        num_points: 99
+        num_points: 100
         radius: 1
