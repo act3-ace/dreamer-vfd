@@ -269,7 +269,7 @@
             "name": "ObservedPointsReward",
             "functor": "safe_autonomy_sims.rewards.cwh.inspection_rewards.ObservedPointsReward",
             "config": {
-                "scale": 0.01
+                "scale": 0.1
             }
         },
         {
@@ -293,16 +293,28 @@
                 "reference_velocity_sensor_name": "reference_velocity_sensor_name",
             },
         },
+        # {
+        #     "name": "InspectionDeltaVReward",
+        #     # See delta-v reward scale parameters in env config
+        #     "functor": "safe_autonomy_sims.rewards.cwh.inspection_rewards.InspectionDeltaVReward",
+        #     "config": {
+        #         "mode": "scale",
+        #     },
+        #     "references": {
+        #         "step_size": "step_size",
+        #         "mass": "mass",
+        #     },
+        # },
         {
-            "name": "InspectionDeltaVReward",
+            "name": "MaxDistanceReward",
             # See delta-v reward scale parameters in env config
-            "functor": "safe_autonomy_sims.rewards.cwh.inspection_rewards.InspectionDeltaVReward",
+            "functor": "safe_autonomy_sims.rewards.cwh.inspection_rewards.MaxDistanceReward",
             "config": {
-                "mode": "scale",
+                "scale": -1.0,
             },
             "references": {
-                "step_size": "step_size",
-                "mass": "mass",
+                "max_distance": "max_distance",
+                "reference_position_sensor_name": "reference_position_sensor_name",
             },
         },
     ],
