@@ -25,8 +25,6 @@ episode_metrics:
     class: "ScalarReward"
   - name: "DoneStatus"
     class: "InspectionGymDoneStatus"
-  - name: "scalar reward"
-    class: "ScalarReward"
   - name: "losses"
     class: "Losses"
   - name: "success"
