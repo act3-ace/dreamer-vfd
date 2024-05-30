@@ -29,7 +29,10 @@ from dreamer_vfd.dreamer_v3_eval.metrics import (
     InspectedPoints,
     InspectionSuccess,
     DeltaV,
-    CorlDoneStatus
+    CorlDoneStatus,
+    GymInspectedPoints,
+    InspectionGymSuccess,
+    InspectionGymDoneStatus,
 )
 from dreamer_vfd.dreamer_v3_eval.step_metrics import (
     StepMetric,

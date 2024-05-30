@@ -1110,3 +1110,102 @@ class CorlDoneStatus(EpisodeMetric):
     def reset(self):
         self.done_status = None
 
+class GymInspectedPoints(EpisodeMetric):
+    """
+    Class responsible for the calculation of cumulative scalar reward of an evaluation episode.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.points = 0
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        self.points = env.unwrapped.last_num_points_inspected
+
+    def get_results(self):
+        return self.points
+
+    def reset(self):
+        self.points = 0
+
+
+class InspectionGymSuccess(EpisodeMetric):
+    """
+    Class responsible for the calculation of a successful landing in the inspection translation environment.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.is_success = False
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        info_dict = env.unwrapped._get_info()
+        self.done_status = info_dict['termination_status']
+        self.is_success = True if self.done_status == "Success" else False
+
+    def get_results(self):
+        return self.is_success
+
+    def reset(self):
+        self.is_success = False
+
+
+class InspectionGymDoneStatus(EpisodeMetric):
+    """
+    Class responsible for the calculation of deltaV used by deputy in inspection envs.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.done_status = None
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        # grab done function outputs
+
+        info_dict = env.unwrapped._get_info()
+        self.done_status = info_dict['termination_status']
+
+    def get_results(self):
+        return self.done_status
+
+    def reset(self):
+        self.done_status = None
