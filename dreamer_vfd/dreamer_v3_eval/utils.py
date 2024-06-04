@@ -213,15 +213,22 @@ def test(
                 real_actions = actions = player.get_action(
                     preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}, is_continuous=player.actor.is_continuous
                 )
+                actions = actions.cpu().numpy()
+
+                if player.actor.is_continuous:
+                    real_actions = real_actions.cpu().numpy()
+                else:
+                    real_actions = np.array([real_act.cpu().argmax(dim=-1).numpy() for real_act in real_actions])
             else:
                 real_actions = actions = player.get_greedy_action(
                     preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}
                 )
-            actions = torch.cat(actions, -1).cpu().numpy()
-            if player.actor.is_continuous:
-                real_actions = torch.cat(real_actions, -1).cpu().numpy()
-            else:
-                real_actions = np.array([real_act.cpu().argmax(dim=-1).numpy() for real_act in real_actions])
+                actions = torch.cat(actions, -1).cpu().numpy()
+
+                if player.actor.is_continuous:
+                    real_actions = torch.cat(real_actions, -1).cpu().numpy()
+                else:
+                    real_actions = np.array([real_act.cpu().argmax(dim=-1).numpy() for real_act in real_actions])
 
             # Single environment step
             next_obs, reward, done, truncated, info = env.step(real_actions.reshape(env.action_space.shape))
