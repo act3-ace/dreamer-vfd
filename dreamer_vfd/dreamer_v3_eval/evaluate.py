@@ -68,26 +68,42 @@ def evaluate(
         state["target_critic"],
     )
 
-    # get action strategy config from eval config
-    as_config = cfg.get("action_strategy", cfg.algo.player.action_strategy)
+    if algorithm_name == "dreamer_vfd":
+        # get action strategy config from eval config
+        as_config = cfg.get("action_strategy", cfg.algo.player.action_strategy)
 
-    cls = getattr(action_strategies, as_config.class_name)
-    action_strategy_config = as_config.get("config", {})
-    action_strategy = cls(**action_strategy_config, world_model=world_model, critic=critic)
+        cls = getattr(action_strategies, as_config.class_name)
+        action_strategy_config = as_config.get("config", {})
+        action_strategy = cls(**action_strategy_config, world_model=world_model, critic=critic)
 
-    player = PlayerDV3(
-        world_model.encoder.module,
-        world_model.rssm,
-        actor.module,
-        actions_dim,
-        cfg.algo.player.expl_amount,
-        cfg.env.num_envs,
-        cfg.algo.world_model.stochastic_size,
-        cfg.algo.world_model.recurrent_model.recurrent_state_size,
-        action_strategy,
-        fabric.device,
-        discrete_size=cfg.algo.world_model.discrete_size,
-    )
+        player = PlayerDV3(
+            world_model.encoder.module,
+            world_model.rssm,
+            actor.module,
+            actions_dim,
+            cfg.algo.player.expl_amount,
+            cfg.env.num_envs,
+            cfg.algo.world_model.stochastic_size,
+            cfg.algo.world_model.recurrent_model.recurrent_state_size,
+            action_strategy,
+            fabric.device,
+            discrete_size=cfg.algo.world_model.discrete_size,
+        )
+    elif algorithm_name == "dreamer_v3":
+        player = PlayerDV3(
+            world_model.encoder.module,
+            world_model.rssm,
+            actor.module,
+            actions_dim,
+            cfg.algo.player.expl_amount,
+            cfg.env.num_envs,
+            cfg.algo.world_model.stochastic_size,
+            cfg.algo.world_model.recurrent_model.recurrent_state_size,
+            fabric.device,
+            discrete_size=cfg.algo.world_model.discrete_size,
+        )
+    else:
+        raise ValueError("cfg.algo.name, {algorithm_name}, not recognized. Please use `dreamer_v3` or `dreamer_vfd`")
 
     models = {
         "player": player,

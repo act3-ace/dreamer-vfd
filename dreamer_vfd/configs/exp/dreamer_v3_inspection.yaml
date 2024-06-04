@@ -6,9 +6,9 @@ defaults:
   - _self_
 
 # Experiment
-exp_name: "ds_32_ss_32_bs_32_sl_32_te_8"
+exp_name: "baseline"
 run_name: ${exp_name}/seed_${seed}
-seed: 5
+seed: 715
 per_rank_batch_size: 32
 per_rank_sequence_length: 32
 total_steps: 1000000

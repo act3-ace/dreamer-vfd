@@ -197,7 +197,7 @@ def plot_line_graph(plot: DictConfig, data_infos: List[Dict], output_path: str):
             std = exp_data[plot.y_axis].std()
             lower_percentile = exp_data[plot.y_axis].apply(lambda x: np.percentile(x.astype(np.float32), 25))
             upper_percentile = exp_data[plot.y_axis].apply(lambda x: np.percentile(x.astype(np.float32), 75))
-            plt.plot(mean.index, mean.values, label=legend_name, color=colors[line_num])
+            plt.plot(mean.index.to_numpy(), mean.values, label=legend_name, color=colors[line_num])
             pt = plot.get("plot_type", "std")
             if pt == "std":
                 lower_bound = mean - std
@@ -209,7 +209,7 @@ def plot_line_graph(plot: DictConfig, data_infos: List[Dict], output_path: str):
                 continue
             else:
                 raise ValueError("Invalid plot_type. Choose 'iqr', 'std', or 'mean.'")
-            plt.fill_between(mean.index, lower_bound, upper_bound, color=colors[line_num], alpha=0.3)
+            plt.fill_between(mean.index.to_numpy(), lower_bound.to_numpy(), upper_bound.to_numpy(), color=colors[line_num], alpha=0.3)
             line_num += 1
     # add labels, title, legend and save fig
     plt.xlabel(plot.x_axis)
