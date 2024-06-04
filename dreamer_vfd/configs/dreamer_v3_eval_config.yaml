@@ -6,21 +6,32 @@ defaults:
   - _self_
 
 # num_episodes: 100
-num_episodes: 3
-env_seed: 5
+num_episodes: 10
+env_seed: 842
 all_checkpoints: True
 log_level: 1
 rerun: False
-name: test_eval_lunar_lander_scalar
+name: eval_inspection_gym
 checkpoint_path: none
-experiment_path: /opt/project/logs/runs/dreamer_v3/mo-lunar-lander-continuous-v2/2_mlp_layers
+experiment_path: /data/petabyte/dreamer_vfd/dreamer_v3/inspection_translation_gym/baseline/
 # experiment_path: <enter your exp path>
-output_path: /opt/project/logs/runs/dreamer_v3/mo-lunar-lander-continuous-v2/2_mlp_layers/eval_data.pkl
+output_path: /data/petabyte/dreamer_vfd/dreamer_v3/inspection_translation_gym/baseline/eval_data.pkl
+
+env:
+  capture_video: False
 
 episode_metrics:
   - name: "scalar reward"
     class: "ScalarReward"
+  - name: "DoneStatus"
+    class: "InspectionGymDoneStatus"
   - name: "losses"
     class: "Losses"
   - name: "success"
-    class: "LunarLanderSuccessReward"
+    class: "InspectionGymSuccess"
+  - name: "DeltaV"
+    class: "DeltaV"
+  - name: "InspectedPoints"
+    class: "GymInspectedPoints"
+  - name: "PredictionAccuracy"
+    class: PredictionAccuracy

@@ -403,7 +403,8 @@ class Losses(EpisodeMetric):
         # shape: [1, sequence_length, batch_size, value]
         obs = obs[self.obs_key].unsqueeze(0)
         device = obs.device
-        actions = torch.Tensor(actions).unsqueeze(0).unsqueeze(0).to(device)
+        # actions = torch.Tensor(actions).unsqueeze(0).unsqueeze(0).to(device)
+        actions = torch.Tensor(actions).unsqueeze(0).to(device)
         rewards = torch.Tensor([reward]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
         is_first = torch.Tensor([0.0]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
         dones = torch.Tensor([done]).unsqueeze(0).unsqueeze(0).unsqueeze(0).to(device)
@@ -926,7 +927,7 @@ class VisualizeImagination(EpisodeMetric):
         self.imagined_trajectories = []
 
 
-class VisualizeTrajectory(Metric):
+class VisualizeTrajectory(EpisodeMetric):
     """
     Class responsible for storing the state of each timestep in an evaluation episode, for later comparison to imagined trajectories.
 
@@ -966,3 +967,245 @@ class VisualizeTrajectory(Metric):
 
     def reset(self):
         self.trajectory = []
+
+# inspection metrics
+class InspectedPoints(EpisodeMetric):
+    """
+    Class responsible for the calculation of cumulative scalar reward of an evaluation episode.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.points = 0
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        unwrapped_env = env.env.env.env.corl_ma_env
+        inspected_points = unwrapped_env.state.inspection_points_map['chief'].points_inspected_dict
+        curr_points = sum(isinstance(value, str) for value in inspected_points.values())
+        self.points = curr_points
+
+    def get_results(self):
+        return self.points
+
+    def reset(self):
+        self.points = 0
+
+
+class InspectionSuccess(EpisodeMetric):
+    """
+    Class responsible for the calculation of a successful landing in the inspection translation environment.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.is_success = False
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        unwrapped_env = env.env.env.env.corl_ma_env
+        inspected_points = unwrapped_env.state.inspection_points_map['chief'].points_inspected_dict
+        all_points_inspected = all(isinstance(value, str) for value in inspected_points.values())
+        self.is_success = all_points_inspected
+
+    def get_results(self):
+        return self.is_success
+
+    def reset(self):
+        self.is_success = False
+
+class DeltaV(EpisodeMetric):
+    """
+    Class responsible for the calculation of deltaV used by deputy in inspection envs.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.arr = 0.0
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        # get actions
+        # calculate deltaV for each
+        # add to arr total
+        step_arr = np.sum(np.abs(actions)) / 12 * 10  # TODO: HARDCODED
+        self.arr += step_arr
+
+    def get_results(self):
+        return self.arr
+
+    def reset(self):
+        self.arr = 0.0
+
+
+class CorlDoneStatus(EpisodeMetric):
+    """
+    Class responsible for the calculation of deltaV used by deputy in inspection envs.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.done_status = None
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        # grab done function outputs
+
+        done_info = env.unwrapped.corl_ma_env._done_info
+        for done_func, status in done_info['blue0'].items():
+            if status:
+                self.done_status = done_func
+
+    def get_results(self):
+        return self.done_status
+
+    def reset(self):
+        self.done_status = None
+
+class GymInspectedPoints(EpisodeMetric):
+    """
+    Class responsible for the calculation of cumulative scalar reward of an evaluation episode.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.points = 0
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        self.points = env.unwrapped.last_num_points_inspected
+
+    def get_results(self):
+        return self.points
+
+    def reset(self):
+        self.points = 0
+
+
+class InspectionGymSuccess(EpisodeMetric):
+    """
+    Class responsible for the calculation of a successful landing in the inspection translation environment.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.is_success = False
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        info_dict = env.unwrapped._get_info()
+        self.done_status = info_dict['termination_status']
+        self.is_success = True if self.done_status == "Success" else False
+
+    def get_results(self):
+        return self.is_success
+
+    def reset(self):
+        self.is_success = False
+
+
+class InspectionGymDoneStatus(EpisodeMetric):
+    """
+    Class responsible for the calculation of deltaV used by deputy in inspection envs.
+
+    Args:
+        name (str): The name of the metric for storage
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        self.done_status = None
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """
+        Method responsible for the collection and processing of evaluation episode data.
+
+        Args:
+            player (_type_): _description_
+            env (_type_): _description_
+            obs (_type_): _description_
+            actions (_type_): _description_
+            done (function): _description_
+        """
+        # grab done function outputs
+
+        info_dict = env.unwrapped._get_info()
+        self.done_status = info_dict['termination_status']
+
+    def get_results(self):
+        return self.done_status
+
+    def reset(self):
+        self.done_status = None
