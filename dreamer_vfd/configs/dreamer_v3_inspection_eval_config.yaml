@@ -6,33 +6,35 @@ defaults:
   - _self_
 
 # num_episodes: 100
-num_episodes: 5
-env_seed: 100
+num_episodes: 10
+env_seed: 858
 all_checkpoints: True
 log_level: 1
 rerun: False
-name: eval_inspection_v3
+name: 3dof_inspection_vfd
 checkpoint_path: none
-experiment_path: /data/petabyte/dreamer_vfd/dreamer_v3/inspection_translation2/CorlGymnasiumEnv-v0/ds_32_ss_32_bs_32_sl_32_te_8/
+experiment_path: /data/petabyte/dreamer_vfd/dreamer_vfd/3dof_inspection/baseline/
 # experiment_path: /opt/project/logs/runs/dreamer_v3/CorlGymnasiumEnv-v0/ds_32_ss_32_bs_32_sl_32_te_8
 # experiment_path: <enter your exp path>
-output_path: /data/petabyte/dreamer_vfd/dreamer_vfd/inspection_translation/CorlGymnasiumEnv-v0/dreamer_vfd_no_img/eval_data.pkl
+output_path: /data/petabyte/dreamer_vfd/dreamer_vfd/3dof_inspection/baseline/eval_data.pkl
 
 env:
   capture_video: False
 
 episode_metrics:
   - name: "DoneStatus"
-    class: "CorlDoneStatus"
-  - name: "scalar reward"
-    class: "ScalarReward"
-  # - name: "losses"
-  #   class: "Losses"
-  # - name: "success"
-  #   class: "InspectionSuccess"
-  # - name: "DeltaV"
-  #   class: "DeltaV"
-  # - name: "InspectedPoints"
-  #   class: "InspectedPoints"
-  # - name: "PredictionAccuracy"
-  #   class: PredictionAccuracy
+    class: "InspectionGymDoneStatus"
+  # - name: "scalar reward"
+  #   class: "ScalarReward"
+  - name: "ComponentRewards"
+    class: "ComponentRewards"
+  - name: "losses"
+    class: "Losses"
+  - name: "success"
+    class: "InspectionGymSuccess"
+  - name: "DeltaV"
+    class: "DeltaV"
+  - name: "InspectedPoints"
+    class: "GymInspectedPoints"
+  - name: "PredictionAccuracy"
+    class: "PredictionAccuracy"
