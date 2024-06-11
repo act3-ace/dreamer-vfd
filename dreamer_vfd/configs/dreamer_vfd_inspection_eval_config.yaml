@@ -1,0 +1,42 @@
+# @package _global_
+
+# specify here default training configuration
+defaults:
+  - custom_eval_config
+  - _self_
+
+# num_episodes: 100
+num_episodes: 1
+env_seed: 759
+all_checkpoints: False
+log_level: 1
+rerun: False
+name: inspection_vfd_naive_planning
+checkpoint_path: none
+experiment_path: /home/john/AFRL/vfd/dreamer-vfd/logs/runs/dreamer_vfd/SingleAgentInspectionEnv-v0/reward-shaping
+output_path: /home/john/AFRL/vfd/dreamer-vfd/logs/runs/dreamer_vfd/SingleAgentInspectionEnv-v0/reward-shaping/eval_data.pkl
+
+env:
+  capture_video: False
+
+episode_metrics:
+  - name: "DoneStatus"
+    class: "InspectionGymDoneStatus"
+  - name: "scalar reward"
+    class: "ScalarReward"
+  # - name: "losses"
+  #   class: "Losses"
+  - name: "success"
+    class: "InspectionGymSuccess"
+  - name: "DeltaV"
+    class: "DeltaV"
+  - name: "InspectedPoints"
+    class: "GymInspectedPoints"
+  # - name: "PredictionAccuracy"
+  #   class: PredictionAccuracy
+  - name: "visualize"
+    class: "VisualizeImagination"
+  - name: "trajectory"
+    class: "VisualizeTrajectory"
+  - name: "reward_components"
+    class: "ComponentRewards"
