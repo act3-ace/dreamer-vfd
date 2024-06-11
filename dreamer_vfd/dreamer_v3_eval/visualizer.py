@@ -1,6 +1,5 @@
 import matplotlib.pyplot as plt
 from matplotlib import animation
-import pandas as pd
 import gymnasium as gym
 from gymnasium.envs.box2d.lunar_lander import (
     VIEWPORT_W,
@@ -16,6 +15,8 @@ import itertools
 import numpy as np
 import torch
 import copy
+from pathlib import Path
+from dreamer_vfd.dreamer_v3_eval.inspection_visualization_util import ThreeDOFInspectionFigure
 
 # TODO: convert to correct env
 import mo_gymnasium
@@ -1089,6 +1090,63 @@ class SuperMarioVisualizer(Visualizer):
             )
 
 
+class ThreeDOFInspectionVisualizer(Visualizer):
+    def __init__(self, output_path: str = "/tmp/inspection_visualization"):
+        self.save_dir = Path(output_path)
+        Path.mkdir(self.save_dir, exist_ok=True)
+
+    def visualize(
+        self,
+        imagined_observations,
+        imagined_actions,
+        imagined_rewards,
+        imagined_values,
+        observations=None,
+        actions=None,
+        rewards=None,
+        values=None,
+        **kwargs,
+    ):
+
+        data = {
+            "img_obs": imagined_observations,
+            "img_actions": imagined_actions,
+            "img_rewards": imagined_rewards,
+            "img_values": imagined_values,
+        }
+
+        animator = ThreeDOFInspectionFigure(data_dict=data, save_dir=self.save_dir)
+        episode_count = 1
+        fig = animator.make_multi_episode_figure(episode_count)
+        fig.show()
+        fig.write_html(file=self.save_dir / f'imagined-inspection-figure.html')
+        animator.write_video(file_name='imagined-inspection')
+
+        if (
+            observations is not None
+            and actions is not None
+            and rewards is not None
+            and values is not None
+        ):
+            data = {
+                "img_obs": observations,
+                "img_actions": actions,
+                "img_rewards": rewards,
+                "img_values": values,
+                # "obs": obs,                   # TODO: enable side-by-side comparison with actual trajectory
+                # "actions": actions,
+                # "rewards": rewards,
+                # "values": values,
+            }
+
+            animator = ThreeDOFInspectionFigure(data_dict=data, save_dir=self.save_dir)
+            episode_count = 1
+            fig = animator.make_multi_episode_figure(episode_count)
+            fig.show()
+            fig.write_html(file=self.save_dir / f'actual-inspection-figure.html')
+            animator.write_video(file_name='actual-inspection')
+
+
 def load_pickle_file(file_path):
     """
     Load the contents of a pickle file.
@@ -1102,10 +1160,11 @@ def load_pickle_file(file_path):
 
 
 if __name__ == "__main__":
+    # Default Visualization Code
     # pickle_file_path = "/opt/project/logs/runs/dreamer_vfd/four-room-v0/ds_8_ss_8_bs_32_sl_32_te_5/seed_5/eval_data.pkl"
     # pickle_file_path = "/opt/project/logs/runs/dreamer_vfd/mo-halfcheetah-v4/ds_32_ss_32/eval_data.pkl"
     # pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/pretrained/du_256_ts_500k_te_8/eval_data.pkl'
-    pickle_file_path = '/opt/home/mario/ds_8_ss_8_bs_32_sl_32_te_5/eval_data.pkl'
+    pickle_file_path = '/home/john/AFRL/vfd/dreamer-vfd/logs/runs/dreamer_vfd/SingleAgentInspectionEnv-v0/reward-shaping/eval_data.pkl'
     # TODO: move to Visualizer constructor
     data = load_pickle_file(pickle_file_path)
     # parse stored visualization data from dataframe
@@ -1147,15 +1206,14 @@ if __name__ == "__main__":
             }
     # obs, actions, rewards, values = map(visualization_data.get, ('obs', "actions", "rewards", "values"))
 
-    print(type(obs))
-    print(obs.shape)
-
 
     # Visualize one of the evaluation episodes
     # visualizer = LunarLanderVisualizer()
     # visualizer = FourRoomVisualizer()
     # visualizer = HalfCheetahVisualizer()
-    visualizer = SuperMarioVisualizer()
+    # visualizer = SuperMarioVisualizer()
+    visualizer = ThreeDOFInspectionVisualizer()
+
     visualizer.visualize(
         img_obs,
         img_actions,
@@ -1166,3 +1224,4 @@ if __name__ == "__main__":
         rewards=rewards,
         values=values,
     )
+
