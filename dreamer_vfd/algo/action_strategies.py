@@ -729,13 +729,13 @@ class CEM(BaseActionStrategy):
         #     means = first_action_dist[0].means
         #     std_devs = first_action_dist[0].std_devs
         # TODO: initialize to mean 0, unit variance, along planning horizon
-        means = torch.zeros(self.plan_horizon + 1, action_dims)
-        covariance_matricies = [torch.eye(action_dims)]*(self.plan_horizon+1)
+        means = torch.zeros(self.plan_horizon , action_dims)
+        covariance_matricies = [torch.eye(action_dims)]*(self.plan_horizon)
         for _ in range(self.num_iterations):
-            beliefs = [torch.distributions.MultivariateNormal(means[i].squeeze(), covariance_matricies[i].squeeze()) for i in range(self.plan_horizon + 1)]
+            beliefs = [torch.distributions.MultivariateNormal(means[i].squeeze(), covariance_matricies[i].squeeze()) for i in range(self.plan_horizon)]
 
             # Sample J action sequences #TODO: add action repeat for longer planning horizon
-            candidate_action_sequences = torch.concatenate(tuple(beliefs[i].sample((self.num_trajectories,)).view(1, self.num_trajectories, action_dims) for i in range(self.plan_horizon + 1))).to(player.device)
+            candidate_action_sequences = torch.concatenate(tuple(beliefs[i].sample((self.num_trajectories,)).view(1, self.num_trajectories, action_dims) for i in range(self.plan_horizon))).to(player.device)
 
             # Evaluate sequences with model
             # Refit belief dist of optimal action under 
@@ -790,7 +790,7 @@ class CEM(BaseActionStrategy):
                 # imagined_actions[0] = actions
 
                 # Imagine trajectories in the latent space
-                for i in range(1, self.plan_horizon + 1):
+                for i in range(1, self.plan_horizon):
                     actions = candidate_action_sequences[i:i+1]
                     imagined_prior, recurrent_state = self.world_model.rssm.imagination(imagined_prior, recurrent_state, actions)
                     imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
@@ -826,13 +826,16 @@ class CEM(BaseActionStrategy):
 
                 # select top K candidate action sequences on predicted return
                 values, indices = torch.topk(sum_tensor.squeeze(), self.k)
-                top_action_sequences = candidate_action_sequences[indices.reshape(1,-1,1)]
+                top_action_sequences = torch.index_select(candidate_action_sequences, 1, indices)
                 # refit gaussians (belief) based on top k sequences mean + stds
                 means = torch.mean(top_action_sequences, dim=1)
-                covariance_matricies = torch.std(top_action_sequences, dim=1)
+                #TODO: THERE SHOULD ONLY BE 12 ACTIONS IN THE SEQUENCE, THERE ARE 13!
+                for i in range(self.plan_horizon):
+                    covariance_matricies[i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
 
         # take mean of first action belief and return it as the selected action*
-        action = means[0]
+        # TODO: clip action to action space*
+        action = (means[0],)
 
         # # Store visualization data from the best performing imagined trajectories
         # self.visualization_data = best_visualization_data
