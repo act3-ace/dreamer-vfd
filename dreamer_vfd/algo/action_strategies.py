@@ -835,14 +835,14 @@ class CEM(BaseActionStrategy):
 
         # take mean of first action belief and return it as the selected action*
         # TODO: clip action to action space*
-        action = (means[0],)
+        action = means[0].unsqueeze(dim=0).unsqueeze(dim=0)   # adding dimensions for btach + num_envs
 
         # # Store visualization data from the best performing imagined trajectories
         # self.visualization_data = best_visualization_data
 
         player.actions = action
         if is_training:
-            action = tuple(action)
+            action = (action,)
         return action
 
 
