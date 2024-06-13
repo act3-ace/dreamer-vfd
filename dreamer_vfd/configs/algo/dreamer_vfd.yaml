@@ -158,8 +158,8 @@ player:
   max_step_expl_decay: 0
   discrete_size: ${algo.world_model.discrete_size}
 
-  action_strategy:
-    class_name: DefaultExplorationActionStrategy
+  # action_strategy:
+  #   class_name: DefaultExplorationActionStrategy
 
   # action_strategy:
   #   class_name: GreedyImaginationActionStrategy
@@ -167,3 +167,11 @@ player:
   #     recurrent_state_size: ${algo.world_model.recurrent_model.recurrent_state_size}
   #     stochastic_size: ${algo.world_model.stochastic_size}
   #     discrete_size: ${algo.world_model.discrete_size}
+
+  action_strategy:
+    class_name: CEM
+    config:
+      recurrent_state_size: ${algo.world_model.recurrent_model.recurrent_state_size}
+      stochastic_size: ${algo.world_model.stochastic_size}
+      discrete_size: ${algo.world_model.discrete_size}
+      # reward_model: ${algo.reward_model}
