@@ -937,9 +937,6 @@ class ActorCEM(BaseActionStrategy):
         if self.is_first.item():
             self.is_first = torch.Tensor([0.0])
 
-        # out: Tensor = player.actor.model(torch.cat((player.stochastic_state, player.recurrent_state), -1))
-        # pre_dist: List[Tensor] = [head(out) for head in player.actor.mlp_heads]
-        # mean, std = torch.chunk(pre_dist[0], 2, -1)
 
         means = torch.zeros(self.plan_horizon , action_dims).to(player.device)
         covariance_matricies = [torch.eye(action_dims).to(player.device)]*(self.plan_horizon)
@@ -951,14 +948,8 @@ class ActorCEM(BaseActionStrategy):
             # compute imagined rollout to collect actor means (+ std devs)
             stoch_state_size = player.stochastic_size * player.discrete_size
 
-            imagined_prior = player.stochastic_state.detach()#.repeat(1, self.num_trajectories, 1)
-            recurrent_state = player.recurrent_state.detach()#.repeat(1, self.num_trajectories, 1)
-            # imagined_trajectories = torch.empty(
-            #     self.plan_horizon,
-            #     self.num_trajectories,
-            #     stoch_state_size + player.recurrent_state_size,
-            #     device=player.device,
-            # )
+            imagined_prior = player.stochastic_state.detach()
+            recurrent_state = player.recurrent_state.detach()
 
             # Imagine trajectory in the latent space
             for i in range(0, self.plan_horizon):
@@ -976,56 +967,6 @@ class ActorCEM(BaseActionStrategy):
                 imagined_prior, recurrent_state = self.world_model.rssm.imagination(imagined_prior, recurrent_state, mean)
                 imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
 
-            # ### Compute first step predictions*
-            # stoch_state_size = player.stochastic_size * player.discrete_size
-            # batch_size = 1
-            # sequence_length = self.plan_horizon
-            # recurrent_state = torch.zeros(1, batch_size, player.recurrent_state_size, device=player.device)
-            # posterior = torch.zeros(1, batch_size, player.stochastic_size, player.discrete_size, device=player.device)
-            # recurrent_states = torch.empty(sequence_length, batch_size, player.recurrent_state_size, device=player.device)
-            # priors_logits = torch.empty(sequence_length, batch_size, stoch_state_size, device=player.device)
-            # posteriors = torch.empty(sequence_length, batch_size, player.stochastic_size, player.discrete_size, device=player.device)
-            # posteriors_logits = torch.empty(sequence_length, batch_size, stoch_state_size, device=player.device)
-            # is_first = torch.Tensor([0.0]).to(player.device)  # TODO: fix: defaulting to 'not' first step
-
-            # # Embed observations from the environment
-            # embedded_obs = self.world_model.encoder(obs)
-            # recurrent_state, posterior, _, posterior_logits, prior_logits = self.world_model.rssm.dynamic(
-            #     posterior, recurrent_state, means[0 : 1].unsqueeze(dim=0), embedded_obs[0 : 1], is_first#data["is_first"][i : i + 1]
-            # )
-            # recurrent_states[0] = recurrent_state
-            # priors_logits[0] = prior_logits
-            # posteriors[0] = posterior
-            # posteriors_logits[0] = posterior_logits
-
-            # # latent_states = torch.cat((posteriors.view(*posteriors.shape[:-2], -1), recurrent_states), -1)
-            # imagined_prior = posterior.detach().reshape(1, 1, stoch_state_size)
-            # recurrent_state = recurrent_state.detach()#.reshape(1, self.num_trajectories, player.recurrent_state_size)
-            # imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
-            # imagined_trajectories = torch.empty(
-            #     self.plan_horizon + 1,
-            #     self.num_trajectories,
-            #     stoch_state_size + player.recurrent_state_size,
-            #     device=player.device,
-            # )
-            # # imagined_trajectories[0] = imagined_latent_state
-
-            # # Collect Actor output for each step in imagined trajectory in the latent space
-            # for i in range(0, self.plan_horizon):
-            #     # Compute Actor's output
-            #     out: Tensor = player.actor.model(imagined_latent_state)
-            #     pre_dist: List[Tensor] = [head(out) for head in player.actor.mlp_heads]
-            #     mean, std = torch.chunk(pre_dist[0], 2, -1)
-            #     # Initialize action distributions along trajectory
-            #     means[i] = mean.squeeze().to(player.device)
-            #     if self.use_actor_dist:
-            #         covariance_matricies[i] = torch.diag(std.squeeze()).to(player.device)
-
-            #     imagined_prior, recurrent_state = self.world_model.rssm.imagination(imagined_prior, recurrent_state, mean)
-            #     imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
-            #     imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
-            #     imagined_trajectories[i] = imagined_latent_state
-
         # CEM
         for _ in range(self.num_iterations):
             beliefs = [torch.distributions.MultivariateNormal(means[i].squeeze(), covariance_matricies[i].squeeze()) for i in range(self.plan_horizon)]
@@ -1036,7 +977,6 @@ class ActorCEM(BaseActionStrategy):
 
             # Evaluate sequences with model
             # Refit belief dist of optimal action under 
-            # with torch.no_grad():  # TODO: Do we want gradients of any of these trajectories?
             # Compute sample rollouts
             stoch_state_size = player.stochastic_size * player.discrete_size
 
