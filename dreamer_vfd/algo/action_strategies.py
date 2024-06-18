@@ -594,19 +594,9 @@ class CEM(BaseActionStrategy):
             obs_key = "rgb"
         num_envs = obs[obs_key].shape[1]
         action_dims = 3
-        # Initialize action-sequence distribution from actor
-        # TODO: naive initial action-sequence to collect dists from actor
-        # TODO: means are easy, but actor assume action dims are IID. could modify actor to output covariance matrix*
-        # for i in range(0, self.plan_horizon):
-        #     player.actor.distribution = "normal"
-        #     dummy_action, first_action_dist = player.actor.forward(
-        #         torch.cat((player.stochastic_state, player.recurrent_state), -1),
-        #         is_training=False,
-        #         mask=mask,
-        #     )
-        #     means = first_action_dist[0].means
-        #     std_devs = first_action_dist[0].std_devs
-        # TODO: initialize to mean 0, unit variance, along planning horizon
+        action_space_upper_bound = 1.0
+        action_space_lower_bound = -1.0
+        # Initialize to mean 0, unit variance, along planning horizon
         means = torch.zeros(self.plan_horizon , action_dims)
         covariance_matricies = [torch.eye(action_dims)]*(self.plan_horizon)
         for _ in range(self.num_iterations):
@@ -614,12 +604,13 @@ class CEM(BaseActionStrategy):
 
             # Sample J action sequences #TODO: add action repeat for longer planning horizon
             candidate_action_sequences = torch.concatenate(tuple(beliefs[i].sample((self.num_trajectories,)).view(1, self.num_trajectories, action_dims) for i in range(self.plan_horizon))).to(player.device)
-            candidate_action_sequences = torch.clamp(candidate_action_sequences, min=-1.0, max=1.0)
+            candidate_action_sequences = torch.clamp(candidate_action_sequences, min=action_space_lower_bound, max=action_space_upper_bound)
 
             # Evaluate sequences with model
             # Refit belief dist of optimal action under 
             with torch.no_grad():  # TODO: Do we want gradients of any of these trajectories?
                 ### Compute first step predictions*
+                # TODO: store and use RSSN/action state using player obj
                 stoch_state_size = player.stochastic_size * player.discrete_size
                 batch_size = self.num_trajectories
                 sequence_length = self.plan_horizon + 1
@@ -641,9 +632,8 @@ class CEM(BaseActionStrategy):
                 posteriors[0] = posterior
                 posteriors_logits[0] = posterior_logits
 
-                # latent_states = torch.cat((posteriors.view(*posteriors.shape[:-2], -1), recurrent_states), -1)
                 imagined_prior = posterior.detach().reshape(1, self.num_trajectories, stoch_state_size)
-                recurrent_state = recurrent_state.detach()#.reshape(1, self.num_trajectories, player.recurrent_state_size)
+                recurrent_state = recurrent_state.detach()
                 imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
                 imagined_trajectories = torch.empty(
                     self.plan_horizon + 1,
@@ -1234,9 +1224,8 @@ class FastContrastiveCEM(BaseActionStrategy):
                 posteriors[0] = posterior
                 posteriors_logits[0] = posterior_logits
 
-                # latent_states = torch.cat((posteriors.view(*posteriors.shape[:-2], -1), recurrent_states), -1)
                 imagined_prior = posterior.detach().reshape(1, batch_size, stoch_state_size)
-                recurrent_state = recurrent_state.detach()#.reshape(1, batch_size, player.recurrent_state_size)
+                recurrent_state = recurrent_state.detach()
                 imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
                 imagined_trajectories = torch.empty(
                     self.plan_horizon + 1,
@@ -1303,8 +1292,7 @@ class FastContrastiveCEM(BaseActionStrategy):
                         decomposed_covariance_matricies[reward_term][i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
 
         # take mean of first action belief and return it as the selected action*
-        # TODO: clip action to action space*
-        action = torch.clamp(decomposed_means['reward'][0].unsqueeze(dim=0).unsqueeze(dim=0), min=-1.0, max=1.0)   # adding dimensions for btach + num_envs
+        action = decomposed_means['reward'][0].unsqueeze(dim=0).unsqueeze(dim=0)   # adding dimensions for btach + num_envs
 
         # # Store visualization data from the best performing imagined trajectories
         # self.visualization_data = best_visualization_data
