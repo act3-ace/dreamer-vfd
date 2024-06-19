@@ -1031,7 +1031,14 @@ class ActorCEM(BaseActionStrategy):
             # refit gaussians (belief) based on top k sequences mean + stds
             means = torch.mean(top_action_sequences, dim=1)
             for i in range(self.plan_horizon):
-                covariance_matricies[i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
+                cov = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
+                try:
+                    # TODO: find fast positive defininte check and better error handling (reduce sample size or use different function)
+                    torch.linalg.cholesky(cov)
+                    covariance_matricies[i] = cov
+                except Exception as e:
+                    print(f"Non Positive Defininte found on step {i}, iteration {_}")
+                    pass
 
         # take mean of first action belief and return it as the selected action*
         action = means[0].unsqueeze(dim=0).unsqueeze(dim=0)   # adding dimensions for btach + num_envs

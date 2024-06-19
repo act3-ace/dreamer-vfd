@@ -158,8 +158,8 @@ player:
   max_step_expl_decay: 0
   discrete_size: ${algo.world_model.discrete_size}
 
-  # action_strategy:
-  #   class_name: DefaultExplorationActionStrategy
+  action_strategy:
+    class_name: DefaultExplorationActionStrategy
 
   # action_strategy:
   #   class_name: GreedyImaginationActionStrategy
@@ -173,10 +173,15 @@ player:
   #   config:
   #     component_reward_config: ${env.component_reward_config}
 
-  action_strategy:
-    class_name: ActorCEM
-    config:
-      component_reward_config: ${env.component_reward_config}
+  # action_strategy:
+  #   class_name: ActorCEM
+  #   config:
+  #     component_reward_config: ${env.component_reward_config}
+
+  # action_strategy:
+  #   class_name: IterativeCEM
+  #   config:
+  #     component_reward_config: ${env.component_reward_config}
 
   # action_strategy:
   #   class_name: ContrastiveCEM

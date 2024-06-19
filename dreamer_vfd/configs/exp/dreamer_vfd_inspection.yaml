@@ -8,7 +8,7 @@ defaults:
 # Experiment
 exp_name: "baseline"
 run_name: ${exp_name}/seed_${seed}
-seed: 715
+seed: 831
 per_rank_batch_size: 32
 per_rank_sequence_length: 32
 total_steps: 1000000
@@ -37,8 +37,8 @@ buffer:
 
 # Algorithm
 algo:
-  # learning_starts: 2000
-  learning_starts: 0
+  learning_starts: 2000
+  # learning_starts: 0
   train_every: 8
   dense_units: 256
   mlp_layers: 2
