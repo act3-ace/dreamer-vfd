@@ -937,12 +937,8 @@ class ActorCEM(BaseActionStrategy):
         if self.is_first.item():
             self.is_first = torch.Tensor([0.0])
 
-
         means = torch.zeros(self.plan_horizon , action_dims).to(player.device)
         covariance_matricies = [torch.eye(action_dims).to(player.device)]*(self.plan_horizon)
-        # means[0] = mean.squeeze().to(player.device)
-        # if self.use_actor_dist:
-        #     covariance_matricies[0] = torch.diag(std.squeeze()).to(player.device)
 
         with torch.no_grad():
             # compute imagined rollout to collect actor means (+ std devs)
