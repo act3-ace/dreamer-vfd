@@ -37,7 +37,8 @@ buffer:
 
 # Algorithm
 algo:
-  learning_starts: 2000
+  # learning_starts: 2000
+  learning_starts: 0
   train_every: 8
   dense_units: 256
   mlp_layers: 2

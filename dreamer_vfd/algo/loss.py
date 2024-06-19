@@ -111,6 +111,13 @@ def reconstruction_loss(
     # sum and scale all the reward losses
     scaled_reward_loss = sum_and_scale_reward_loss(reward_loss_scale, reward_loss_dict)
     reconstruction_loss = (kl_regularizer * kl_loss + observation_loss + scaled_reward_loss + continue_loss).mean()
+    # Multistep Loss function for improved planning
+    # need latent states from imagination
+    # need to use model to compute rewards, values, reconstruction, for each latent state
+    # compute loss with iterative lag over batch data (new tensors?)
+    # might want new function*
+    # will need to fit into train loop
+
     return (
         reconstruction_loss,
         kl.mean(),
