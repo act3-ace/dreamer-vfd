@@ -158,7 +158,7 @@ class DefaultExplorationActionStrategy(BaseActionStrategy):
         return tuple(expl_actions)
 
 
-class NaivePlanning(BaseActionStrategy):
+class NaiveStochasticPlanning(BaseActionStrategy):
     """
     GreedyImaginationActionStrategy is responsible for leveraging PlayerDV3's world model to imagine several
     trajectories and selecting the action that lead to the highest predicted reward (at the end of the imagination
@@ -538,7 +538,6 @@ class NaivePlanning(BaseActionStrategy):
         player.actions = best_actions
         if is_training:
             best_actions = tuple(best_actions)
-            # player.actions = best_actions # TODO: should player.actions be in tuple form?
         return best_actions
 
 
@@ -557,6 +556,7 @@ class CEM(BaseActionStrategy):
         num_iterations: int = 10,
         k: int = 100,
         use_tanh: bool = False,
+        visualize: bool = False,
     ):
         self.plan_horizon = plan_horizon
         self.num_trajectories = num_trajectories
@@ -568,6 +568,7 @@ class CEM(BaseActionStrategy):
         self.component_reward_config = component_reward_config
         self.visualization_data = None
         self.is_first = torch.Tensor([1.0])
+        self.visualize = visualize
 
     def get_visualization_data(self):
         """
@@ -625,8 +626,8 @@ class CEM(BaseActionStrategy):
             player.stochastic_size * player.discrete_size,
         )
 
-        if self.is_first.item():
-            self.is_first = torch.Tensor([0.0])
+        # if self.is_first.item():
+        #     self.is_first = torch.Tensor([0.0])
 
         for _ in range(self.num_iterations):
             beliefs = [torch.distributions.MultivariateNormal(means[i].squeeze(), covariance_matricies[i].squeeze()) for i in range(self.plan_horizon)]
@@ -677,11 +678,11 @@ class CEM(BaseActionStrategy):
                 # TODO: uncertainty bounds in planning (incentive in training, restriction in eval)
                 # TODO: add uncertainty of plan in visualization
                 # sum reward up to last state
-                decomposed_predicted_rewards = {k: torch.sum(reward_component[0:self.plan_horizon-1], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
+                sum_decomposed_predicted_rewards = {k: torch.sum(reward_component[0:self.plan_horizon-1], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
                 # get values of last state
-                decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
+                select_decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
                 
-                bootsrap_predicted_values = {k: reward + decomposed_predicted_values[k] for k,reward in decomposed_predicted_rewards.items()}
+                bootsrap_predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
                 sum_tensor = torch.zeros_like(next(iter(bootsrap_predicted_values.values())), device=player.device)
                 for k,values in bootsrap_predicted_values.items():
                     if k == "original_rewards":
@@ -700,8 +701,51 @@ class CEM(BaseActionStrategy):
         # take mean of first action belief and return it as the selected action*
         action = means[0].unsqueeze(dim=0).unsqueeze(dim=0)   # adding dimensions for btach + num_envs
 
-        # # Store visualization data from the best performing imagined trajectories
-        # self.visualization_data = best_visualization_data
+        if self.visualize:
+            # # Store visualization data from the best performing imagined trajectories
+            # compute predicted states + rewards
+            imagined_trajectory = torch.empty(
+                self.plan_horizon,
+                1,
+                stoch_state_size + player.recurrent_state_size,
+                device=player.device,
+            )
+
+            with torch.no_grad():
+                # compute imagined rollout to collect actor means (+ std devs)
+                stoch_state_size = player.stochastic_size * player.discrete_size
+
+                imagined_prior = player.stochastic_state.detach()
+                recurrent_state = player.recurrent_state.detach()
+
+                # Imagine trajectory in the latent space
+                for i in range(0, self.plan_horizon):
+                    # Compute Actor's output
+                    imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
+                    imagined_prior, recurrent_state = self.world_model.rssm.imagination(imagined_prior, recurrent_state, means[i].unsqueeze(dim=0).unsqueeze(dim=0))
+                    imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
+                    # save predictions
+                    imagined_trajectory[0] = imagined_latent_state
+
+            reconstructed_obs = self.world_model.observation_model(imagined_trajectory)[obs_key]
+            predicted_values_dict = self.critic(imagined_trajectories)
+            predicted_rewards_dict = self.world_model.reward_model(imagined_trajectories)
+
+            # if isinstance(predicted_values, dict) and isinstance(predicted_rewards, dict):
+            #     # handle DVF
+            predicted_values_means = {
+                k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in predicted_values_dict.items()
+            }
+            # decomposed reward dict distributions
+            predicted_rewards_means = {
+                k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in predicted_rewards_dict.items()
+            }
+            self.visualization_data = {
+                    "imagined_obs": reconstructed_obs.to("cpu"),
+                    "imagined_actions": means.to("cpu"),
+                    "imagined_values": predicted_values_means,
+                    "imagined_rewards": predicted_rewards_means,
+                }
 
         # bound actions
         if self.use_tanh:
