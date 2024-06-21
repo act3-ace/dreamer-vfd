@@ -1,0 +1,44 @@
+exp_eval_file: none
+checkpoint_paths: none
+output_folder: ???
+experiment_name: none
+task: none
+num_episodes: 10
+env_seed: 5
+ckpt_num: -1
+
+action_strategy:
+  class_name: MPPI
+  config:
+    num_pi_trajs: 24
+    num_trajs: 512
+    num_iters: 6
+    horizon: 3
+    min_std: 0.05
+    max_std: 2
+    num_elites: 64
+    temperature: 0.5
+    discount: 0.97
+
+checkpoint_selection:
+  metric: none
+  method: max
+  last_ckpts: True
+
+episode_metrics:
+  - name: "scalar reward"
+    class: "ScalarReward"
+
+step_metrics:
+  - name: "rewards_values"
+    class: "RewardValueMetric"
+
+env:
+  capture_video: False
+
+fabric:
+  accelerator: gpu
+
+hydra:
+  run:
+    dir: outputs/
