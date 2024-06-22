@@ -567,6 +567,230 @@ class CEM(BaseActionStrategy):
         self.critic = critic
         self.component_reward_config = component_reward_config
         self.visualization_data = None
+        self.visualize = visualize
+
+    def get_visualization_data(self):
+        """
+        get_visualization_data Gets the data for visualizations.
+        """
+        return self.visualization_data
+
+    def get_action(
+        self,
+        player: agent.PlayerDV3,
+        obs: Dict[str, Tensor],
+        is_training: bool = True,
+        mask: Optional[Dict[str, np.ndarray]] = None,
+        **kwargs,
+    ):
+        """
+        Run the specified number of imagined trajectories, then select the first action of
+        the best performing trajectory and its visualization data.
+
+        Args:
+            obs (Dict[str, Tensor]): the current observations.
+            is_training (bool): whether it is training.
+                Default to True.
+
+        Returns:
+            The actions the agent has to perform.
+        """
+        assert "is_continuous" in kwargs, "Required kwarg `is_continuous` not provided"
+        obs_key = "obs"
+        if "obs" not in obs and "rgb" in obs:
+            obs_key = "rgb"
+        num_envs = obs[obs_key].shape[1]
+        action_dims = player.actions.shape[-1]
+        action_space_upper_bound = 1.0
+        action_space_lower_bound = -1.0
+
+        # Initialize to mean 0, unit variance, along planning horizon
+        means = torch.zeros(num_envs, self.plan_horizon , action_dims).to(player.device)
+        covariance_matricies = torch.eye(action_dims).reshape(1, 1, 3, 3).repeat(num_envs, self.plan_horizon, 1, 1).to(player.device)
+        # covariance_matricies = [torch.eye(action_dims)]*(self.plan_horizon)
+
+        # Compute current RSSN state
+        embedded_obs = player.encoder(obs)
+        player.recurrent_state = player.rssm.recurrent_model(
+            torch.cat((player.stochastic_state, player.actions), -1),
+            player.recurrent_state,
+        )  # 1, 1, 256
+        stoch_logits = player.rssm.representation_model(torch.cat((player.recurrent_state, embedded_obs), -1))
+        stoch_logits = player.rssm._uniform_mix(stoch_logits)
+        # TODO: test sampling during evaluation (currently off)
+        player.stochastic_state = compute_stochastic_state(
+            stoch_logits, discrete=player.rssm.discrete, sample=is_training, validate_args=player.rssm.distribution_cfg.validate_args
+        )
+        player.stochastic_state = player.stochastic_state.view(
+            *player.stochastic_state.shape[:-2],
+            player.stochastic_size * player.discrete_size,
+        )
+
+        for _ in range(self.num_iterations):
+            # Fit multivariate Gaussians and sample candidate action sequences
+            candidate_action_sequences = torch.zeros(self.plan_horizon, self.num_trajectories * num_envs, action_dims, device=player.device)
+            
+            for plan_depth in range(self.plan_horizon):
+                for env_index in range(num_envs):
+                    belief = torch.distributions.MultivariateNormal(means[env_index][plan_depth], covariance_matricies[env_index][plan_depth])
+                    start_index = env_index * self.num_trajectories
+                    end_index = (env_index+1) * self.num_trajectories
+                    candidate_action_sequences[plan_depth][start_index:end_index] = belief.sample((self.num_trajectories,))
+
+            # Sample J action sequences #TODO: add action repeat for longer planning horizon
+            if self.use_tanh:
+                bounded_candidate_action_sequences = torch.tanh(candidate_action_sequences)
+            else:
+                bounded_candidate_action_sequences = torch.clamp(candidate_action_sequences, min=action_space_lower_bound, max=action_space_upper_bound)
+
+            # Evaluate sequences with model
+            with torch.no_grad():  # TODO: Do we want gradients of any of these trajectories?
+                # Compute sample rollouts
+                stoch_state_size = player.stochastic_size * player.discrete_size
+
+                imagined_prior = torch.repeat_interleave(player.stochastic_state.detach(), self.num_trajectories, dim=1)
+                recurrent_state = torch.repeat_interleave(player.recurrent_state.detach(), self.num_trajectories, dim=1)
+                imagined_trajectories = torch.empty(
+                    self.plan_horizon,
+                    self.num_trajectories * num_envs,
+                    stoch_state_size + player.recurrent_state_size,
+                    device=player.device,
+                )
+
+                # Imagine trajectories in the latent space
+                for i in range(0, self.plan_horizon):
+                    actions = bounded_candidate_action_sequences[i:i+1]
+                    imagined_prior, recurrent_state = self.world_model.rssm.imagination(imagined_prior, recurrent_state, actions)
+                    imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
+                    imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
+                    imagined_trajectories[i] = imagined_latent_state
+
+                # Predict values, rewards and continues
+                # bootstrap eval predictions with values of final states in trajectories
+                decomposed_predicted_values_dict = self.critic(imagined_trajectories)
+                decomposed_predicted_values = {
+                    k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
+                }
+                decomposed_predicted_rewards_dict = self.world_model.reward_model(imagined_trajectories)
+                # decomposed reward dict distributions
+                decomposed_predicted_rewards = {
+                    k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_rewards_dict.items()
+                }
+
+                # sum rewards and add final values
+                # TODO: uncertainty bounds in planning (incentive in training, restriction in eval)
+                # TODO: add uncertainty of plan in visualization
+                # sum reward up to last state
+                sum_decomposed_predicted_rewards = {k: torch.sum(reward_component[0:self.plan_horizon-1], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
+                # get values of last state
+                select_decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
+                
+                bootsrap_predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
+                sum_tensor = torch.zeros_like(next(iter(bootsrap_predicted_values.values())), device=player.device)
+                for k,values in bootsrap_predicted_values.items():
+                    if k == "original_rewards":
+                        continue
+                    # scale rewards and values based on component reward config
+                    sum_tensor += values * self.component_reward_config[k]['scale']
+
+                # select top K candidate action sequences on predicted return (for each env)
+                for env_index in range(num_envs):
+                    start_index = env_index * self.num_trajectories
+                    end_index = (env_index+1) * self.num_trajectories
+                    values, indices = torch.topk(sum_tensor[start_index:end_index].squeeze(), self.k)
+                    top_action_sequences = torch.index_select(candidate_action_sequences, 1, indices)
+                    # refit gaussians (belief) based on top k sequences mean + stds
+                    means[env_index] = torch.mean(top_action_sequences, dim=1)
+                    for i in range(self.plan_horizon):
+                        covariance_matricies[env_index][i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
+
+        # take mean of first action belief and return it as the selected action*
+        actions = means[:,0].unsqueeze(dim=0)   # adding dimensions for batch
+
+        if self.visualize:
+            # # Store visualization data from the best performing imagined trajectories
+            # compute predicted states + rewards
+            imagined_trajectory = torch.empty(
+                self.plan_horizon,
+                num_envs,
+                stoch_state_size + player.recurrent_state_size,
+                device=player.device,
+            )
+
+            with torch.no_grad():
+                # compute imagined rollout to collect actor means (+ std devs)
+                stoch_state_size = player.stochastic_size * player.discrete_size
+
+                viz_imagined_prior = player.stochastic_state.detach()
+                viz_recurrent_state = player.recurrent_state.detach()
+
+                # Imagine trajectory in the latent space
+                for i in range(0, self.plan_horizon):
+                    # Compute Actor's output
+                    imagined_latent_state = torch.cat((viz_imagined_prior, viz_recurrent_state), -1)
+                    viz_imagined_prior, viz_recurrent_state = self.world_model.rssm.imagination(viz_imagined_prior, viz_recurrent_state, means[:,i].unsqueeze(dim=0))
+                    viz_imagined_prior = viz_imagined_prior.view(1, -1, stoch_state_size)
+                    # save predictions
+                    imagined_trajectory[0] = imagined_latent_state
+
+            reconstructed_obs = self.world_model.observation_model(imagined_trajectory)[obs_key]
+            predicted_values_dict = self.critic(imagined_trajectory)
+            predicted_rewards_dict = self.world_model.reward_model(imagined_trajectory)
+
+            # if isinstance(predicted_values, dict) and isinstance(predicted_rewards, dict):
+            #     # handle DVF
+            predicted_values_means = {
+                k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in predicted_values_dict.items()
+            }
+            # decomposed reward dict distributions
+            predicted_rewards_means = {
+                k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in predicted_rewards_dict.items()
+            }
+            self.visualization_data = {
+                "imagined_obs": reconstructed_obs.to("cpu"),
+                "imagined_actions": means.to("cpu"),
+                "imagined_values": predicted_values_means,
+                "imagined_rewards": predicted_rewards_means,
+            }
+
+        # bound actions
+        if self.use_tanh:
+            actions = torch.tanh(actions)
+        else:
+            actions = torch.clamp(actions, min=action_space_lower_bound, max=action_space_upper_bound)
+
+        player.actions = actions
+        if is_training:
+            actions = (actions,)
+        return actions
+
+
+class ConservativeCEM(BaseActionStrategy):
+    """
+    Assume 1 Env
+    """
+
+    def __init__(
+        self,
+        world_model: _FabricModule,
+        critic: _FabricModule,
+        component_reward_config: dict,
+        plan_horizon: int = 16,
+        num_trajectories: int = 1000,
+        num_iterations: int = 10,
+        k: int = 100,
+        use_tanh: bool = False,
+        visualize: bool = False,
+    ):
+        self.plan_horizon = plan_horizon
+        self.num_trajectories = num_trajectories
+        self.num_iterations = num_iterations
+        self.k = k
+        self.use_tanh = use_tanh
+        self.world_model = world_model
+        self.critic = critic
+        self.component_reward_config = component_reward_config
+        self.visualization_data = None
         self.is_first = torch.Tensor([1.0])
         self.visualize = visualize
 
@@ -1327,179 +1551,6 @@ class FastContrastiveCEM(BaseActionStrategy):
 
         # take mean of first action belief and return it as the selected action*
         action = decomposed_means['reward'][0].unsqueeze(dim=0).unsqueeze(dim=0)   # adding dimensions for btach + num_envs
-
-        # # Store visualization data from the best performing imagined trajectories
-        # self.visualization_data = best_visualization_data
-
-        player.actions = action
-        if is_training:
-            action = (action,)
-        return action
-
-
-class IterativeCEM(BaseActionStrategy):
-    """
-    Assume 1 Env
-    """
-
-    def __init__(
-        self,
-        world_model: _FabricModule,
-        critic: _FabricModule,
-        component_reward_config: dict
-    ):
-        self.plan_horizon = 16
-        self.num_trajectories = 1000
-        self.num_iterations = 1
-        self.k = 10
-        self.use_actor = False
-        self.world_model = world_model
-        self.critic = critic
-        self.component_reward_config = component_reward_config
-        self.visualization_data = None
-
-    def get_visualization_data(self):
-        """
-        get_visualization_data Gets the data for visualizations.
-        """
-        return self.visualization_data
-
-    def get_action(
-        self,
-        player: agent.PlayerDV3,
-        obs: Dict[str, Tensor],
-        is_training: bool = True,
-        mask: Optional[Dict[str, np.ndarray]] = None,
-        **kwargs,
-    ):
-        """
-        Run the specified number of imagined trajectories, then select the first action of
-        the best performing trajectory and its visualization data.
-
-        Args:
-            obs (Dict[str, Tensor]): the current observations.
-            is_training (bool): whether it is training.
-                Default to True.
-
-        Returns:
-            The actions the agent has to perform.
-        """
-        assert "is_continuous" in kwargs, "Required kwarg `is_continuous` not provided"
-        obs_key = "obs"
-        if "obs" not in obs and "rgb" in obs:
-            obs_key = "rgb"
-        num_envs = obs[obs_key].shape[1]
-        action_dims = 3
-        # Initialize action-sequence distribution from actor
-        # TODO: naive initial action-sequence to collect dists from actor
-        # TODO: means are easy, but actor assume action dims are IID. could modify actor to output covariance matrix*
-        # for i in range(0, self.plan_horizon):
-        #     player.actor.distribution = "normal"
-        #     dummy_action, first_action_dist = player.actor.forward(
-        #         torch.cat((player.stochastic_state, player.recurrent_state), -1),
-        #         is_training=False,
-        #         mask=mask,
-        #     )
-        #     means = first_action_dist[0].means
-        #     std_devs = first_action_dist[0].std_devs
-        # TODO: initialize to mean 0, unit variance, along planning horizon
-        means = torch.zeros(self.plan_horizon , action_dims, device=player.device)
-        covariance_matricies = [torch.eye(action_dims, device=player.device)]*(self.plan_horizon)
-        for sample_depth in range(0, self.plan_horizon):
-            for _ in range(self.num_iterations):
-                beliefs = [torch.distributions.MultivariateNormal(means[i].squeeze(), covariance_matricies[i].squeeze()) for i in range(sample_depth+1)]
-
-                # Sample J action sequences #TODO: add action repeat for longer planning horizon
-                candidate_action_sequences = torch.concatenate(tuple(beliefs[i].sample((self.num_trajectories,)).view(1, self.num_trajectories, action_dims) for i in range(sample_depth+1))).to(player.device)
-
-                # Evaluate sequences with model
-                # Refit belief dist of optimal action under 
-                with torch.no_grad():  # TODO: Do we want gradients of any of these trajectories?
-                    ### Compute first step predictions*
-                    stoch_state_size = player.stochastic_size * player.discrete_size
-                    batch_size = self.num_trajectories
-                    sequence_length = sample_depth + 1
-                    recurrent_state = torch.zeros(1, batch_size, player.recurrent_state_size, device=player.device)
-                    posterior = torch.zeros(1, batch_size, player.stochastic_size, player.discrete_size, device=player.device)
-                    recurrent_states = torch.empty(sequence_length, batch_size, player.recurrent_state_size, device=player.device)
-                    priors_logits = torch.empty(sequence_length, batch_size, stoch_state_size, device=player.device)
-                    posteriors = torch.empty(sequence_length, batch_size, player.stochastic_size, player.discrete_size, device=player.device)
-                    posteriors_logits = torch.empty(sequence_length, batch_size, stoch_state_size, device=player.device)
-                    is_first = torch.Tensor([0.0]).to(player.device)  # TODO: fix: defaulting to 'not' first step
-
-                    # Embed observations from the environment
-                    embedded_obs = self.world_model.encoder(obs).repeat(1, self.num_trajectories, 1)
-                    recurrent_state, posterior, _, posterior_logits, prior_logits = self.world_model.rssm.dynamic(
-                        posterior, recurrent_state, candidate_action_sequences[0 : 1], embedded_obs[0 : 1], is_first#data["is_first"][i : i + 1]
-                    )
-                    recurrent_states[0] = recurrent_state
-                    priors_logits[0] = prior_logits
-                    posteriors[0] = posterior
-                    posteriors_logits[0] = posterior_logits
-
-                    # latent_states = torch.cat((posteriors.view(*posteriors.shape[:-2], -1), recurrent_states), -1)
-                    imagined_prior = posterior.detach().reshape(1, self.num_trajectories, stoch_state_size)
-                    recurrent_state = recurrent_state.detach()#.reshape(1, self.num_trajectories, player.recurrent_state_size)
-                    imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
-                    imagined_trajectories = torch.empty(
-                        sample_depth+1,
-                        self.num_trajectories,
-                        stoch_state_size + player.recurrent_state_size,
-                        device=player.device,
-                    )
-                    imagined_trajectories[0] = imagined_latent_state
-
-                    # Imagine trajectories in the latent space
-                    for i in range(1, sample_depth+1):
-                        actions = candidate_action_sequences[i:i+1]
-                        imagined_prior, recurrent_state = self.world_model.rssm.imagination(imagined_prior, recurrent_state, actions)
-                        imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
-                        imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
-                        imagined_trajectories[i] = imagined_latent_state
-
-                    # Predict values, rewards and continues
-                    # bootstrap eval predictions with values of final states in trajectories
-                    decomposed_predicted_values_dict = self.critic(imagined_trajectories)
-                    decomposed_predicted_values = {
-                        k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
-                    }
-                    decomposed_predicted_rewards_dict = self.world_model.reward_model(imagined_trajectories)
-                    # decomposed reward dict distributions
-                    decomposed_predicted_rewards = {
-                        k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_rewards_dict.items()
-                    }
-
-                    # sum rewards and add final values
-                    # TODO: uncertainty bounds in planning (incentive in training, restriction in eval)
-                    # TODO: add uncertainty of plan in visualization
-                    # sum reward up to last state
-                    decomposed_predicted_rewards = {k: torch.sum(reward_component[0:sample_depth], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
-                    # get values of last state
-                    decomposed_predicted_values = {k: reward_component[sample_depth] for k, reward_component in decomposed_predicted_values.items()}
-
-                    bootsrap_predicted_values = {k: reward + decomposed_predicted_values[k] for k,reward in decomposed_predicted_rewards.items()}
-                    sum_tensor = torch.zeros_like(next(iter(bootsrap_predicted_values.values())), device=player.device)
-                    for k,values in bootsrap_predicted_values.items():
-                        if k == "original_rewards":
-                            continue
-                        # scale rewards and values based on component reward config
-                        sum_tensor += values * self.component_reward_config[k]['scale']
-
-                    # select top K candidate action sequences on predicted return
-                    values, indices = torch.topk(sum_tensor.squeeze(), self.k)
-                    top_action_sequences = torch.index_select(candidate_action_sequences, 1, indices)
-                    # refit gaussians (belief) based on top k sequences mean + stds
-
-                    means[:sample_depth+1] = torch.mean(top_action_sequences, dim=1)
-                    means.to(player.device)
-                    for i in range(sample_depth+1):
-                        #TODO: compute without for loop??
-                        covariance_matricies[i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1))
-                        covariance_matricies[i].to(player.device)
-
-        # take mean of first action belief and return it as the selected action*
-        # TODO: clip action to action space*
-        action = torch.clamp(means[0].unsqueeze(dim=0).unsqueeze(dim=0), min=-1.0, max=1.0)   # adding dimensions for btach + num_envs
 
         # # Store visualization data from the best performing imagined trajectories
         # self.visualization_data = best_visualization_data

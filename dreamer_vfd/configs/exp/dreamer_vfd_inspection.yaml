@@ -23,7 +23,7 @@ fabric:
 
 # Environment
 env:
-  num_envs: 1
+  num_envs: 2
 
 # Checkpoint
 checkpoint:
