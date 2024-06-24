@@ -522,6 +522,7 @@ class PlayerDV3(nn.Module):
                 If None, then all environments' states are reset.
                 Defaults to None.
         """
+        self.action_strategy.init_states(reset_envs)
         if reset_envs is None or len(reset_envs) == 0:
             self.actions = torch.zeros(1, self.num_envs, np.sum(self.actions_dim), device=self.device)
             self.recurrent_state = torch.tanh(

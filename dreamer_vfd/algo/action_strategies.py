@@ -11,7 +11,7 @@ import abc
 import copy
 import math  # pylint: disable=W0611
 from operator import add
-from typing import Dict, Optional, List, Tuple
+from typing import Dict, Optional, List, Tuple, Sequence
 
 import numpy as np
 import torch
@@ -38,6 +38,15 @@ class BaseActionStrategy(abc.ABC):
 
     def __init__(self, **kwargs):
         pass
+
+    def init_states(
+        self,
+        reset_envs: Optional[Sequence[int]] = None
+    ):
+        """
+        Reset states for envs that have ended. Default behavior is to pass.
+        """
+        return
 
     @abc.abstractmethod
     def get_action(
@@ -543,7 +552,8 @@ class NaiveStochasticPlanning(BaseActionStrategy):
 
 class CEM(BaseActionStrategy):
     """
-    Assume 1 Env
+    Cross Entropy Method iteratively samples the results of action sequences and uses the best performing
+    sequences to fit multivariate Gaussian distributions for the optimal action sequence.
     """
 
     def __init__(
@@ -607,7 +617,6 @@ class CEM(BaseActionStrategy):
         # Initialize to mean 0, unit variance, along planning horizon
         means = torch.zeros(num_envs, self.plan_horizon , action_dims).to(player.device)
         covariance_matricies = torch.eye(action_dims).reshape(1, 1, 3, 3).repeat(num_envs, self.plan_horizon, 1, 1).to(player.device)
-        # covariance_matricies = [torch.eye(action_dims)]*(self.plan_horizon)
 
         # Compute current RSSN state
         embedded_obs = player.encoder(obs)
@@ -644,7 +653,7 @@ class CEM(BaseActionStrategy):
                 bounded_candidate_action_sequences = torch.clamp(candidate_action_sequences, min=action_space_lower_bound, max=action_space_upper_bound)
 
             # Evaluate sequences with model
-            with torch.no_grad():  # TODO: Do we want gradients of any of these trajectories?
+            with torch.no_grad():
                 # Compute sample rollouts
                 stoch_state_size = player.stochastic_size * player.discrete_size
 
@@ -704,8 +713,14 @@ class CEM(BaseActionStrategy):
                     for i in range(self.plan_horizon):
                         covariance_matricies[env_index][i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
 
+        # Bound actions
+        if self.use_tanh:
+            actions = torch.tanh(means)
+        else:
+            actions = torch.clamp(means, min=action_space_lower_bound, max=action_space_upper_bound)
+
         # take mean of first action belief and return it as the selected action*
-        actions = means[:,0].unsqueeze(dim=0)   # adding dimensions for batch
+        curr_actions = actions[:,0].unsqueeze(dim=0)   # adding dimensions for batch
 
         if self.visualize:
             # # Store visualization data from the best performing imagined trajectories
@@ -728,7 +743,7 @@ class CEM(BaseActionStrategy):
                 for i in range(0, self.plan_horizon):
                     # Compute Actor's output
                     imagined_latent_state = torch.cat((viz_imagined_prior, viz_recurrent_state), -1)
-                    viz_imagined_prior, viz_recurrent_state = self.world_model.rssm.imagination(viz_imagined_prior, viz_recurrent_state, means[:,i].unsqueeze(dim=0))
+                    viz_imagined_prior, viz_recurrent_state = self.world_model.rssm.imagination(viz_imagined_prior, viz_recurrent_state, actions[:,i].unsqueeze(dim=0))
                     viz_imagined_prior = viz_imagined_prior.view(1, -1, stoch_state_size)
                     # save predictions
                     imagined_trajectory[0] = imagined_latent_state
@@ -753,21 +768,18 @@ class CEM(BaseActionStrategy):
                 "imagined_rewards": predicted_rewards_means,
             }
 
-        # bound actions
-        if self.use_tanh:
-            actions = torch.tanh(actions)
-        else:
-            actions = torch.clamp(actions, min=action_space_lower_bound, max=action_space_upper_bound)
-
-        player.actions = actions
+        player.actions = curr_actions
         if is_training:
-            actions = (actions,)
-        return actions
+            curr_actions = (curr_actions,)
+        return curr_actions
 
 
 class ConservativeCEM(BaseActionStrategy):
     """
-    Assume 1 Env
+    CEM Planning that conserves multivariate Gaussian beliefs from prior planning cycle.
+    - reset at end of episodes
+    - maintain mean + covs as attribute
+    - shift after action extracted
     """
 
     def __init__(
@@ -791,7 +803,6 @@ class ConservativeCEM(BaseActionStrategy):
         self.critic = critic
         self.component_reward_config = component_reward_config
         self.visualization_data = None
-        self.is_first = torch.Tensor([1.0])
         self.visualize = visualize
 
     def get_visualization_data(self):
@@ -825,13 +836,13 @@ class ConservativeCEM(BaseActionStrategy):
         if "obs" not in obs and "rgb" in obs:
             obs_key = "rgb"
         num_envs = obs[obs_key].shape[1]
-        action_dims = 3
+        action_dims = player.actions.shape[-1]
         action_space_upper_bound = 1.0
         action_space_lower_bound = -1.0
 
         # Initialize to mean 0, unit variance, along planning horizon
-        means = torch.zeros(self.plan_horizon , action_dims)
-        covariance_matricies = [torch.eye(action_dims)]*(self.plan_horizon)
+        means = torch.zeros(num_envs, self.plan_horizon , action_dims).to(player.device)
+        covariance_matricies = torch.eye(action_dims).reshape(1, 1, 3, 3).repeat(num_envs, self.plan_horizon, 1, 1).to(player.device)
 
         # Compute current RSSN state
         embedded_obs = player.encoder(obs)
@@ -850,30 +861,33 @@ class ConservativeCEM(BaseActionStrategy):
             player.stochastic_size * player.discrete_size,
         )
 
-        # if self.is_first.item():
-        #     self.is_first = torch.Tensor([0.0])
-
         for _ in range(self.num_iterations):
-            beliefs = [torch.distributions.MultivariateNormal(means[i].squeeze(), covariance_matricies[i].squeeze()) for i in range(self.plan_horizon)]
+            # Fit multivariate Gaussians and sample candidate action sequences
+            candidate_action_sequences = torch.zeros(self.plan_horizon, self.num_trajectories * num_envs, action_dims, device=player.device)
+            
+            for plan_depth in range(self.plan_horizon):
+                for env_index in range(num_envs):
+                    belief = torch.distributions.MultivariateNormal(means[env_index][plan_depth], covariance_matricies[env_index][plan_depth])
+                    start_index = env_index * self.num_trajectories
+                    end_index = (env_index+1) * self.num_trajectories
+                    candidate_action_sequences[plan_depth][start_index:end_index] = belief.sample((self.num_trajectories,))
 
             # Sample J action sequences #TODO: add action repeat for longer planning horizon
-            candidate_action_sequences = torch.concatenate(tuple(beliefs[i].sample((self.num_trajectories,)).view(1, self.num_trajectories, action_dims) for i in range(self.plan_horizon))).to(player.device)
             if self.use_tanh:
                 bounded_candidate_action_sequences = torch.tanh(candidate_action_sequences)
             else:
                 bounded_candidate_action_sequences = torch.clamp(candidate_action_sequences, min=action_space_lower_bound, max=action_space_upper_bound)
 
             # Evaluate sequences with model
-            # Refit belief dist of optimal action under 
-            with torch.no_grad():  # TODO: Do we want gradients of any of these trajectories?
+            with torch.no_grad():
                 # Compute sample rollouts
                 stoch_state_size = player.stochastic_size * player.discrete_size
 
-                imagined_prior = player.stochastic_state.detach().repeat(1, self.num_trajectories, 1)
-                recurrent_state = player.recurrent_state.detach().repeat(1, self.num_trajectories, 1)
+                imagined_prior = torch.repeat_interleave(player.stochastic_state.detach(), self.num_trajectories, dim=1)
+                recurrent_state = torch.repeat_interleave(player.recurrent_state.detach(), self.num_trajectories, dim=1)
                 imagined_trajectories = torch.empty(
                     self.plan_horizon,
-                    self.num_trajectories,
+                    self.num_trajectories * num_envs,
                     stoch_state_size + player.recurrent_state_size,
                     device=player.device,
                 )
@@ -914,23 +928,32 @@ class ConservativeCEM(BaseActionStrategy):
                     # scale rewards and values based on component reward config
                     sum_tensor += values * self.component_reward_config[k]['scale']
 
-                # select top K candidate action sequences on predicted return
-                values, indices = torch.topk(sum_tensor.squeeze(), self.k)
-                top_action_sequences = torch.index_select(candidate_action_sequences, 1, indices)
-                # refit gaussians (belief) based on top k sequences mean + stds
-                means = torch.mean(top_action_sequences, dim=1)
-                for i in range(self.plan_horizon):
-                    covariance_matricies[i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
+                # select top K candidate action sequences on predicted return (for each env)
+                for env_index in range(num_envs):
+                    start_index = env_index * self.num_trajectories
+                    end_index = (env_index+1) * self.num_trajectories
+                    values, indices = torch.topk(sum_tensor[start_index:end_index].squeeze(), self.k)
+                    top_action_sequences = torch.index_select(candidate_action_sequences, 1, indices)
+                    # refit gaussians (belief) based on top k sequences mean + stds
+                    means[env_index] = torch.mean(top_action_sequences, dim=1)
+                    for i in range(self.plan_horizon):
+                        covariance_matricies[env_index][i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
+
+        # Bound actions
+        if self.use_tanh:
+            actions = torch.tanh(means)
+        else:
+            actions = torch.clamp(means, min=action_space_lower_bound, max=action_space_upper_bound)
 
         # take mean of first action belief and return it as the selected action*
-        action = means[0].unsqueeze(dim=0).unsqueeze(dim=0)   # adding dimensions for btach + num_envs
+        curr_actions = actions[:,0].unsqueeze(dim=0)   # adding dimensions for batch
 
         if self.visualize:
             # # Store visualization data from the best performing imagined trajectories
             # compute predicted states + rewards
             imagined_trajectory = torch.empty(
                 self.plan_horizon,
-                1,
+                num_envs,
                 stoch_state_size + player.recurrent_state_size,
                 device=player.device,
             )
@@ -939,21 +962,21 @@ class ConservativeCEM(BaseActionStrategy):
                 # compute imagined rollout to collect actor means (+ std devs)
                 stoch_state_size = player.stochastic_size * player.discrete_size
 
-                imagined_prior = player.stochastic_state.detach()
-                recurrent_state = player.recurrent_state.detach()
+                viz_imagined_prior = player.stochastic_state.detach()
+                viz_recurrent_state = player.recurrent_state.detach()
 
                 # Imagine trajectory in the latent space
                 for i in range(0, self.plan_horizon):
                     # Compute Actor's output
-                    imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
-                    imagined_prior, recurrent_state = self.world_model.rssm.imagination(imagined_prior, recurrent_state, means[i].unsqueeze(dim=0).unsqueeze(dim=0))
-                    imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
+                    imagined_latent_state = torch.cat((viz_imagined_prior, viz_recurrent_state), -1)
+                    viz_imagined_prior, viz_recurrent_state = self.world_model.rssm.imagination(viz_imagined_prior, viz_recurrent_state, actions[:,i].unsqueeze(dim=0))
+                    viz_imagined_prior = viz_imagined_prior.view(1, -1, stoch_state_size)
                     # save predictions
                     imagined_trajectory[0] = imagined_latent_state
 
             reconstructed_obs = self.world_model.observation_model(imagined_trajectory)[obs_key]
-            predicted_values_dict = self.critic(imagined_trajectories)
-            predicted_rewards_dict = self.world_model.reward_model(imagined_trajectories)
+            predicted_values_dict = self.critic(imagined_trajectory)
+            predicted_rewards_dict = self.world_model.reward_model(imagined_trajectory)
 
             # if isinstance(predicted_values, dict) and isinstance(predicted_rewards, dict):
             #     # handle DVF
@@ -965,22 +988,16 @@ class ConservativeCEM(BaseActionStrategy):
                 k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in predicted_rewards_dict.items()
             }
             self.visualization_data = {
-                    "imagined_obs": reconstructed_obs.to("cpu"),
-                    "imagined_actions": means.to("cpu"),
-                    "imagined_values": predicted_values_means,
-                    "imagined_rewards": predicted_rewards_means,
-                }
+                "imagined_obs": reconstructed_obs.to("cpu"),
+                "imagined_actions": means.to("cpu"),
+                "imagined_values": predicted_values_means,
+                "imagined_rewards": predicted_rewards_means,
+            }
 
-        # bound actions
-        if self.use_tanh:
-            action = torch.tanh(action)
-        else:
-            action = torch.clamp(action, min=action_space_lower_bound, max=action_space_upper_bound)
-
-        player.actions = action
+        player.actions = curr_actions
         if is_training:
-            action = (action,)
-        return action
+            curr_actions = (curr_actions,)
+        return curr_actions
 
 
 class ActorCEM(BaseActionStrategy):
