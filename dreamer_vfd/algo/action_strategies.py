@@ -41,7 +41,8 @@ class BaseActionStrategy(abc.ABC):
 
     def init_states(
         self,
-        reset_envs: Optional[Sequence[int]] = None
+        player: agent.PlayerDV3,
+        reset_envs: Optional[Sequence[int]] = None,
     ):
         """
         Reset states for envs that have ended. Default behavior is to pass.
@@ -1091,10 +1092,25 @@ class ActorCEM(BaseActionStrategy):
         action_space_upper_bound = 1.0
         action_space_lower_bound = -1.0
 
-        # Initialize to mean 0, unit variance, along planning horizon
-        means = torch.zeros(num_envs, self.plan_horizon , action_dims).to(player.device)
-        covariance_matricies = torch.eye(action_dims).reshape(1, 1, 3, 3).repeat(num_envs, self.plan_horizon, 1, 1).to(player.device)
+        # # Initialize to mean 0, unit variance, along planning horizon
 
+                # Initialize action-sequence distribution from actor
+                        # # Compute current RSSN state
+        # embedded_obs = player.encoder(obs)
+        # player.recurrent_state = player.rssm.recurrent_model(
+        #     torch.cat((player.stochastic_state, player.actions), -1),
+        #     player.recurrent_state,
+        # )  # 1, 1, 256
+        # stoch_logits = player.rssm.representation_model(torch.cat((player.recurrent_state, embedded_obs), -1))
+        # stoch_logits = player.rssm._uniform_mix(stoch_logits)
+        # # TODO: test sampling during evaluation (currently off)
+        # player.stochastic_state = compute_stochastic_state(
+        #     stoch_logits, discrete=player.rssm.discrete, sample=is_training, validate_args=player.rssm.distribution_cfg.validate_args
+        # )
+        # player.stochastic_state = player.stochastic_state.view(
+        #     *player.stochastic_state.shape[:-2],
+        #     player.stochastic_size * player.discrete_size,
+        # )
         # Compute current RSSN state
         embedded_obs = player.encoder(obs)
         player.recurrent_state = player.rssm.recurrent_model(
@@ -1112,6 +1128,38 @@ class ActorCEM(BaseActionStrategy):
             player.stochastic_size * player.discrete_size,
         )
 
+        # if self.is_first.item():
+        #     self.is_first = torch.Tensor([0.0])
+
+        # means = torch.zeros(self.plan_horizon , action_dims).to(player.device)
+        # covariance_matricies = [torch.eye(action_dims).to(player.device)]*(self.plan_horizon)
+        means = torch.zeros(num_envs, self.plan_horizon , action_dims).to(player.device)
+        covariance_matricies = torch.eye(action_dims).reshape(1, 1, 3, 3).repeat(num_envs, self.plan_horizon, 1, 1).to(player.device)
+
+        with torch.no_grad():
+            # compute imagined rollout to collect actor means (+ std devs)
+            stoch_state_size = player.stochastic_size * player.discrete_size
+
+            imagined_prior = player.stochastic_state.detach()
+            recurrent_state = player.recurrent_state.detach()
+
+            # Imagine trajectory in the latent space
+            for i in range(0, self.plan_horizon):
+                # Compute Actor's output
+                imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
+                out: Tensor = player.actor.model(imagined_latent_state)
+                pre_dist: List[Tensor] = [head(out) for head in player.actor.mlp_heads]
+                mean, std = torch.chunk(pre_dist[0], 2, -1)
+
+                # Initialize action distributions along trajectory
+                means[:,i] = mean.squeeze()#.to(player.device)
+                # if self.use_actor_dist:
+                #     covariance_matricies[i] = torch.diag(std.squeeze()).to(player.device)
+
+                imagined_prior, recurrent_state = self.world_model.rssm.imagination(imagined_prior, recurrent_state, mean)
+                imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
+
+        # CEM
         for _ in range(self.num_iterations):
             # Fit multivariate Gaussians and sample candidate action sequences
             candidate_action_sequences = torch.zeros(self.plan_horizon, self.num_trajectories * num_envs, action_dims, device=player.device)
@@ -1276,7 +1324,7 @@ class ActorCEMOld(BaseActionStrategy):
         self.critic = critic
         self.component_reward_config = component_reward_config
         self.visualization_data = None
-        self.use_actor_dist = False
+        # self.use_actor_dist = False
         self.is_first = torch.Tensor([1.0])
 
     def get_visualization_data(self):
