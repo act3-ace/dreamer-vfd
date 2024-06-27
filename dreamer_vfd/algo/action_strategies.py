@@ -568,6 +568,7 @@ class CEM(BaseActionStrategy):
         k: int = 100,
         use_tanh: bool = False,
         visualize: bool = False,
+        bootstrap: bool = False,
     ):
         self.plan_horizon = plan_horizon
         self.num_trajectories = num_trajectories
@@ -579,6 +580,7 @@ class CEM(BaseActionStrategy):
         self.component_reward_config = component_reward_config
         self.visualization_data = None
         self.visualize = visualize
+        self.bootstrap = bootstrap
 
     def get_visualization_data(self):
         """
@@ -676,11 +678,6 @@ class CEM(BaseActionStrategy):
                     imagined_trajectories[i] = imagined_latent_state
 
                 # Predict values, rewards and continues
-                # bootstrap eval predictions with values of final states in trajectories
-                decomposed_predicted_values_dict = self.critic(imagined_trajectories)
-                decomposed_predicted_values = {
-                    k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
-                }
                 decomposed_predicted_rewards_dict = self.world_model.reward_model(imagined_trajectories)
                 # decomposed reward dict distributions
                 decomposed_predicted_rewards = {
@@ -690,14 +687,25 @@ class CEM(BaseActionStrategy):
                 # sum rewards and add final values
                 # TODO: uncertainty bounds in planning (incentive in training, restriction in eval)
                 # TODO: add uncertainty of plan in visualization
-                # sum reward up to last state
-                sum_decomposed_predicted_rewards = {k: torch.sum(reward_component[0:self.plan_horizon-1], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
-                # get values of last state
-                select_decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
-                
-                bootsrap_predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
-                sum_tensor = torch.zeros_like(next(iter(bootsrap_predicted_values.values())), device=player.device)
-                for k,values in bootsrap_predicted_values.items():
+                if self.bootstrap:
+                    # sum reward up to last state
+                    sum_decomposed_predicted_rewards = {k: torch.sum(reward_component[0:self.plan_horizon-1], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
+                    # bootstrap reward predictions with values of final states in trajectories
+                    decomposed_predicted_values_dict = self.critic(imagined_trajectories)
+                    decomposed_predicted_values = {
+                        k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
+                    }
+                    # get values of last state
+                    select_decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
+                    
+                    predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
+                else:
+                    # sum predicted rewards
+                    predicted_values = {k: torch.sum(reward_component[0:self.plan_horizon], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
+                    # predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
+        
+                sum_tensor = torch.zeros_like(next(iter(predicted_values.values())), device=player.device)
+                for k,values in predicted_values.items():
                     if k == "original_rewards":
                         continue
                     # scale rewards and values based on component reward config
@@ -794,6 +802,7 @@ class ConservativeCEM(BaseActionStrategy):
         k: int = 100,
         use_tanh: bool = False,
         visualize: bool = False,
+        bootstrap: bool = False
     ):
         self.plan_horizon = plan_horizon
         self.num_trajectories = num_trajectories
@@ -805,6 +814,7 @@ class ConservativeCEM(BaseActionStrategy):
         self.component_reward_config = component_reward_config
         self.visualization_data = None
         self.visualize = visualize
+        self.bootstrap = bootstrap
         self.means = None
         self.covariance_matrices = None
 
@@ -923,11 +933,6 @@ class ConservativeCEM(BaseActionStrategy):
                     imagined_trajectories[i] = imagined_latent_state
 
                 # Predict values, rewards and continues
-                # bootstrap eval predictions with values of final states in trajectories
-                decomposed_predicted_values_dict = self.critic(imagined_trajectories)
-                decomposed_predicted_values = {
-                    k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
-                }
                 decomposed_predicted_rewards_dict = self.world_model.reward_model(imagined_trajectories)
                 # decomposed reward dict distributions
                 decomposed_predicted_rewards = {
@@ -937,14 +942,25 @@ class ConservativeCEM(BaseActionStrategy):
                 # sum rewards and add final values
                 # TODO: uncertainty bounds in planning (incentive in training, restriction in eval)
                 # TODO: add uncertainty of plan in visualization
-                # sum reward up to last state
-                sum_decomposed_predicted_rewards = {k: torch.sum(reward_component[0:self.plan_horizon-1], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
-                # get values of last state
-                select_decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
-                
-                bootsrap_predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
-                sum_tensor = torch.zeros_like(next(iter(bootsrap_predicted_values.values())), device=player.device)
-                for k,values in bootsrap_predicted_values.items():
+                if self.bootstrap:
+                    # sum reward up to last state
+                    sum_decomposed_predicted_rewards = {k: torch.sum(reward_component[0:self.plan_horizon-1], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
+                    # bootstrap reward predictions with values of final states in trajectories
+                    decomposed_predicted_values_dict = self.critic(imagined_trajectories)
+                    decomposed_predicted_values = {
+                        k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
+                    }
+                    # get values of last state
+                    select_decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
+                    
+                    predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
+                else:
+                    # sum predicted rewards
+                    predicted_values = {k: torch.sum(reward_component[0:self.plan_horizon], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
+                    # predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
+        
+                sum_tensor = torch.zeros_like(next(iter(predicted_values.values())), device=player.device)
+                for k,values in predicted_values.items():
                     if k == "original_rewards":
                         continue
                     # scale rewards and values based on component reward config
@@ -1045,6 +1061,7 @@ class ActorCEM(BaseActionStrategy):
         k: int = 100,
         use_tanh: bool = False,
         visualize: bool = False,
+        bootstrap: bool = False
     ):
         self.plan_horizon = plan_horizon
         self.num_trajectories = num_trajectories
@@ -1056,6 +1073,7 @@ class ActorCEM(BaseActionStrategy):
         self.component_reward_config = component_reward_config
         self.visualization_data = None
         self.visualize = visualize
+        self.bootstrap = bootstrap
 
     def get_visualization_data(self):
         """
@@ -1092,25 +1110,6 @@ class ActorCEM(BaseActionStrategy):
         action_space_upper_bound = 1.0
         action_space_lower_bound = -1.0
 
-        # # Initialize to mean 0, unit variance, along planning horizon
-
-                # Initialize action-sequence distribution from actor
-                        # # Compute current RSSN state
-        # embedded_obs = player.encoder(obs)
-        # player.recurrent_state = player.rssm.recurrent_model(
-        #     torch.cat((player.stochastic_state, player.actions), -1),
-        #     player.recurrent_state,
-        # )  # 1, 1, 256
-        # stoch_logits = player.rssm.representation_model(torch.cat((player.recurrent_state, embedded_obs), -1))
-        # stoch_logits = player.rssm._uniform_mix(stoch_logits)
-        # # TODO: test sampling during evaluation (currently off)
-        # player.stochastic_state = compute_stochastic_state(
-        #     stoch_logits, discrete=player.rssm.discrete, sample=is_training, validate_args=player.rssm.distribution_cfg.validate_args
-        # )
-        # player.stochastic_state = player.stochastic_state.view(
-        #     *player.stochastic_state.shape[:-2],
-        #     player.stochastic_size * player.discrete_size,
-        # )
         # Compute current RSSN state
         embedded_obs = player.encoder(obs)
         player.recurrent_state = player.rssm.recurrent_model(
@@ -1128,11 +1127,6 @@ class ActorCEM(BaseActionStrategy):
             player.stochastic_size * player.discrete_size,
         )
 
-        # if self.is_first.item():
-        #     self.is_first = torch.Tensor([0.0])
-
-        # means = torch.zeros(self.plan_horizon , action_dims).to(player.device)
-        # covariance_matricies = [torch.eye(action_dims).to(player.device)]*(self.plan_horizon)
         means = torch.zeros(num_envs, self.plan_horizon , action_dims).to(player.device)
         covariance_matricies = torch.eye(action_dims).reshape(1, 1, 3, 3).repeat(num_envs, self.plan_horizon, 1, 1).to(player.device)
 
@@ -1200,11 +1194,6 @@ class ActorCEM(BaseActionStrategy):
                     imagined_trajectories[i] = imagined_latent_state
 
                 # Predict values, rewards and continues
-                # bootstrap eval predictions with values of final states in trajectories
-                decomposed_predicted_values_dict = self.critic(imagined_trajectories)
-                decomposed_predicted_values = {
-                    k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
-                }
                 decomposed_predicted_rewards_dict = self.world_model.reward_model(imagined_trajectories)
                 # decomposed reward dict distributions
                 decomposed_predicted_rewards = {
@@ -1214,14 +1203,25 @@ class ActorCEM(BaseActionStrategy):
                 # sum rewards and add final values
                 # TODO: uncertainty bounds in planning (incentive in training, restriction in eval)
                 # TODO: add uncertainty of plan in visualization
-                # sum reward up to last state
-                sum_decomposed_predicted_rewards = {k: torch.sum(reward_component[0:self.plan_horizon-1], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
-                # get values of last state
-                select_decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
-                
-                bootsrap_predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
-                sum_tensor = torch.zeros_like(next(iter(bootsrap_predicted_values.values())), device=player.device)
-                for k,values in bootsrap_predicted_values.items():
+                if self.bootstrap:
+                    # sum reward up to last state
+                    sum_decomposed_predicted_rewards = {k: torch.sum(reward_component[0:self.plan_horizon-1], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
+                    # bootstrap reward predictions with values of final states in trajectories
+                    decomposed_predicted_values_dict = self.critic(imagined_trajectories)
+                    decomposed_predicted_values = {
+                        k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
+                    }
+                    # get values of last state
+                    select_decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
+                    
+                    predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
+                else:
+                    # sum predicted rewards
+                    predicted_values = {k: torch.sum(reward_component[0:self.plan_horizon], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
+                    # predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
+        
+                sum_tensor = torch.zeros_like(next(iter(predicted_values.values())), device=player.device)
+                for k,values in predicted_values.items():
                     if k == "original_rewards":
                         continue
                     # scale rewards and values based on component reward config
@@ -1297,211 +1297,6 @@ class ActorCEM(BaseActionStrategy):
         if is_training:
             curr_actions = (curr_actions,)
         return curr_actions
-
-
-class ActorCEMOld(BaseActionStrategy):
-    """
-    Uses actor network to initialize means of action sequence before CEM planning.
-    """
-
-    def __init__(
-        self,
-        world_model: _FabricModule,
-        critic: _FabricModule,
-        component_reward_config: dict,
-        plan_horizon: int = 16,
-        num_trajectories: int = 1000,
-        num_iterations: int = 10,
-        k: int = 100,
-        use_tanh: bool = False,
-    ):
-        self.plan_horizon = plan_horizon
-        self.num_trajectories = num_trajectories
-        self.num_iterations = num_iterations
-        self.k = k
-        self.use_tanh = use_tanh
-        self.world_model = world_model
-        self.critic = critic
-        self.component_reward_config = component_reward_config
-        self.visualization_data = None
-        # self.use_actor_dist = False
-        self.is_first = torch.Tensor([1.0])
-
-    def get_visualization_data(self):
-        """
-        get_visualization_data Gets the data for visualizations.
-        """
-        return self.visualization_data
-
-    def get_action(
-        self,
-        player: agent.PlayerDV3,
-        obs: Dict[str, Tensor],
-        is_training: bool = True,
-        mask: Optional[Dict[str, np.ndarray]] = None,
-        **kwargs,
-    ):
-        """
-        Run the specified number of imagined trajectories, then select the first action of
-        the best performing trajectory and its visualization data.
-
-        Args:
-            obs (Dict[str, Tensor]): the current observations.
-            is_training (bool): whether it is training.
-                Default to True.
-
-        Returns:
-            The actions the agent has to perform.
-        """
-        assert "is_continuous" in kwargs, "Required kwarg `is_continuous` not provided"
-        obs_key = "obs"
-        if "obs" not in obs and "rgb" in obs:
-            obs_key = "rgb"
-        num_envs = obs[obs_key].shape[1]
-        action_dims = 3
-        action_space_upper_bound = 1.0
-        action_space_lower_bound = -1.0
-
-        # Initialize action-sequence distribution from actor
-        # Compute current RSSN state
-        embedded_obs = player.encoder(obs)
-        player.recurrent_state = player.rssm.recurrent_model(
-            torch.cat((player.stochastic_state, player.actions), -1),
-            player.recurrent_state,
-        )  # 1, 1, 256
-        stoch_logits = player.rssm.representation_model(torch.cat((player.recurrent_state, embedded_obs), -1))
-        stoch_logits = player.rssm._uniform_mix(stoch_logits)
-        # TODO: test sampling during evaluation (currently off)
-        player.stochastic_state = compute_stochastic_state(
-            stoch_logits, discrete=player.rssm.discrete, sample=is_training, validate_args=player.rssm.distribution_cfg.validate_args
-        )
-        player.stochastic_state = player.stochastic_state.view(
-            *player.stochastic_state.shape[:-2],
-            player.stochastic_size * player.discrete_size,
-        )
-
-        if self.is_first.item():
-            self.is_first = torch.Tensor([0.0])
-
-        means = torch.zeros(self.plan_horizon , action_dims).to(player.device)
-        covariance_matricies = [torch.eye(action_dims).to(player.device)]*(self.plan_horizon)
-
-        with torch.no_grad():
-            # compute imagined rollout to collect actor means (+ std devs)
-            stoch_state_size = player.stochastic_size * player.discrete_size
-
-            imagined_prior = player.stochastic_state.detach()
-            recurrent_state = player.recurrent_state.detach()
-
-            # Imagine trajectory in the latent space
-            for i in range(0, self.plan_horizon):
-                # Compute Actor's output
-                imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
-                out: Tensor = player.actor.model(imagined_latent_state)
-                pre_dist: List[Tensor] = [head(out) for head in player.actor.mlp_heads]
-                mean, std = torch.chunk(pre_dist[0], 2, -1)
-
-                # Initialize action distributions along trajectory
-                means[i] = mean.squeeze()#.to(player.device)
-                if self.use_actor_dist:
-                    covariance_matricies[i] = torch.diag(std.squeeze()).to(player.device)
-
-                imagined_prior, recurrent_state = self.world_model.rssm.imagination(imagined_prior, recurrent_state, mean)
-                imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
-
-        # CEM
-        for _ in range(self.num_iterations):
-            beliefs = [torch.distributions.MultivariateNormal(means[i].squeeze(), covariance_matricies[i].squeeze()) for i in range(self.plan_horizon)]
-
-            # Sample J action sequences #TODO: add action repeat for longer planning horizon
-            candidate_action_sequences = torch.concatenate(tuple(beliefs[i].sample((self.num_trajectories,)).view(1, self.num_trajectories, action_dims) for i in range(self.plan_horizon))).to(player.device)
-            
-            # bound actions
-            if self.use_tanh:
-                bounded_candidate_action_sequences = torch.tanh(candidate_action_sequences)
-            else:
-                bounded_candidate_action_sequences = torch.clamp(candidate_action_sequences, min=action_space_lower_bound, max=action_space_upper_bound)
-            # Evaluate sequences with model
-            # Refit belief dist of optimal action under 
-            # Compute sample rollouts
-            stoch_state_size = player.stochastic_size * player.discrete_size
-
-            imagined_prior = player.stochastic_state.detach().repeat(1, self.num_trajectories, 1)
-            recurrent_state = player.recurrent_state.detach().repeat(1, self.num_trajectories, 1)
-            imagined_trajectories = torch.empty(
-                self.plan_horizon,
-                self.num_trajectories,
-                stoch_state_size + player.recurrent_state_size,
-                device=player.device,
-            )
-
-            # Imagine trajectories in the latent space
-            for i in range(0, self.plan_horizon):
-                actions = bounded_candidate_action_sequences[i:i+1]
-                imagined_prior, recurrent_state = self.world_model.rssm.imagination(imagined_prior, recurrent_state, actions)
-                imagined_prior = imagined_prior.view(1, -1, stoch_state_size)
-                imagined_latent_state = torch.cat((imagined_prior, recurrent_state), -1)
-                imagined_trajectories[i] = imagined_latent_state
-            
-            # Predict values, rewards and continues
-            # bootstrap eval predictions with values of final states in trajectories
-            decomposed_predicted_values_dict = self.critic(imagined_trajectories)
-            decomposed_predicted_values = {
-                k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_values_dict.items()
-            }
-            decomposed_predicted_rewards_dict = self.world_model.reward_model(imagined_trajectories)
-            # decomposed reward dict distributions
-            decomposed_predicted_rewards = {
-                k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_predicted_rewards_dict.items()
-            }
-
-            # sum rewards and add final values
-            # TODO: uncertainty bounds in planning (incentive in training, restriction in eval)
-            # TODO: add uncertainty of plan in visualization
-            # sum reward up to last state
-            decomposed_predicted_rewards = {k: torch.sum(reward_component[0:self.plan_horizon-1], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
-            # get values of last state
-            decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
-            
-            bootsrap_predicted_values = {k: reward + decomposed_predicted_values[k] for k,reward in decomposed_predicted_rewards.items()}
-            sum_tensor = torch.zeros_like(next(iter(bootsrap_predicted_values.values())), device=player.device)
-            for k,values in bootsrap_predicted_values.items():
-                if k == "original_rewards":
-                    continue
-                # scale rewards and values based on component reward config
-                sum_tensor += values * self.component_reward_config[k]['scale']
-
-            # select top K candidate action sequences on predicted return
-            values, indices = torch.topk(sum_tensor.squeeze(), self.k)
-            top_action_sequences = torch.index_select(candidate_action_sequences, 1, indices)
-            # refit gaussians (belief) based on top k sequences mean + stds
-            means = torch.mean(top_action_sequences, dim=1)
-            for i in range(self.plan_horizon):
-                cov = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
-                try:
-                    # TODO: find fast positive defininte check and better error handling (reduce sample size or use different function)
-                    torch.linalg.cholesky(cov)
-                    covariance_matricies[i] = cov
-                except Exception as e:
-                    print(f"Non Positive Defininte found on step {i}, iteration {_}")
-                    pass
-
-        # take mean of first action belief and return it as the selected action*
-        action = means[0].unsqueeze(dim=0).unsqueeze(dim=0)   # adding dimensions for btach + num_envs
-
-        # # Store visualization data from the best performing imagined trajectories
-        # self.visualization_data = best_visualization_data
-
-        # bound actions
-        if self.use_tanh:
-            action = torch.tanh(action)
-        else:
-            action = torch.clamp(action, min=action_space_lower_bound, max=action_space_upper_bound)
-
-        player.actions = action
-        if is_training:
-            action = (action,)
-        return action
 
 
 class ContrastiveCEM(BaseActionStrategy):
