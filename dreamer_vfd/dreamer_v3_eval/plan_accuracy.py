@@ -103,3 +103,6 @@ if __name__ == "__main__":
     print(plan_errors)
 
     # TODO: select random episode-step pairs and collect average errors for all (cumulative error must be averaged by traj length)
+    # episode-step pairs need to be generated ahead of time (repeatable + constant accross techniques)
+    # store error data by experiment / model type
+    # plot data in bar chart w error bars
