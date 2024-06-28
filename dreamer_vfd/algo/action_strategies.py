@@ -702,7 +702,6 @@ class CEM(BaseActionStrategy):
                 else:
                     # sum predicted rewards
                     predicted_values = {k: torch.sum(reward_component[0:self.plan_horizon], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
-                    # predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
         
                 sum_tensor = torch.zeros_like(next(iter(predicted_values.values())), device=player.device)
                 for k,values in predicted_values.items():
@@ -957,7 +956,6 @@ class ConservativeCEM(BaseActionStrategy):
                 else:
                     # sum predicted rewards
                     predicted_values = {k: torch.sum(reward_component[0:self.plan_horizon], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
-                    # predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
         
                 sum_tensor = torch.zeros_like(next(iter(predicted_values.values())), device=player.device)
                 for k,values in predicted_values.items():
@@ -1146,7 +1144,7 @@ class ActorCEM(BaseActionStrategy):
                 mean, std = torch.chunk(pre_dist[0], 2, -1)
 
                 # Initialize action distributions along trajectory
-                means[:,i] = mean.squeeze()#.to(player.device)
+                means[:,i] = mean.squeeze()
                 # if self.use_actor_dist:
                 #     covariance_matricies[i] = torch.diag(std.squeeze()).to(player.device)
 
@@ -1218,7 +1216,6 @@ class ActorCEM(BaseActionStrategy):
                 else:
                     # sum predicted rewards
                     predicted_values = {k: torch.sum(reward_component[0:self.plan_horizon], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
-                    # predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
         
                 sum_tensor = torch.zeros_like(next(iter(predicted_values.values())), device=player.device)
                 for k,values in predicted_values.items():

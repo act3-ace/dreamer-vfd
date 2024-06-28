@@ -728,6 +728,7 @@ class PlotlyFigure(abc.ABC):
             ])
         return main_fig
 
+
 class ThreeDOFInspectionFigure(PlotlyFigure):
     """Plotly figure for visualizing checkpoints on the 6-DOF inspection task."""
     def __init__(self, **kwargs) -> None:
