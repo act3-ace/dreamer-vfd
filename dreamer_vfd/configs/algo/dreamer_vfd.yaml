@@ -158,8 +158,8 @@ player:
   max_step_expl_decay: 0
   discrete_size: ${algo.world_model.discrete_size}
 
-  action_strategy:
-    class_name: DefaultExplorationActionStrategy
+  # action_strategy:
+  #   class_name: DefaultExplorationActionStrategy
 
   # action_strategy:
   #   class_name: NavieStochasticPlanning
@@ -196,3 +196,8 @@ player:
   #   class_name: ContrastiveCEM
   #   config:
   #     component_reward_config: ${env.component_reward_config}
+
+  action_strategy:
+    class_name: MPPI
+    config:
+      visualize: True
