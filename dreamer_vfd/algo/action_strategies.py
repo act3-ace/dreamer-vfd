@@ -3026,3 +3026,302 @@ class ImaginedVectorTree:
                     rewards[k] = [v]
             curr_node = curr_node.best_child
         return actions, rewards
+
+class MPPI(BaseActionStrategy):
+    """MPPI MPC model-predictive path integral implementation for choosing best action
+    """
+    def __init__(
+        self,
+        world_model: _FabricModule,  # pylint: disable=W0613
+        critic: _FabricModule,  # pylint: disable=W0613
+        num_pi_trajs: int = 24,
+        num_trajs: int = 512,
+        num_iters: int = 6,
+        horizon: int = 3,
+        min_std: float = 0.05,
+        max_std: float = 2,
+        num_elites: int = 64,
+        temperature: float = 0.5,
+        discount: float = 0.97
+    ):
+        self.prev_mean = None
+        self.num_pi_trajs = num_pi_trajs
+        self.num_trajs = num_trajs
+        self.num_iters = num_iters
+        self.horizon = horizon
+        self.min_std = min_std
+        self.max_std = max_std
+        self.num_elites = num_elites
+        self.temperature = temperature
+        self.discount = discount
+
+    def _get_actions(
+        self, player: agent.PlayerDV3, recurrent_states: Tensor, stochastic_states: Tensor
+    ) -> List[Tensor]:
+        """
+        get_k_actions gets the top k actions for the given observation.
+
+        Args:
+            k (int): number of top actions to get
+            player (agent.PlayerDV3): agent's player class
+            obs (Dict[str, Tensor]): environment observation
+
+        Returns:
+            Tuple[Tensor]: top k actions
+        """
+        state = torch.cat(
+            (
+                stochastic_states.view(1, -1, stochastic_states.shape[-1]),
+                recurrent_states.view(1, -1, recurrent_states.shape[-1]),
+            ),
+            -1,
+        )
+        out: Tensor = player.actor.model(state)
+        pre_dist: List[Tensor] = [head(out) for head in player.actor.mlp_heads]
+        if player.actor.is_continuous:
+            mean, std = torch.chunk(pre_dist[0], 2, -1)
+            # mean = mean.view(-1, 1, mean.shape[-1])
+            # std = std.view(-1, 1, std.shape[-1])
+            if player.actor.distribution == "tanh_normal":
+                mean = 5 * torch.tanh(mean / 5)
+                std = F.softplus(std + player.actor.init_std) + player.actor.min_std
+                actions_dist = Normal(mean, std)
+                actions_dist = Independent(
+                    TransformedDistribution(
+                        actions_dist, TanhTransform(), validate_args=player.actor.distribution_cfg.validate_args
+                    ),
+                    1,
+                    validate_args=player.actor.distribution_cfg.validate_args,
+                )
+            elif player.actor.distribution == "normal":
+                actions_dist = Normal(mean, std, validate_args=player.actor.distribution_cfg.validate_args)
+                actions_dist = Independent(actions_dist, 1, validate_args=player.actor.distribution_cfg.validate_args)
+            elif player.actor.distribution == "trunc_normal":
+                std = 2 * torch.sigmoid((std + player.actor.init_std) / 2) + player.actor.min_std
+                dist = TruncatedNormal(
+                    torch.tanh(mean), std, -1, 1, validate_args=player.actor.distribution_cfg.validate_args
+                )
+                actions_dist = Independent(dist, 1, validate_args=player.actor.distribution_cfg.validate_args)
+            # do greedy sampling
+            samples = actions_dist.sample((1,))  # 100, 1, 2, 2
+            actions = samples.view(1, -1, samples.shape[-1])
+        else:
+            raise NotImplementedError("Cannot use MPPI with discrete action spaces.")
+        return actions
+
+    def _latent_state_from_prior(
+        self, player: agent.PlayerDV3, recurrent_states: Tensor, stochastic_states: Tensor, actions: Tensor
+    ) -> Tuple[Tensor, Tensor]:
+        """
+        latent_state_from_prior calculates the new latent state using the dynamic model since we no longer
+        have an environment observation in imagination.
+
+        Args:
+            player (agent.PlayerDV3): agent's player
+            recurrent_states (Tensor): previous recurrent states
+            stochastic_states (Tensor): previous stochastic states
+            actions (Tensor): top k actions from the previous step
+
+        Returns:
+            Tuple[List[Tensor], List[Tensor]]: recurrent states, stochastic states
+        """
+        stoch_state_size = player.stochastic_size * player.discrete_size
+        recurrent_state_size = player.recurrent_state_size
+        recurrent_states = recurrent_states.reshape(1, -1, recurrent_state_size)
+        stochastic_states = stochastic_states.reshape(1, -1, stoch_state_size)
+        new_recurrent_states = player.rssm.recurrent_model(
+            torch.cat(
+                (
+                    stochastic_states.repeat_interleave(int(actions.shape[1] / stochastic_states.shape[1]), dim=1),
+                    actions,
+                ),
+                -1,
+            ),
+            recurrent_states.repeat_interleave(int(actions.shape[1] / recurrent_states.shape[1]), dim=1),
+        )
+        # pylint: disable=W0212
+        _, new_stochastic_states = player.rssm._transition(new_recurrent_states, sample_state=False)
+        new_stochastic_states = new_stochastic_states.view(1, -1, stoch_state_size)
+
+        return new_recurrent_states, new_stochastic_states
+
+    def _reward_predictions(
+        self,
+        reward_model,
+        recurrent_states: List[Tensor],
+        stochastic_states: List[Tensor],
+    ) -> List[Dict[str, List[float]]]:
+        """
+        reward_predictions predict step rewards from the reward model
+
+        Args:
+            reward_model (_type_): reward model
+            recurrent_states (List[Tensor]): recurrent imagination states
+            stochastic_states (List[Tensor]): imagined stochastic states
+
+        Returns:
+            Tensor: predicted component step rewards
+        """
+        latent_states = torch.cat((stochastic_states, recurrent_states), -1)
+        decomposed_logits = reward_model(latent_states)
+        decomposed_rewards = {k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_logits.items()}
+        return decomposed_rewards
+
+    def _value_predictions(
+        self,
+        critic,
+        recurrent_states: List[Tensor],
+        stochastic_states: List[Tensor],
+    ) -> List[Dict[str, List[float]]]:
+        """
+        values_predictions predict step rewards from the reward model
+
+        Args:
+            critic (_type_): critic model
+            recurrent_states (List[Tensor]): recurrent imagination states
+            stochastic_states (List[Tensor]): imagined stochastic states
+
+        Returns:
+            Tensor: predicted component step rewards
+        """
+        latent_states = torch.cat((stochastic_states, recurrent_states), -1)
+        decomposed_logits = critic(latent_states)
+        decomposed_values = {k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in decomposed_logits.items()}
+        return decomposed_values
+
+    def _estimate_value(
+            self,
+            player,
+            reward_model,
+            critic,
+            recurrent_states: List[Tensor],
+            stochastic_states: List[Tensor],
+            action_seq,
+            task=None
+        ):
+        # add step rewards up to horizon
+        rewards = dict()
+        discount = self.discount
+        for t in range(self.horizon):
+            rews = self._reward_predictions(reward_model, recurrent_states, stochastic_states)
+            for rew_key, rew in rews.items():
+                rews[rew_key] = rew * discount
+            discount *= discount
+            recurrent_states, stochastic_states = self._latent_state_from_prior(player, recurrent_states, stochastic_states, action_seq[t].unsqueeze(0))
+            if t == 0:
+                rewards = rews
+                if "original_rewards" in rewards:
+                    del rewards["original_rewards"]
+            else:
+                for rew_key in rewards:
+                    rewards[rew_key] += rews[rew_key]
+        # add value bootstrap
+        values = self._value_predictions(critic, recurrent_states, stochastic_states)
+        for val_key in values:
+            if val_key == "original_rewards":
+                continue
+            rewards[val_key] += values[val_key] * discount
+        # scale by task
+        if task:
+            for rew_key, rew in rewards.items():
+                rewards[rew_key] = task[rew_key] * rew
+        # sum and return rewards
+        sums = torch.zeros_like(list(rewards.values())[0])
+        for rew in rewards.values():
+            sums += rew
+        return sums.squeeze()
+
+    def get_action(
+        self,
+        player: agent.PlayerDV3,
+        obs: Dict[str, Tensor],
+        is_training: bool = False,
+        mask: Optional[Dict[str, np.ndarray]] = None,
+        **kwargs,
+    ):
+        """
+        Conduct one pass of MPPI.
+
+        Args:
+            obs (Dict[str, Tensor]): the current observations.
+            is_training (bool): whether it is training.
+                Default to True.
+
+        Returns:
+            The actions the agent has to perform.
+        """
+        # general vars
+        assert "reward_model" in kwargs, "Required kwarg `reward_model` not provided"
+        assert "critic" in kwargs, "Required kwarg `critic` not provided"
+        assert "is_first" in kwargs, "Required kwarg 'is_fist' not provided"
+        task = kwargs.get("task", None)
+        is_first = kwargs["is_first"]
+        # kwargs["reward_model"]
+        # kwargs["critic"]
+
+        # update latent state of player
+        embedded_obs = player.encoder(obs)
+        player.recurrent_state = player.rssm.recurrent_model(
+            torch.cat((player.stochastic_state, player.actions), -1),
+            player.recurrent_state,
+        )  # 1, 1, 256
+        stoch_logits = player.rssm.representation_model(torch.cat((player.recurrent_state, embedded_obs), -1))
+        stoch_logits = player.rssm._uniform_mix(stoch_logits)
+        player.stochastic_state = compute_stochastic_state(
+            stoch_logits, discrete=player.rssm.discrete, sample=False, validate_args=player.rssm.distribution_cfg.validate_args
+        )
+        player.stochastic_state = player.stochastic_state.view(
+            *player.stochastic_state.shape[:-2],
+            player.stochastic_size * player.discrete_size,
+        )
+
+        # bias some MPPI trajectories with learned policy
+        if self.num_pi_trajs > 0:
+            pi_actions = torch.empty(self.horizon, self.num_pi_trajs, np.prod(player.actions_dim), device=player.device)
+            new_rec_states = torch.repeat_interleave(player.recurrent_state, self.num_pi_trajs, dim=1)
+            new_stoch_states = torch.repeat_interleave(player.stochastic_state, self.num_pi_trajs, dim=1)
+            for t in range(self.horizon - 1):
+                pi_actions[t] = self._get_actions(player, new_rec_states, new_stoch_states)[0]
+                new_rec_states, new_stoch_states = self._latent_state_from_prior(
+                    player, new_rec_states, new_stoch_states, pi_actions[t].unsqueeze(0)
+                )
+            pi_actions[-1] = self._get_actions(player, new_rec_states, new_stoch_states)[0]
+
+        # init mean, std and latent states for MPPI iters
+        new_rec_states = torch.repeat_interleave(player.recurrent_state, self.num_trajs, dim=1)
+        new_stoch_states = torch.repeat_interleave(player.stochastic_state, self.num_trajs, dim=1)
+        mean = torch.zeros(self.horizon, np.prod(player.actions_dim), device=player.device)
+        std = self.max_std * torch.ones(self.horizon, np.prod(player.actions_dim), device=player.device)
+        if not is_first:
+            mean[:-1] = self.prev_mean[1:]
+        actions = torch.empty(self.horizon, self.num_trajs, np.prod(player.actions_dim), device=player.device)
+        if self.num_pi_trajs > 0:
+            actions[:, :self.num_pi_trajs] = pi_actions
+
+        # iter MPPI
+        for _ in range(self.num_iters):
+            # form actions
+            actions[:, self.num_pi_trajs:] = (
+                mean.unsqueeze(1) + std.unsqueeze(1) * torch.randn(
+                    self.horizon, self.num_trajs-self.num_pi_trajs, np.prod(player.actions_dim), device=player.device
+                )
+            ).clamp(-1, 1)
+            # evaluate actions
+            values = self._estimate_value(player, kwargs["reward_model"], kwargs["critic"], new_rec_states, new_stoch_states, actions, task)
+            elite_idxs = torch.topk(values, self.num_elites).indices
+            elite_values, elite_actions = values[elite_idxs], actions[:, elite_idxs]
+            # update mean and std
+            max_value = elite_values.max(0)[0]
+            score = torch.exp(self.temperature*(elite_values - max_value))
+            score /= score.sum(0)
+            mean = torch.sum(score.unsqueeze(0).unsqueeze(-1) * elite_actions, dim=1) / (score.sum(0) + 1e-9)
+            std = torch.sqrt(torch.sum(score.unsqueeze(0).unsqueeze(-1) * (elite_actions - mean.unsqueeze(1)) ** 2, dim=1) / (score.sum(0) + 1e-9)).clamp_(self.min_std, self.max_std)
+
+        # select action
+        score = score.cpu().numpy()
+        actions = elite_actions[:, np.random.choice(np.arange(score.shape[0]), p=score)]
+        self.prev_mean = mean
+        a, std = actions[0], std[0]
+        if is_training:
+            a += std * torch.randn(np.prod(player.actions_dim), device=std.device)
+        return [a.clamp_(-1, 1)]

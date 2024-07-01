@@ -1,0 +1,44 @@
+# specify here default training configuration
+defaults:
+  - mpc_eval_config
+  - _self_
+
+# exp_eval_file: /data/petabyte/dreamer_vfd/dreamer_vfd/four-room-v0/ds_8_ss_8_bs_32_sl_32_te_5/eval_data.pkl
+# exp_eval_file: /data/petabyte/dreamer_vfd/dreamer_vfd/mo-lunar-lander-continuous-v2/ds_32_ss_32_bs_16_sl_64_te_4/eval_data.pkl
+exp_eval_file: /data/petabyte/dreamer_vfd/dreamer_vfd/mo-halfcheetah-v4/ds_32_ss_32_bs_16_sl_64/eval_data.pkl
+# experiment_name: ds_32_ss_32_bs_16_sl_64
+output_folder: /opt/project/mpc/
+
+num_episodes: 10
+
+checkpoint_selection:
+  metric: scalar reward
+  method: max
+
+episode_metrics:
+  - name: "scalar reward"
+    class: "ScalarReward"
+  # - name: "success"
+  #   class: "FourRoomsSuccessReward"
+  # - name: "success"
+  #   class: "LunarLanderSuccessReward"
+  - name: "reward_components"
+    class: "ComponentRewards"
+
+step_metrics:
+  - name: "Rewards"
+    class: "RewardValueMetric"
+  # - name: "imagination_accuracy"
+  #   class: "ImaginationAccuracy"
+  # - name: "obs_acc"
+  #   class: "ObservationAccuracy"
+task:
+  # blue_square: 1
+  # green_triangle: 1
+  # red_cirlce: -1
+  # crashed_or_landed: 1
+  # shaping: 1
+  # main_engine_fuel: 0
+  # side_engine_fuel: 0
+  run_forward: 1
+  control_cost: 0
