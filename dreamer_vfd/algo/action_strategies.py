@@ -619,7 +619,7 @@ class CEM(BaseActionStrategy):
 
         # Initialize to mean 0, unit variance, along planning horizon
         means = torch.zeros(num_envs, self.plan_horizon , action_dims).to(player.device)
-        covariance_matricies = torch.eye(action_dims).reshape(1, 1, 3, 3).repeat(num_envs, self.plan_horizon, 1, 1).to(player.device)
+        covariance_matricies = torch.eye(action_dims).reshape(1, 1, action_dims, action_dims).repeat(num_envs, self.plan_horizon, 1, 1).to(player.device)
 
         # Compute current RSSN state
         embedded_obs = player.encoder(obs)
@@ -708,7 +708,7 @@ class CEM(BaseActionStrategy):
                     if k == "original_rewards":
                         continue
                     # scale rewards and values based on component reward config
-                    sum_tensor += values * self.component_reward_config[k]['scale']
+                    sum_tensor += values * self.component_reward_config[k].get('scale', 1)
 
                 # select top K candidate action sequences on predicted return (for each env)
                 for env_index in range(num_envs):
@@ -839,7 +839,7 @@ class ConservativeCEM(BaseActionStrategy):
             # TODO: debug for num_envs > 2
             action_dims = player.actions.shape[-1]
             self.means[reset_envs,:] = torch.zeros_like(self.means[reset_envs])
-            self.covariance_matrices[reset_envs,:] = torch.eye(action_dims).reshape(1, 1, 3, 3).repeat(len(reset_envs), self.plan_horizon, 1, 1).to(player.device)
+            self.covariance_matrices[reset_envs,:] = torch.eye(action_dims).reshape(1, 1, action_dims, action_dims).repeat(len(reset_envs), self.plan_horizon, 1, 1).to(player.device)
 
     def get_action(
         self,
@@ -873,7 +873,7 @@ class ConservativeCEM(BaseActionStrategy):
         if self.means is None and self.covariance_matrices is None:
             # Initialize to mean 0, unit variance, along planning horizon
             self.means = torch.zeros(num_envs, self.plan_horizon , action_dims).to(player.device)
-            self.covariance_matrices = torch.eye(action_dims).reshape(1, 1, 3, 3).repeat(num_envs, self.plan_horizon, 1, 1).to(player.device)
+            self.covariance_matrices = torch.eye(action_dims).reshape(1, 1, action_dims, action_dims).repeat(num_envs, self.plan_horizon, 1, 1).to(player.device)
 
         # Compute current RSSN state
         embedded_obs = player.encoder(obs)
@@ -962,7 +962,7 @@ class ConservativeCEM(BaseActionStrategy):
                     if k == "original_rewards":
                         continue
                     # scale rewards and values based on component reward config
-                    sum_tensor += values * self.component_reward_config[k]['scale']
+                    sum_tensor += values * self.component_reward_config[k].get('scale', 1)
 
                 # select top K candidate action sequences on predicted return (for each env)
                 for env_index in range(num_envs):
@@ -1126,7 +1126,7 @@ class ActorCEM(BaseActionStrategy):
         )
 
         means = torch.zeros(num_envs, self.plan_horizon , action_dims).to(player.device)
-        covariance_matricies = torch.eye(action_dims).reshape(1, 1, 3, 3).repeat(num_envs, self.plan_horizon, 1, 1).to(player.device)
+        covariance_matricies = torch.eye(action_dims).reshape(1, 1, action_dims, action_dims).repeat(num_envs, self.plan_horizon, 1, 1).to(player.device)
 
         with torch.no_grad():
             # compute imagined rollout to collect actor means (+ std devs)
@@ -1222,7 +1222,7 @@ class ActorCEM(BaseActionStrategy):
                     if k == "original_rewards":
                         continue
                     # scale rewards and values based on component reward config
-                    sum_tensor += values * self.component_reward_config[k]['scale']
+                    sum_tensor += values * self.component_reward_config[k].get('scale', 1)
 
                 # select top K candidate action sequences on predicted return (for each env)
                 for env_index in range(num_envs):
@@ -1296,6 +1296,7 @@ class ActorCEM(BaseActionStrategy):
         return curr_actions
 
 
+# TODO: update implementation
 class ContrastiveCEM(BaseActionStrategy):
     """
     Assume 1 Env
@@ -1449,7 +1450,7 @@ class ContrastiveCEM(BaseActionStrategy):
                     if k == "original_rewards":
                         continue
                     # scale rewards and values based on component reward config
-                    sum_tensor += values * self.component_reward_config[k]['scale']
+                    sum_tensor += values * self.component_reward_config[k].get('scale', 1)
 
                 # select top K candidate action sequences on predicted return (for each component reward)
                 values, indices = torch.topk(sum_tensor.squeeze(), self.k)
@@ -1483,6 +1484,7 @@ class ContrastiveCEM(BaseActionStrategy):
         return action
 
 
+# TODO: update implementation
 class FastContrastiveCEM(BaseActionStrategy):
     """
     Assume 1 Env
@@ -1635,7 +1637,7 @@ class FastContrastiveCEM(BaseActionStrategy):
                     if k == "original_rewards":
                         continue
                     # scale rewards and values based on component reward config
-                    sum_tensor += values * self.component_reward_config[k]['scale']
+                    sum_tensor += values * self.component_reward_config[k].get('scale', 1)
 
                 # select top K candidate action sequences on predicted return (for each component reward)
                 values, indices = torch.topk(sum_tensor.squeeze(), self.k)
