@@ -6,11 +6,11 @@ defaults:
   - _self_
 
 # Experiment
-exp_name: "ds_8_ss_8_bs_32_sl_32_te_5"
+exp_name: "ds_32_ss_32_bs_16_sl_64_te_4"
 run_name: ${exp_name}/seed_${seed}
 seed: 5
-per_rank_batch_size: 32
-per_rank_sequence_length: 32
+per_rank_batch_size: 16
+per_rank_sequence_length: 64
 total_steps: 500000
 cnn_keys:
   encoder:
@@ -38,12 +38,12 @@ buffer:
 # Algorithm
 algo:
   learning_starts: 1000
-  train_every: 5
+  train_every: 4
   dense_units: 256
   mlp_layers: 2
   world_model:
-    discrete_size: 8
-    stochastic_size: 8
+    discrete_size: 32
+    stochastic_size: 32
     encoder:
       cnn_channels_multiplier: 32
     recurrent_model:

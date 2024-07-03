@@ -9,8 +9,8 @@ defaults:
 exp_name: "baseline"
 run_name: ${exp_name}/seed_${seed}
 seed: 715
-per_rank_batch_size: 32
-per_rank_sequence_length: 32
+per_rank_batch_size: 16
+per_rank_sequence_length: 64
 total_steps: 1000000
 mlp_keys:
   encoder:
@@ -38,7 +38,7 @@ buffer:
 # Algorithm
 algo:
   learning_starts: 2000
-  train_every: 8
+  train_every: 4
   dense_units: 256
   mlp_layers: 2
   world_model:
