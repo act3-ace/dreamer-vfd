@@ -56,14 +56,14 @@ algo:
     reward_model:
       # keys for the higher level model
       separate_mlps: False # MLP for each component or not
-      original_rewards: True # have an MLP for the scalar reward
-      reward_loss_scale: num_rewards # none, num_rewards, float
+      original_rewards: False # have an MLP for the scalar reward
+      reward_loss_scale: none # none, num_rewards, float
   # Critic
   critic:
     # keys for the higher level model
     separate_mlps: False # MLP for each component or not
-    original_rewards: True # have an MLP for the scalar reward
-    reward_loss_scale: num_rewards # none, num_rewards, float
+    original_rewards: False # have an MLP for the scalar reward
+    reward_loss_scale: none # none, num_rewards, float
 
 # Metric
 metric:
