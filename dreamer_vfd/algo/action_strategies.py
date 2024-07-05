@@ -766,7 +766,7 @@ class CEM(BaseActionStrategy):
         for _ in range(self.num_iterations):
             # Fit multivariate Gaussians and sample candidate action sequences
             candidate_action_sequences = torch.zeros(self.plan_horizon, self.num_trajectories * num_envs, action_dims, device=player.device)
-            
+
             for plan_depth in range(self.plan_horizon):
                 for env_index in range(num_envs):
                     # belief = torch.distributions.MultivariateNormal(means[env_index][plan_depth], covariance_matricies[env_index][plan_depth], validate_args=False)
@@ -823,12 +823,12 @@ class CEM(BaseActionStrategy):
                     }
                     # get values of last state
                     select_decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
-                    
+
                     predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
                 else:
                     # sum predicted rewards
                     predicted_values = {k: torch.sum(reward_component[0:self.plan_horizon], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
-        
+
                 sum_tensor = torch.zeros_like(next(iter(predicted_values.values())), device=player.device)
                 for k,values in predicted_values.items():
                     if k == "original_rewards":
@@ -1027,11 +1027,11 @@ class ConservativeCEM(BaseActionStrategy):
         for _ in range(self.num_iterations):
             # Fit multivariate Gaussians and sample candidate action sequences
             candidate_action_sequences = torch.zeros(self.plan_horizon, self.num_trajectories * num_envs, action_dims, device=player.device)
-            
+
             for plan_depth in range(self.plan_horizon):
                 for env_index in range(num_envs):
                     # belief = torch.distributions.MultivariateNormal(self.means[env_index][plan_depth], self.covariance_matrices[env_index][plan_depth], validate_args=False)
-                    belief = FastMultivariateNormal(self.means[env_index][plan_depth], self.covariance_matricies[env_index][plan_depth], validate_args=False)
+                    belief = FastMultivariateNormal(self.means[env_index][plan_depth], self.covariance_matrices[env_index][plan_depth], validate_args=False)
                     start_index = env_index * self.num_trajectories
                     end_index = (env_index+1) * self.num_trajectories
                     candidate_action_sequences[plan_depth][start_index:end_index] = belief.sample((self.num_trajectories,))
@@ -1084,12 +1084,12 @@ class ConservativeCEM(BaseActionStrategy):
                     }
                     # get values of last state
                     select_decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
-                    
+
                     predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
                 else:
                     # sum predicted rewards
                     predicted_values = {k: torch.sum(reward_component[0:self.plan_horizon], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
-        
+
                 sum_tensor = torch.zeros_like(next(iter(predicted_values.values())), device=player.device)
                 for k,values in predicted_values.items():
                     if k == "original_rewards":
@@ -1109,7 +1109,7 @@ class ConservativeCEM(BaseActionStrategy):
                     #     self.covariance_matrices[env_index][i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
                     # Calculate covariance matrices manually using torch functions which support batch processing
                     centered_data = top_action_sequences - self.means[env_index].view(self.plan_horizon, -1, action_dims)
-                    self.covariance_matricies[env_index] = torch.matmul(centered_data.transpose(1, 2), centered_data) / (self.k - 1)
+                    self.covariance_matrices[env_index] = torch.matmul(centered_data.transpose(1, 2), centered_data) / (self.k - 1)
 
         # Bound actions
         if self.use_tanh:
@@ -1293,7 +1293,7 @@ class ActorCEM(BaseActionStrategy):
         for _ in range(self.num_iterations):
             # Fit multivariate Gaussians and sample candidate action sequences
             candidate_action_sequences = torch.zeros(self.plan_horizon, self.num_trajectories * num_envs, action_dims, device=player.device)
-            
+
             for plan_depth in range(self.plan_horizon):
                 for env_index in range(num_envs):
                     # belief = torch.distributions.MultivariateNormal(means[env_index][plan_depth], covariance_matricies[env_index][plan_depth], validate_args=False)
@@ -1350,12 +1350,12 @@ class ActorCEM(BaseActionStrategy):
                     }
                     # get values of last state
                     select_decomposed_predicted_values = {k: reward_component[self.plan_horizon-1] for k, reward_component in decomposed_predicted_values.items()}
-                    
+
                     predicted_values = {k: reward + select_decomposed_predicted_values[k] for k,reward in sum_decomposed_predicted_rewards.items()}
                 else:
                     # sum predicted rewards
                     predicted_values = {k: torch.sum(reward_component[0:self.plan_horizon], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
-        
+
                 sum_tensor = torch.zeros_like(next(iter(predicted_values.values())), device=player.device)
                 for k,values in predicted_values.items():
                     if k == "original_rewards":
@@ -1523,7 +1523,7 @@ class ContrastiveCEM(BaseActionStrategy):
             candidate_action_sequences = torch.clamp(candidate_action_sequences, min=-1.0, max=1.0)
 
             # Evaluate sequences with model
-            # Refit belief dist of optimal action under 
+            # Refit belief dist of optimal action under
             with torch.no_grad():  # TODO: Do we want gradients of any of these trajectories?
                 ### Compute first step predictions*
                 stoch_state_size = player.stochastic_size * player.discrete_size
@@ -1586,7 +1586,7 @@ class ContrastiveCEM(BaseActionStrategy):
                 decomposed_predicted_rewards = {k: torch.sum(reward_component[0:self.plan_horizon], dim=0) for k, reward_component in decomposed_predicted_rewards.items()}
                 # get values of last state
                 decomposed_predicted_values = {k: reward_component[self.plan_horizon] for k, reward_component in decomposed_predicted_values.items()}
-                
+
                 bootsrap_predicted_values = {k: reward + decomposed_predicted_values[k] for k,reward in decomposed_predicted_rewards.items()}
 
                 sum_tensor = torch.zeros_like(next(iter(bootsrap_predicted_values.values())), device=player.device)
@@ -1711,7 +1711,7 @@ class FastContrastiveCEM(BaseActionStrategy):
             candidate_action_sequences = torch.clamp(candidate_action_sequences, min=-1.0, max=1.0)
 
             # Evaluate sequences with model
-            # Refit belief dist of optimal action under 
+            # Refit belief dist of optimal action under
             with torch.no_grad():  # TODO: Do we want gradients of any of these trajectories?
                 ### Compute first step predictions*
                 stoch_state_size = player.stochastic_size * player.discrete_size
