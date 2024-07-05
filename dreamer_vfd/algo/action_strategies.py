@@ -22,13 +22,13 @@ from torch.distributions import Normal, Independent, TransformedDistribution, Ta
 from sheeprl.utils.distribution import (
     OneHotCategoricalValidateArgs,
     TwoHotEncodingDistribution,
-    TruncatedNormal,
+    TruncatedNormal
 )
 from sheeprl.algos.dreamer_v2.utils import compute_stochastic_state
 from lightning.fabric.wrappers import _FabricModule
 
 import dreamer_vfd.algo.agent as agent
-from dreamer_vfd.utils.distribution import OneHotCategoricalStraightThroughValidateArgsTreeSearch
+from dreamer_vfd.utils.distribution import OneHotCategoricalStraightThroughValidateArgsTreeSearch, FastMultivariateNormal
 
 
 class BaseActionStrategy(abc.ABC):
@@ -769,7 +769,8 @@ class CEM(BaseActionStrategy):
             
             for plan_depth in range(self.plan_horizon):
                 for env_index in range(num_envs):
-                    belief = torch.distributions.MultivariateNormal(means[env_index][plan_depth], covariance_matricies[env_index][plan_depth], validate_args=False)
+                    # belief = torch.distributions.MultivariateNormal(means[env_index][plan_depth], covariance_matricies[env_index][plan_depth], validate_args=False)
+                    belief = FastMultivariateNormal(means[env_index][plan_depth], covariance_matricies[env_index][plan_depth], validate_args=False)
                     start_index = env_index * self.num_trajectories
                     end_index = (env_index+1) * self.num_trajectories
                     candidate_action_sequences[plan_depth][start_index:end_index] = belief.sample((self.num_trajectories,))
@@ -843,8 +844,12 @@ class CEM(BaseActionStrategy):
                     top_action_sequences = torch.index_select(candidate_action_sequences, 1, indices)
                     # refit gaussians (belief) based on top k sequences mean + stds
                     means[env_index] = torch.mean(top_action_sequences, dim=1)
-                    for i in range(self.plan_horizon):
-                        covariance_matricies[env_index][i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
+                    # Calculate covariance matrices using torch.cov (which does not support batch processing)
+                    # for i in range(self.plan_horizon):
+                    #     covariance_matricies[env_index][i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
+                    # Calculate covariance matrices manually using torch functions which support batch processing
+                    centered_data = top_action_sequences - means[env_index].view(self.plan_horizon, -1, action_dims)
+                    covariance_matricies[env_index] = torch.matmul(centered_data.transpose(1, 2), centered_data) / (self.k - 1)
 
         # Bound actions
         if self.use_tanh:
@@ -1025,7 +1030,8 @@ class ConservativeCEM(BaseActionStrategy):
             
             for plan_depth in range(self.plan_horizon):
                 for env_index in range(num_envs):
-                    belief = torch.distributions.MultivariateNormal(self.means[env_index][plan_depth], self.covariance_matrices[env_index][plan_depth], validate_args=False)
+                    # belief = torch.distributions.MultivariateNormal(self.means[env_index][plan_depth], self.covariance_matrices[env_index][plan_depth], validate_args=False)
+                    belief = FastMultivariateNormal(self.means[env_index][plan_depth], self.covariance_matricies[env_index][plan_depth], validate_args=False)
                     start_index = env_index * self.num_trajectories
                     end_index = (env_index+1) * self.num_trajectories
                     candidate_action_sequences[plan_depth][start_index:end_index] = belief.sample((self.num_trajectories,))
@@ -1098,9 +1104,12 @@ class ConservativeCEM(BaseActionStrategy):
                     values, indices = torch.topk(sum_tensor[start_index:end_index].squeeze(), self.k)
                     top_action_sequences = torch.index_select(candidate_action_sequences, 1, indices)
                     # refit gaussians (belief) based on top k sequences mean + stds
-                    self.means[env_index] = torch.mean(top_action_sequences, dim=1)
-                    for i in range(self.plan_horizon):
-                        self.covariance_matrices[env_index][i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
+                    # self.means[env_index] = torch.mean(top_action_sequences, dim=1)
+                    # for i in range(self.plan_horizon):
+                    #     self.covariance_matrices[env_index][i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
+                    # Calculate covariance matrices manually using torch functions which support batch processing
+                    centered_data = top_action_sequences - self.means[env_index].view(self.plan_horizon, -1, action_dims)
+                    self.covariance_matricies[env_index] = torch.matmul(centered_data.transpose(1, 2), centered_data) / (self.k - 1)
 
         # Bound actions
         if self.use_tanh:
@@ -1287,7 +1296,8 @@ class ActorCEM(BaseActionStrategy):
             
             for plan_depth in range(self.plan_horizon):
                 for env_index in range(num_envs):
-                    belief = torch.distributions.MultivariateNormal(means[env_index][plan_depth], covariance_matricies[env_index][plan_depth], validate_args=False)
+                    # belief = torch.distributions.MultivariateNormal(means[env_index][plan_depth], covariance_matricies[env_index][plan_depth], validate_args=False)
+                    belief = FastMultivariateNormal(self.means[env_index][plan_depth], self.covariance_matricies[env_index][plan_depth], validate_args=False)
                     start_index = env_index * self.num_trajectories
                     end_index = (env_index+1) * self.num_trajectories
                     candidate_action_sequences[plan_depth][start_index:end_index] = belief.sample((self.num_trajectories,))
@@ -1360,9 +1370,12 @@ class ActorCEM(BaseActionStrategy):
                     values, indices = torch.topk(sum_tensor[start_index:end_index].squeeze(), self.k)
                     top_action_sequences = torch.index_select(candidate_action_sequences, 1, indices)
                     # refit gaussians (belief) based on top k sequences mean + stds
-                    means[env_index] = torch.mean(top_action_sequences, dim=1)
-                    for i in range(self.plan_horizon):
-                        covariance_matricies[env_index][i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
+                    # means[env_index] = torch.mean(top_action_sequences, dim=1)
+                    # for i in range(self.plan_horizon):
+                    #     covariance_matricies[env_index][i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
+                    # Calculate covariance matrices manually using torch functions which support batch processing
+                    centered_data = top_action_sequences - means[env_index].view(self.plan_horizon, -1, action_dims)
+                    covariance_matricies[env_index] = torch.matmul(centered_data.transpose(1, 2), centered_data) / (self.k - 1)
 
         # Bound actions
         if self.use_tanh:
