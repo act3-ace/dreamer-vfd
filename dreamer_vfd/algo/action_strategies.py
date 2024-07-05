@@ -1171,7 +1171,7 @@ class ConservativeCEM(BaseActionStrategy):
         # Shift Gaussian beliefs for next planning cycle
         # Remove current action beliefs and reinitialize final action in plan depth
         self.means = torch.concat((self.means[:,1:],torch.zeros_like(self.means[:,0:1,:])), dim=1)
-        self.covariance_matrices = torch.concat((self.covariance_matrices[:,1:],torch.eye(self.covariance_matrices.shape[-1]).reshape(1, 1, 3, 3).repeat(self.covariance_matrices.shape[0], 1, 1, 1).to(player.device)), dim=1)
+        self.covariance_matrices = torch.concat((self.covariance_matrices[:,1:],torch.eye(self.covariance_matrices.shape[-1]).reshape(1, 1, action_dims, action_dims).repeat(self.covariance_matrices.shape[0], 1, 1, 1).to(player.device)), dim=1)
 
         player.actions = curr_actions
         if is_training:
