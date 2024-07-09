@@ -3,17 +3,15 @@
 # Configure Experiment Assay
 algo="dreamer_vfd"
 # exp="dreamer_vfd_inspection"
-# exp="dreamer_vfd_lunar_lander"
+exp="dreamer_vfd_lunar_lander"
 # exp="dreamer_vfd_half_cheetah"
-exp="dreamer_vfd_super_mario"
-seeds=("162" "608" "376" "285" "855" "853" "82" "766" "27" "127")
+# exp="dreamer_vfd_super_mario"
+seeds=("162" "608" "376" "285" "855") # "853" "82" "766" "27" "127")
 
-for seed in ${seeds[@]}; 
-do
+for seed in ${seeds[@]}; do
     python_cmd="python -m dreamer_vfd algo=$algo exp=$exp seed=$seed"
     eval $python_cmd
 done
-
 
 # task_config_file="dreamer_vfd/configs/reward/inspection.csv"
 # # Read the reward config file line by line
@@ -21,7 +19,7 @@ done
 # do
 #     # Skip the header line
 #     if [ "$inspection" != "inspection" ]; then
-#         for seed in ${seeds[@]}; 
+#         for seed in ${seeds[@]};
 #         do
 #             # crash=$(echo "$string" | sed 's/^[ \t]*//;s/[ \t]*$//')
 #             python_cmd="python -m dreamer_vfd algo=$algo exp=$exp seed=$seed \
