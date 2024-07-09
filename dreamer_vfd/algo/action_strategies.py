@@ -558,9 +558,13 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
 
     def __init__(
         self,
+        world_model: _FabricModule,
+        critic: _FabricModule,
         plan_horizon: int = 16,
         visualize: bool = False,
     ):
+        self.world_model = world_model
+        self.critic = critic
         self.plan_horizon = plan_horizon
         self.visualization_data = None
         self.visualize = visualize
@@ -608,12 +612,13 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
         player.actions = torch.cat(actions, -1)
 
         # Naive plan
-        # # Store visualization data from the best performing imagined trajectories
+        # Store visualization data from a single imagined trajectory using actions returned from actor
         # compute predicted states + rewards
         obs_key = "obs"
         if "obs" not in obs and "rgb" in obs:
             obs_key = "rgb"
         num_envs = obs[obs_key].shape[1]
+        stoch_state_size = player.stochastic_size * player.discrete_size
         imagined_trajectory = torch.empty(
             self.plan_horizon + 1,
             num_envs,
@@ -639,9 +644,10 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
             # Imagine trajectory in the latent space
             for i in range(0, self.plan_horizon):
                 # Compute Actor's output
-                imagined_latent_state = torch.cat((viz_imagined_prior, viz_recurrent_state), -1)
+                imagined_latent_state = torch.cat((viz_imagined_prior, viz_recurrent_state), -1).detach()
                 if i > 0:
-                    imagined_action = player.actor(imagined_latent_state)
+                    imagined_action, _ = player.actor(imagined_latent_state, is_training=False, mask=mask)
+                    imagined_action = imagined_action[0]
                 else:
                     imagined_action = player.actions
 
@@ -649,7 +655,7 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
                 viz_imagined_prior = viz_imagined_prior.view(1, -1, stoch_state_size)
                 # save predictions
                 imagined_trajectory[i] = imagined_latent_state
-                actions = torch.cat(player.actor(imagined_latent_state.detach())[0], dim=-1)
+                # actions = torch.cat(player.actor(imagined_latent_state.detach())[0], dim=-1)
                 imagined_actions[i] = imagined_action
 
         reconstructed_obs = self.world_model.observation_model(imagined_trajectory)[obs_key]
@@ -667,11 +673,10 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
         }
         self.visualization_data = {
             "imagined_obs": reconstructed_obs.to("cpu"),
-            "imagined_actions": means.to("cpu"),
+            "imagined_actions": imagined_actions.to("cpu"),
             "imagined_values": predicted_values_means,
             "imagined_rewards": predicted_rewards_means,
         }
-
 
         return actions
 
