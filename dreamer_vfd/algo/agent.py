@@ -639,6 +639,12 @@ class Actor(nn.Module):
         self.min_std = min_std
         self._unimix = unimix
 
+    def _get_cont_action_indices(self, num_envs, device) -> torch.Tensor:
+        indices = torch.zeros(num_envs, device=device, dtype=torch.int32)
+        for i in range(num_envs):
+            indices[i] = i * num_envs + i
+        return indices
+
     def forward(
         self, state: Tensor, is_training: bool = True, mask: Optional[Dict[str, np.ndarray]] = None
     ) -> Tuple[Sequence[Tensor], Sequence[Distribution]]:
@@ -680,7 +686,12 @@ class Actor(nn.Module):
             else:
                 sample = actions_dist.sample((100,))
                 log_prob = actions_dist.log_prob(sample)
-                actions = sample[log_prob.argmax(0)].view(1, 1, -1)
+                num_envs = sample.shape[2]
+                actions = sample[log_prob.argmax(0).unsqueeze(0)].view(1, -1, sample.shape[-1])
+                actions = torch.index_select(
+                    actions, 1, self._get_cont_action_indices(sample.shape[-2], actions.device)
+                )
+
             actions = [actions]
             actions_dist = [actions_dist]
         else:

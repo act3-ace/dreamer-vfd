@@ -558,9 +558,13 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
 
     def __init__(
         self,
+        world_model: _FabricModule,
+        critic: _FabricModule,
         plan_horizon: int = 16,
         visualize: bool = False,
     ):
+        self.world_model = world_model
+        self.critic = critic
         self.plan_horizon = plan_horizon
         self.visualization_data = None
         self.visualize = visualize
@@ -608,12 +612,13 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
         player.actions = torch.cat(actions, -1)
 
         # Naive plan
-        # # Store visualization data from the best performing imagined trajectories
+        # Store visualization data from a single imagined trajectory using actions returned from actor
         # compute predicted states + rewards
         obs_key = "obs"
         if "obs" not in obs and "rgb" in obs:
             obs_key = "rgb"
         num_envs = obs[obs_key].shape[1]
+        stoch_state_size = player.stochastic_size * player.discrete_size
         imagined_trajectory = torch.empty(
             self.plan_horizon + 1,
             num_envs,
@@ -639,9 +644,10 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
             # Imagine trajectory in the latent space
             for i in range(0, self.plan_horizon):
                 # Compute Actor's output
-                imagined_latent_state = torch.cat((viz_imagined_prior, viz_recurrent_state), -1)
+                imagined_latent_state = torch.cat((viz_imagined_prior, viz_recurrent_state), -1).detach()
                 if i > 0:
-                    imagined_action = player.actor(imagined_latent_state)
+                    imagined_action, _ = player.actor(imagined_latent_state, is_training=False, mask=mask)
+                    imagined_action = imagined_action[0]
                 else:
                     imagined_action = player.actions
 
@@ -649,7 +655,7 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
                 viz_imagined_prior = viz_imagined_prior.view(1, -1, stoch_state_size)
                 # save predictions
                 imagined_trajectory[i] = imagined_latent_state
-                actions = torch.cat(player.actor(imagined_latent_state.detach())[0], dim=-1)
+                # actions = torch.cat(player.actor(imagined_latent_state.detach())[0], dim=-1)
                 imagined_actions[i] = imagined_action
 
         reconstructed_obs = self.world_model.observation_model(imagined_trajectory)[obs_key]
@@ -667,11 +673,10 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
         }
         self.visualization_data = {
             "imagined_obs": reconstructed_obs.to("cpu"),
-            "imagined_actions": means.to("cpu"),
+            "imagined_actions": imagined_actions.to("cpu"),
             "imagined_values": predicted_values_means,
             "imagined_rewards": predicted_rewards_means,
         }
-
 
         return actions
 
@@ -1031,7 +1036,7 @@ class ConservativeCEM(BaseActionStrategy):
             for plan_depth in range(self.plan_horizon):
                 for env_index in range(num_envs):
                     # belief = torch.distributions.MultivariateNormal(self.means[env_index][plan_depth], self.covariance_matrices[env_index][plan_depth], validate_args=False)
-                    belief = FastMultivariateNormal(self.means[env_index][plan_depth], self.covariance_matricies[env_index][plan_depth], validate_args=False)
+                    belief = FastMultivariateNormal(self.means[env_index][plan_depth], self.covariance_matrices[env_index][plan_depth], validate_args=False)
                     start_index = env_index * self.num_trajectories
                     end_index = (env_index+1) * self.num_trajectories
                     candidate_action_sequences[plan_depth][start_index:end_index] = belief.sample((self.num_trajectories,))
@@ -1109,7 +1114,7 @@ class ConservativeCEM(BaseActionStrategy):
                     #     self.covariance_matrices[env_index][i] = torch.cov(torch.transpose(top_action_sequences[i], 0 ,1)).to(player.device)
                     # Calculate covariance matrices manually using torch functions which support batch processing
                     centered_data = top_action_sequences - self.means[env_index].view(self.plan_horizon, -1, action_dims)
-                    self.covariance_matricies[env_index] = torch.matmul(centered_data.transpose(1, 2), centered_data) / (self.k - 1)
+                    self.covariance_matrices[env_index] = torch.matmul(centered_data.transpose(1, 2), centered_data) / (self.k - 1)
 
         # Bound actions
         if self.use_tanh:
@@ -1171,7 +1176,7 @@ class ConservativeCEM(BaseActionStrategy):
         # Shift Gaussian beliefs for next planning cycle
         # Remove current action beliefs and reinitialize final action in plan depth
         self.means = torch.concat((self.means[:,1:],torch.zeros_like(self.means[:,0:1,:])), dim=1)
-        self.covariance_matrices = torch.concat((self.covariance_matrices[:,1:],torch.eye(self.covariance_matrices.shape[-1]).reshape(1, 1, 3, 3).repeat(self.covariance_matrices.shape[0], 1, 1, 1).to(player.device)), dim=1)
+        self.covariance_matrices = torch.concat((self.covariance_matrices[:,1:],torch.eye(self.covariance_matrices.shape[-1]).reshape(1, 1, action_dims, action_dims).repeat(self.covariance_matrices.shape[0], 1, 1, 1).to(player.device)), dim=1)
 
         player.actions = curr_actions
         if is_training:
