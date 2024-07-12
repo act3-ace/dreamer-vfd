@@ -22,9 +22,7 @@ from torch import Tensor
 # TODO: update sheeprl for torch.dist.bernoulli NaN bug fix
 # from torch.distributions import Bernoulli, Distribution, Independent
 from torch.distributions import Distribution, Independent
-from dreamer_vfd.utils.distribution import BernoulliSafeMode as Bernoulli
 
-from torch.distributions.utils import logits_to_probs
 from torch.optim import Optimizer
 from torch.utils.data import BatchSampler
 from torchmetrics import SumMetric, MeanMetric
@@ -43,6 +41,7 @@ from sheeprl.utils.registry import register_algorithm
 from sheeprl.utils.timer import timer
 from sheeprl.utils.utils import polynomial_decay
 
+from dreamer_vfd.utils.distribution import BernoulliSafeMode as Bernoulli
 from dreamer_vfd.algo.agent import PlayerDV3, WorldModel, build_models
 from dreamer_vfd.algo.loss import reconstruction_loss
 from dreamer_vfd.algo.utils import Moments, compute_lambda_values, test
@@ -74,7 +73,7 @@ def train(
     cfg: Dict[str, Any],
     is_continuous: bool,
     actions_dim: Sequence[int],
-    moments_dict: Dict[str, Moments],
+    moment: Moments,
 ) -> None:
     """Runs one-step update of the agent.
 
@@ -338,15 +337,16 @@ def train(
     policies: Sequence[Distribution] = actor(imagined_trajectories.detach())[1]
     decomposed_baselines_dict = { k:v[:-1] for k,v in decomposed_predicted_values.items() }
 
-    advantage = None
-    for reward_component, lambda_values in decomposed_lambda_values_dict.items():
-        offset, invscale = moments_dict[reward_component](lambda_values)
-        normed_lambda_values = (lambda_values - offset) / invscale
-        normed_baseline = (decomposed_baselines_dict[reward_component] - offset) / invscale
-        if advantage is None:
-            advantage = normed_lambda_values - normed_baseline
-        else:
-            advantage += normed_lambda_values - normed_baseline
+    # calculate the advantage
+    lambda_value = torch.zeros_like(list(decomposed_lambda_values_dict.values())[0])
+    baseline = torch.zeros_like(list(decomposed_baselines_dict.values())[0])
+    for (reward_component, lambda_values), (_, baselines) in zip(decomposed_lambda_values_dict.items(), decomposed_baselines_dict.items()):
+        lambda_value += lambda_values
+        baseline += baselines
+    offset, invscale = moment(lambda_value)
+    normed_lambda_values = (lambda_value - offset) / invscale
+    normed_baseline = (baseline - offset) / invscale
+    advantage = normed_lambda_values - normed_baseline
 
     if is_continuous:
         objective = advantage
@@ -534,28 +534,15 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
     world_optimizer, actor_optimizer, critic_optimizer = fabric.setup_optimizers(
         world_optimizer, actor_optimizer, critic_optimizer
     )
-    moments_dict = {}
-    for rew_com in cfg.env.component_reward_config:
-        moments_dict[rew_com] = Moments(
-            fabric,
-            cfg.algo.actor.moments.decay,
-            cfg.algo.actor.moments.max,
-            cfg.algo.actor.moments.percentile.low,
-            cfg.algo.actor.moments.percentile.high,
-        )
-    if cfg.algo.critic.original_rewards:
-        moments_dict.update({
-            "original_rewards": Moments(
-                fabric,
-                cfg.algo.actor.moments.decay,
-                cfg.algo.actor.moments.max,
-                cfg.algo.actor.moments.percentile.low,
-                cfg.algo.actor.moments.percentile.high,
-            )
-        })
+    moment = Moments(
+        fabric,
+        cfg.algo.actor.moments.decay,
+        cfg.algo.actor.moments.max,
+        cfg.algo.actor.moments.percentile.low,
+        cfg.algo.actor.moments.percentile.high,
+    )
     if cfg.checkpoint.resume_from:
-        for rew_com, moment in moments_dict.items():
-            moment.load_state_dict(state[f"moments_{rew_com}"])
+        moment.load_state_dict(state[f"moment"])
 
     # Metrics
     aggregator = None
@@ -803,7 +790,7 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
                         cfg,
                         is_continuous,
                         actions_dim,
-                        moments_dict,
+                        moment,
                     )
                     per_rank_gradient_steps += 1
                 train_step += world_size
@@ -872,10 +859,8 @@ def main(fabric: Fabric, cfg: Dict[str, Any]):
                 "batch_size": cfg.per_rank_batch_size * fabric.world_size,
                 "last_log": last_log,
                 "last_checkpoint": last_checkpoint,
+                "moment": moment,
             }
-            state.update({
-                f"moments_{k}": v for k, v in moments_dict.items()
-            })
             ckpt_path = log_dir + f"/checkpoint/ckpt_{policy_step}_{fabric.global_rank}.ckpt"
             fabric.call(
                 "on_checkpoint_coupled",
