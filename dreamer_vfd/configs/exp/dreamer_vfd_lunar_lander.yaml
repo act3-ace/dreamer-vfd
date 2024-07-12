@@ -6,7 +6,7 @@ defaults:
   - _self_
 
 # Experiment
-exp_name: "ds_32_ss_32_bs_16_sl_64_te_4_one_moment"
+exp_name: "ds_32_ss_32_bs_16_sl_64_te_4"
 run_name: ${exp_name}/seed_${seed}
 seed: 5
 per_rank_batch_size: 16
@@ -54,15 +54,15 @@ algo:
       hidden_size: 256
     # Reward model
     reward_model:
-      # common_mlp_layers: 3
-      # head_mlp_layers: 2
+      common_mlp_layers: 3
+      head_mlp_layers: 2
       # common_layer_norm: False
       # keys for the higher level model
       reward_loss_scale: none # none, num_rewards, float
   # Critic
   critic:
-    # common_mlp_layers: 3
-    # head_mlp_layers: 2
+    common_mlp_layers: 3
+    head_mlp_layers: 2
     # common_layer_norm: False
     # keys for the higher level model
     reward_loss_scale: none # none, num_rewards, float

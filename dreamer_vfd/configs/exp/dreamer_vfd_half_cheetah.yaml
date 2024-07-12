@@ -54,10 +54,14 @@ algo:
       hidden_size: 512
     # Reward model
     reward_model:
+      common_mlp_layers: 3
+      head_mlp_layers: 2
       # keys for the higher level model
       reward_loss_scale: none # none, num_rewards, float
   # Critic
   critic:
+    common_mlp_layers: 3
+    head_mlp_layers: 2
     # keys for the higher level model
     reward_loss_scale: none # none, num_rewards, float
 
