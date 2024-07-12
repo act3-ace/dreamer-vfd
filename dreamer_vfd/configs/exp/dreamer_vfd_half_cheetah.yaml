@@ -6,7 +6,7 @@ defaults:
   - _self_
 
 # Experiment
-exp_name: "ds_32_ss_32"
+exp_name: "ds_32_ss_32_bs_16_sl_64_te_4"
 run_name: ${exp_name}/seed_${seed}
 seed: 5
 per_rank_batch_size: 16
@@ -31,7 +31,7 @@ checkpoint:
 
 # Buffer
 buffer:
-  size: 100000
+  size: 1000000
   checkpoint: True
   memmap: True
 
@@ -55,14 +55,10 @@ algo:
     # Reward model
     reward_model:
       # keys for the higher level model
-      separate_mlps: False # MLP for each component or not
-      original_rewards: False # have an MLP for the scalar reward
       reward_loss_scale: none # none, num_rewards, float
   # Critic
   critic:
     # keys for the higher level model
-    separate_mlps: False # MLP for each component or not
-    original_rewards: False # have an MLP for the scalar reward
     reward_loss_scale: none # none, num_rewards, float
 
 # Metric
