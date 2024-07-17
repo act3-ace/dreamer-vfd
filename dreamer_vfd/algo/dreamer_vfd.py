@@ -51,6 +51,7 @@ from dreamer_vfd.algo.component_reward_utils import (
     sum_and_scale_reward_loss
 )
 from dreamer_vfd.utils.env import make_vfd_env
+from dreamer_vfd.algo.cagrad import cagrad
 
 import dreamer_vfd.algo.action_strategies as action_strategies
 
@@ -190,6 +191,7 @@ def train(
     })
 
     # World model optimization step. Eq. 4 in the paper
+    reward_cagrad = cfg.algo.world_model.reward_model.get("cagrad", False)
     world_optimizer.zero_grad(set_to_none=True)
     rec_loss, kl, state_loss, reward_loss_dict, observation_loss, continue_loss = reconstruction_loss(
         po,
@@ -207,7 +209,28 @@ def train(
         continue_targets,
         cfg.algo.world_model.continue_scale_factor,
         validate_args=validate_args,
+        remove_rewards=reward_cagrad
     )
+
+    if reward_cagrad:
+        # CAGrad Reward Model Learning
+        params = list(world_model.reward_model.parameters())
+        # losses = torch.concatenate(tuple(v.unsqueeze(0) for k,v in reward_loss_dict.items()))
+        scaled_reward_loss = sum_and_scale_reward_loss(cfg.algo.world_model.reward_model.reward_loss_scale, reward_loss_dict).unsqueeze(0)
+        gradients = torch.autograd.grad(
+            scaled_reward_loss.unbind(),
+            params,
+            grad_outputs=torch.eye(scaled_reward_loss.shape[-1]).unbind(),
+            retain_graph=True,
+            allow_unused=False,
+            is_grads_batched=True,
+        )
+        cagrad_info = {
+            "task_grads": [gradients],
+            "task_params": [params],
+        }
+        cagrad(scaled_reward_loss.shape[0], cagrad_info, world_model.reward_model.device)
+
     fabric.backward(rec_loss)
     if cfg.algo.world_model.clip_gradients is not None and cfg.algo.world_model.clip_gradients > 0:
         world_model_grads = fabric.clip_gradients(
@@ -395,15 +418,35 @@ def train(
         value_loss_dict[reward_component] = component_value_loss * discount[:-1].squeeze(-1)
     value_loss = sum_and_scale_reward_loss(cfg.algo.critic.reward_loss_scale, value_loss_dict).mean()
 
-    fabric.backward(value_loss)
-    if cfg.algo.critic.clip_gradients is not None and cfg.algo.critic.clip_gradients > 0:
-        critic_grads = fabric.clip_gradients(
-            module=critic, optimizer=critic_optimizer, max_norm=cfg.algo.critic.clip_gradients, error_if_nonfinite=False
+    critic_cagrad = cfg.algo.critic.get("cagrad", False)
+    if critic_cagrad:
+        # CAGrad Critic Model Learning
+        params = list(critic.parameters())
+        # losses = torch.concatenate(tuple(v.unsqueeze(0) for k,v in value_loss_dict.items()))
+        losses = value_loss.unsqueeze(0)
+        gradients = torch.autograd.grad(
+            losses.unbind(),
+            params,
+            grad_outputs=torch.eye(losses.shape[-1]).unbind(),
+            retain_graph=True,
+            allow_unused=False,
+            is_grads_batched=True,
         )
-    critic_optimizer.step()
-    if aggregator and not aggregator.disabled:
-        aggregator.update("Grads/critic", critic_grads.mean().detach())
-        aggregator.update("Loss/value_loss", value_loss.detach())
+        cagrad_info = {
+            "task_grads": [gradients],
+            "task_params": [params],
+        }
+        cagrad(losses.shape[0], cagrad_info, critic.device)
+    else:
+        fabric.backward(value_loss)
+        if cfg.algo.critic.clip_gradients is not None and cfg.algo.critic.clip_gradients > 0:
+            critic_grads = fabric.clip_gradients(
+                module=critic, optimizer=critic_optimizer, max_norm=cfg.algo.critic.clip_gradients, error_if_nonfinite=False
+            )
+        critic_optimizer.step()
+        if aggregator and not aggregator.disabled:
+            aggregator.update("Grads/critic", critic_grads.mean().detach())
+            aggregator.update("Loss/value_loss", value_loss.detach())
 
     # Reset everything
     actor_optimizer.zero_grad(set_to_none=True)

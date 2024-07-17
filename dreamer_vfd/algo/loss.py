@@ -26,6 +26,7 @@ def reconstruction_loss(
     continue_targets: Optional[Tensor] = None,
     continue_scale_factor: float = 1.0,
     validate_args: bool = False,
+    remove_rewards: bool = False,
 ) -> Tuple[Tensor, Tensor, Tensor, Dict[str, Tensor], Tensor, Tensor]:
     """
     Compute the reconstruction loss as described in Eq. 5 in
@@ -108,9 +109,13 @@ def reconstruction_loss(
     continue_loss = torch.tensor(0.0, device=device)
     if pc is not None and continue_targets is not None:
         continue_loss = continue_scale_factor * -pc.log_prob(continue_targets)
-    # sum and scale all the reward losses
-    scaled_reward_loss = sum_and_scale_reward_loss(reward_loss_scale, reward_loss_dict)
-    reconstruction_loss = (kl_regularizer * kl_loss + observation_loss + scaled_reward_loss + continue_loss).mean()
+    if remove_rewards:
+        reconstruction_loss = (kl_regularizer * kl_loss + observation_loss + continue_loss).mean()
+    else:
+        # sum and scale all the reward losses
+        scaled_reward_loss = sum_and_scale_reward_loss(reward_loss_scale, reward_loss_dict)
+        reconstruction_loss = (kl_regularizer * kl_loss + observation_loss + scaled_reward_loss + continue_loss).mean()
+    
     return (
         reconstruction_loss,
         kl.mean(),
