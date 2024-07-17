@@ -138,5 +138,5 @@ def evaluate(
         ep_df, step_df = tree_search_test(models, player, fabric, cfg, log_dir)
         return baseline_df, ep_df, step_df
     else:
-        episode_metrics = test(models, player, fabric, cfg, log_dir, sample_actions=False)
-        return episode_metrics
+        episode_metrics, step_metrics = test(models, player, fabric, cfg, log_dir, sample_actions=False)
+        return episode_metrics, step_metrics
