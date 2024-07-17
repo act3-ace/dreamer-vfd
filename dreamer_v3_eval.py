@@ -1,3 +1,10 @@
+import os
+import pathlib
+from pathlib import Path
+import importlib
+from datetime import datetime
+import sheeprl  # pylint: disable=W0406
+
 import hydra
 import pandas as pd
 from omegaconf import DictConfig, OmegaConf, open_dict
@@ -7,12 +14,6 @@ from sheeprl.utils.utils import dotdict
 from lightning import Fabric
 
 from dreamer_vfd.utils.eval import get_seed_paths, get_checkpoint_data
-
-import os
-import pathlib
-from pathlib import Path
-import importlib
-import sheeprl  # pylint: disable=W0406
 
 # import argparse
 
@@ -32,7 +33,7 @@ if __name__ == "__main__":
 
     # TODO: get values from cmd line args
     config_path = "dreamer_vfd/configs"
-    config_name = "dreamer_v3_eval_config"
+    config_name = "dreamer_vfd_eval_config"
     # config_name = "dreamer_vfd_eval_config"
     # config_name = "dreamer_vfd_inspection_eval_config"
 
@@ -54,6 +55,8 @@ if __name__ == "__main__":
         Args:
             cfg (DictConfig): Hydra config found by decorator.
         """
+        # set timestamp
+        timestamp = datetime.now().strftime("%m%d%y-%H%M%S")
         exp_path = Path(cfg.experiment_path)
         assert os.path.exists(
             exp_path
@@ -65,8 +68,10 @@ if __name__ == "__main__":
         )
         ckpt_data = get_checkpoint_data(seed_paths)
         dataframes = []
+        step_dataframes = []
 
         output_path = cfg.get("output_path", "./test_data.pkl")
+        step_output_path = cfg.get("step_output_path", "./step_test_data.pkl")
         if os.path.exists(output_path) and not cfg.get("rerun", False):
             # load eval data
             eval_dataframe = pd.read_pickle(output_path)
@@ -138,6 +143,7 @@ if __name__ == "__main__":
                 ckpt_cfg.run_name = str(run_name)
                 ckpt_cfg.ckpt_num = ckpt[1]
                 ckpt_cfg.last_ckpt = ckpt[3]
+                ckpt_cfg.timestamp = timestamp
 
                 # ckpt_cfg.algo.player.action_strategy = {
                 #     "class_name": "GreedyImaginationActionStrategy",
@@ -172,11 +178,14 @@ if __name__ == "__main__":
 
             task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
             command = task.__dict__["evaluate"]
-            checkpoint_dataframe = fabric.launch(command, ckpt_cfg, state)
+            checkpoint_dataframe, step_dataframe = fabric.launch(command, ckpt_cfg, state)
             dataframes.append(checkpoint_dataframe)
+            step_dataframes.append(step_dataframe)
 
             dataframe = pd.concat(dataframes, ignore_index=True)
+            step_dataframe = pd.concat(step_dataframes, ignore_index=True)
             dataframe.to_pickle(output_path)
+            step_dataframe.to_pickle(step_output_path)
 
     # Call high level evaluation function
     evaluation()  # pylint: disable=E1120

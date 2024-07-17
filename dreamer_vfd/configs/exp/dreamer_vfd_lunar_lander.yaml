@@ -6,11 +6,11 @@ defaults:
   - _self_
 
 # Experiment
-exp_name: "ds_32_ss_32_bs_32_sl_32_te_8"
+exp_name: "ds_32_ss_32_bs_16_sl_64_te_4"
 run_name: ${exp_name}/seed_${seed}
 seed: 5
-per_rank_batch_size: 32
-per_rank_sequence_length: 32
+per_rank_batch_size: 16
+per_rank_sequence_length: 64
 total_steps: 1000000
 mlp_keys:
   encoder:
@@ -31,14 +31,14 @@ checkpoint:
 
 # Buffer
 buffer:
-  size: 250000
+  size: 1_000_000
   checkpoint: True
   memmap: True
 
 # Algorithm
 algo:
   learning_starts: 2000
-  train_every: 8
+  train_every: 4
   dense_units: 256
   mlp_layers: 2
   world_model:
@@ -54,16 +54,18 @@ algo:
       hidden_size: 256
     # Reward model
     reward_model:
+      common_mlp_layers: 3
+      head_mlp_layers: 2
+      # common_layer_norm: False
       # keys for the higher level model
-      separate_mlps: False # MLP for each component or not
-      original_rewards: True # have an MLP for the scalar reward
-      reward_loss_scale: num_rewards # none, num_rewards, float
+      reward_loss_scale: none # none, num_rewards, float
   # Critic
   critic:
+    common_mlp_layers: 3
+    head_mlp_layers: 2
+    # common_layer_norm: False
     # keys for the higher level model
-    separate_mlps: False # MLP for each component or not
-    original_rewards: True # have an MLP for the scalar reward
-    reward_loss_scale: num_rewards # none, num_rewards, float
+    reward_loss_scale: none # none, num_rewards, float
 
 # Metric
 metric:
