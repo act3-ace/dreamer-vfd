@@ -610,3 +610,73 @@ class ObservationAccuracy(StepMetric):
         self.recurrent_states = []
         self.observations = {}
         self.len = 0
+
+
+class PlanAccuracy(StepMetric):
+    """Metric to keep track actual and planned trajectories. Compare plan accuracy at each step.
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+
+        self.cfg = cfg
+        self.task = cfg.task if cfg.task != "none" else None
+
+        self.is_vfd = "component_reward_config" in cfg.env
+
+        self.reward_names = list(self.cfg.env["component_reward_config"]) if self.is_vfd else []
+
+        # Set up variables to store actual and planned trajectories
+        self.step = 0
+        self.actual_rewards = {self.step: {}}
+        self.actual_values = {self.step: {}}
+        self.actual_actions = {self.step: {}}
+        self.actual_obs = {self.step: {}}
+
+        self.plan_rewards = {self.step: {}}
+        self.plan_values = {self.step: {}}
+        self.plan_actions = {self.step: {}}
+        self.plan_obs = {self.step: {}}
+        self.plan_depth = None
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """Predict the component rewards from the reward model"""
+        # get planning depth
+        if self.plan_depth is None:
+            self.plan_depth = getattr(player.action_strategy, 'plan_horizon', False)
+            if not self.plan_depth:
+                self.plan_depth = getattr(player.action_strategy, 'horizon', False)
+
+        # Collect actual trajectory data
+        self.actual_actions[self.step] = actions
+        self.actual_obs[self.step] = obs
+        self.actual_rewards[self.step] = info
+        self.actual_values[self.step] = None
+
+        # Collect plan trajectory data
+        plan_data = player.action_strategy.get_visualization_data()
+        self.plan_actions[self.step] = plan_data["imagined_actions"]
+        self.plan_obs[self.step] = plan_data["imagined_obs"]
+        self.plan_rewards[self.step] = plan_data["imagined_rewards"]
+        self.plan_values[self.step] = plan_data["imagined_values"]
+
+        # increment steps
+        self.step += 1
+
+    def get_results(self):
+        # calculate plan error for each step
+        # cumulative and final errors for actions, rewards, values, + obs
+        return None
+
+    def reset(self):
+        # Set up variables to store actual and planned trajectories
+        self.step = 0
+        self.actual_rewards = {self.step: {}}
+        self.actual_values = {self.step: {}}
+        self.actual_actions = {self.step: {}}
+        self.actual_obs = {self.step: {}}
+        self.plan_rewards = {self.step: {}}
+        self.plan_values = {self.step: {}}
+        self.plan_actions = {self.step: {}}
+        self.plan_obs = {self.step: {}}
+        self.plan_depth = None
