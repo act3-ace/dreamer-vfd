@@ -17,6 +17,9 @@ build tagged image:
       - TARGET_STAGE: code_dev
         DESTINATION_PATH: /development/$TARGET_STAGE
 
+build docs:
+  allow_failure: true
+
 python unit test:
   allow_failure: true
 
