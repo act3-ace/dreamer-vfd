@@ -55,7 +55,6 @@ black = "^24.0.0"
 [tool.black]
 line-length = 120
 
-
 [tool.poetry.group.test]
 optional = true
 
@@ -64,7 +63,6 @@ pytest = "^8.0.0"
 pytest-cov = "5.0.0"
 pyinstrument = "^4.3.0"
 twine = "^5.0.0"
-
 
 [tool.poetry.group.docs]
 optional = true
@@ -88,36 +86,19 @@ papermill = "^2.4.0"
 pymdown-extensions = "^10.0"
 inari = { version = "0.2.1", extras = ["mkdocs"], python = ">=3.9,<3.11" }
 
-
-
-
-
 [tool.poetry.group.torch.dependencies]
 torch = ">=1.13.0"
-
-
-
-
 
 [tool.poetry.group.tensor.dependencies]
 tensorflow = "^2.11.0"
 tensorboard = "^2.11.0"
 
-
-
-
-
 [tool.poetry.group.dev.dependencies]
 pre-commit = "^3.0.0"
 pre-commit-hooks = "^4.5.0"
 
-
-
-
-
 [tool.poetry.group.super_mario.dependencies]
 gym-super-mario-bros = "^7.4.0"
-
 
 [build-system]
 requires = ["poetry-core"]
