@@ -6,9 +6,6 @@ include:
 variables:
   SRC_DIR: "."
 
-mkdocs:
-  allow_failure: true
-
 build image:
   variables:
     TARGET_STAGE: cicd
