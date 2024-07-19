@@ -1,13 +1,10 @@
 include:
   - project: devsecops/cicd/pipeline
-    ref: v19.0.5
+    ref: v19.0.23
     file: main.yml
 
 variables:
   SRC_DIR: "."
-
-mkdocs:
-  allow_failure: true
 
 build image:
   variables:
@@ -19,6 +16,9 @@ build tagged image:
       # vscode develop
       - TARGET_STAGE: code_dev
         DESTINATION_PATH: /development/$TARGET_STAGE
+
+build docs:
+  allow_failure: true
 
 python unit test:
   allow_failure: true
