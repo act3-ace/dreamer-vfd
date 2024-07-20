@@ -618,19 +618,12 @@ class PlanAccuracy(StepMetric):
 
     def __init__(self, cfg, name, **kwargs):
         super().__init__(cfg, name, **kwargs)
-
-        # self.cfg = cfg
-        # self.task = cfg.task if cfg.task != "none" else None
-
-        # self.is_vfd = "component_reward_config" in cfg.env
-
-        # self.reward_names = list(self.cfg.env["component_reward_config"]) if self.is_vfd else []
-
         # Set up variables to store actual and planned trajectories
+        self.cfg = cfg
+        self.reward_components = list(cfg.env.component_reward_config.keys())
         self.step = 0
         self.trajectory = {self.step: {}}
         self.plans = {self.step: {}}
-
 
     # Calculate error between model output and target vector
     def euclidean_distance(self, output, target):
@@ -645,12 +638,14 @@ class PlanAccuracy(StepMetric):
 
         assert 'next_obs' in kwargs
 
+        reward = {component:info[component] for component in self.reward_components}
+
         # Collect actual trajectory data
         self.trajectory[self.step] = {
             "actions": actions,
             "obs": kwargs['next_obs'][obs_key],
-            "rewards": info,
-            "values": None  # TODO calculate values for each step based on discounted rewards
+            "rewards": reward,
+            "values": None
         }
 
         # Collect plan trajectory data
@@ -665,28 +660,25 @@ class PlanAccuracy(StepMetric):
         Returns:
             Dict[Tensor]: dictionary of real values for an episode calculated from self.rewards
         """
-
-        values = {k: [] for k in self.predicted_values}
-
         # do calculations
-        for i in range(self.len):
-            discount = torch.cumprod(torch.ones((self.len - i,)) * self.cfg.algo.gamma, dim=0) / self.cfg.algo.gamma
-            for rew_key, rewards in self.rewards.items():
-                if rew_key not in values:
-                    continue
+        for i in range(self.step):
+            discount = torch.cumprod(torch.ones((self.step - i,)) * self.cfg.algo.gamma, dim=0) / self.cfg.algo.gamma
+            self.trajectory[i]["values"] = {}
+            for rew_key in self.trajectory[i]["rewards"].keys():
+                # if rew_key == "original_reward":
+                #     continue
                 # # calc undiscounted returns
                 # undisc_returns = torch.flip(torch.cumsum(reversed(rewards[i:]), dim=0), dims=(0,))
                 # # calc discounted returns
                 # returns = discount * undisc_returns
 
                 # sum the discounted rewards to get value for this time step
-                values[rew_key].append(torch.sum(discount * torch.Tensor(rewards[i:])).item())
+                remaining_rewards = [self.trajectory[t]['rewards'][rew_key] for t in range(i,self.step)]
+                self.trajectory[i]['values'][rew_key] = torch.sum(discount * torch.Tensor(remaining_rewards)).item()
 
         # last value is zero since episode is over
-        for val_key in values:
-            values[val_key][-1] = 0
-
-        return values
+        for val_key in self.trajectory[self.step-1]["values"].keys():
+            self.trajectory[self.step-1]["values"][val_key] = 0.0
 
     def get_results(self):
         self.compute_values()
@@ -729,8 +721,8 @@ class PlanAccuracy(StepMetric):
                 img_rewards_dict = plan['imagined_rewards']
                 rewards_dict = self.trajectory[timestep+plan_timestep]['rewards']
                 for component, reward in img_rewards_dict.items():
-                    if component == "original_rewards":
-                        break
+                    # if component == "original_reward":
+                    #     break
                     img_rewards = reward[plan_timestep].squeeze().cpu().numpy()
                     rewards = np.array([rewards_dict[component]], dtype=img_rewards.dtype)
                     reward_dist = self.euclidean_distance(img_rewards, rewards)
@@ -746,10 +738,10 @@ class PlanAccuracy(StepMetric):
                 img_values_dict = plan['imagined_values']
                 values_dict = self.trajectory[timestep+plan_timestep]['values']
                 for component, reward in img_values_dict.items():
-                    if component == "original_rewards":
-                        break
+                    # if component == "original_reward":
+                    #     continue
                     img_values = reward[plan_timestep].squeeze().cpu().numpy()
-                    values = np.array([rewards_dict[component]], dtype=img_values.dtype)
+                    values = np.array([values_dict[component]], dtype=img_values.dtype)
                     value_dist = self.euclidean_distance(img_values, values)
                     error_string = f"{component}_value_dist"
                     if final_plan_step:
