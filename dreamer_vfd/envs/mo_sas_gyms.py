@@ -1,0 +1,121 @@
+"""
+This module defines extensions to the safe-autonomy-sims gymnasiums which conform to mo-gymnasium API.
+Author: John McCarroll
+"""
+
+
+from safe_autonomy_sims.gym.inspection.inspection_v0 import InspectionEnv
+import safe_autonomy_sims.gym.inspection.reward as r
+from safe_autonomy_sims.gym.inspection.sixdof_inspection_v0 import WeightedSixDofInspectionEnv
+from safe_autonomy_sims.gym.inspection.utils import closest_fft_distance
+from safe_autonomy_sims.gym.inspection.weighted_inspection_v0 import WeightedInspectionEnv
+from safe_autonomy_sims.gym.docking.docking_v0 import DockingEnv
+from safe_autonomy_sims.gym.docking.utils import v_limit
+import safe_autonomy_sims.gym.docking.reward as dr
+import numpy as np
+
+
+class MOInspectionEnv(InspectionEnv):
+    def _get_reward(self):
+        reward = []
+
+        # Dense rewards
+        reward.append(r.observed_points_reward(
+            chief=self.chief, num_inspected=self.prev_num_inspected
+        ))
+        reward.append(r.delta_v_reward(state=self.sim_state, prev_state=self.prev_state))
+
+        # Sparse rewards
+        reward.append(r.inspection_success_reward(
+            chief=self.chief,
+            total_points=self.success_threshold,
+        ))
+        reward.append(r.crash_reward(
+            state=self.sim_state,
+            crash_radius=self.crash_radius,
+        ))
+        return np.array(reward)
+
+
+class MOWeightedSixDofInspectionEnv(WeightedSixDofInspectionEnv):
+    def _get_reward(self):
+        reward = []
+
+        # Dense rewards
+        reward.append(r.weighted_observed_points_reward(
+            chief=self.chief, weight_inspected=self.prev_weight_inspected
+        ))
+        reward.append(r.delta_v_reward(state=self.sim_state, prev_state=self.prev_state))
+
+        reward.append(r.live_timestep_reward(t=self.simulator.sim_time, t_max=self.max_time))
+        reward.append(r.facing_chief_reward(
+            chief=self.chief, deputy=self.deputy, epsilon=0.01
+        ))
+
+        # Sparse rewards
+        reward.append((
+            r.weighted_inspection_success_reward(
+                chief=self.chief, total_weight=self.success_threshold
+            )
+            if closest_fft_distance(state=self.sim_state) < self.crash_radius
+            else -1.0
+        ))
+        reward.append(r.crash_reward(state=self.sim_state, crash_radius=self.crash_radius))
+
+        return np.array(reward)
+
+
+class MOWeightedInspectionEnv(WeightedInspectionEnv):
+    def _get_reward(self):
+        reward = []
+
+        # Dense rewards
+        reward.append(r.weighted_observed_points_reward(
+            chief=self.chief, weight_inspected=self.prev_weight_inspected
+        ))
+        reward.append(r.delta_v_reward(state=self.sim_state, prev_state=self.prev_state))
+
+        # Sparse rewards
+        reward.append((
+            r.weighted_inspection_success_reward(
+                chief=self.chief, total_weight=self.success_threshold
+            )
+            if closest_fft_distance(state=self.sim_state) < self.crash_radius
+            else -1.0
+        ))
+        reward.append(r.crash_reward(state=self.sim_state, crash_radius=self.crash_radius))
+
+        return np.array(reward)
+
+
+class MODockingEnv(DockingEnv):
+    def _get_reward(self):
+        reward = []
+
+        # Dense rewards
+        reward.append(dr.distance_pivot_reward(
+            state=self.sim_state, prev_state=self.prev_state
+        ))
+        reward.append(dr.delta_v_reward(state=self.sim_state, prev_state=self.prev_state))
+        reward.append(dr.velocity_constraint_reward(
+            state=self.sim_state, v_limit=v_limit(self.sim_state)
+        ))
+
+        # Sparse rewards
+        reward.append(dr.docking_success_reward(
+            state=self.sim_state,
+            t=self.simulator.sim_time,
+            vel_limit=v_limit(state=self.sim_state),
+            docking_radius=self.docking_radius,
+            max_time=self.max_time,
+        ))
+        reward.append(dr.timeout_reward(t=self.simulator.sim_time, max_time=self.max_time))
+        reward.append(dr.crash_reward(
+            state=self.sim_state,
+            vel_limit=v_limit(state=self.sim_state),
+            docking_radius=self.docking_radius,
+        ))
+        reward.append(dr.out_of_bounds_reward(
+            state=self.sim_state, max_distance=self.max_distance
+        ))
+        return np.array(reward)

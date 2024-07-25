@@ -1,0 +1,60 @@
+defaults:
+  - default_mo_gym
+  - _self_
+
+# Override from default config
+id: MODocking-v0
+
+# Wrapper to be instantiated
+wrapper:
+  # _target_: dreamer_vfd.envs.mo_gym.ScalarInspectionGymWrapper
+  _target_: dreamer_vfd.envs.mo_gym.MOGymWrapper
+  id: ${env.id}
+  reward_config: ${env.component_reward_config}
+  # render_mode: rgb_array
+  # add inspection config to gymnasium kwargs
+  # config:
+  #   is_mo: True
+    # frame_rate: 0.1
+    # entities:
+    #   sun:
+    #     _target_: safe_autonomy_simulation.inspection.sun_model.SunEntity
+    #     name: sun
+    #   deputy:
+    #     _target_: safe_autonomy_simulation.spacecraft.point_model.CWHSpacecraft
+    #     name: deputy
+    #     x: 100
+    #     y: 100
+    #     z: 100
+    #   chief:
+    #     _target_: safe_autonomy_simulation.spacecraft.point_model.CWHSpacecraft
+    #     name: chief
+    # inspectors:
+    #   - deputy
+    # inspection_points_map:
+    #   chief:
+    #     num_points: 100
+    #     radius: 1
+
+component_reward_config:
+  dist_pivot_reward:
+    index: 0
+    scale: 1
+  deltav_reward:
+    index: 1
+    scale: 1
+  vel_const_reward:
+    index: 2
+    scale: 1
+  success_reward:
+    index: 3
+    scale: 1
+  timeout_reward:
+    index: 4
+    scale: 1
+  crash_reward:
+    index: 5
+    scale: 1
+  out_of_bounds_reward:
+    index: 6
+    scale: 1

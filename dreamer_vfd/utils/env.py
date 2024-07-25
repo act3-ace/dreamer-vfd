@@ -216,7 +216,10 @@ class RecordVFDEpisodeStatistics(RecordEpisodeStatistics):
     def __init__(self, env: gym.Env, deque_size: int = 100):
         super().__init__(env, deque_size)
 
-        self.reward_keys = [k for k in self.get_wrapper_attr('reward_config')]
+        try:
+            self.reward_keys = [k for k in self.get_wrapper_attr('reward_config')]
+        except:
+            self.reward_keys = [k for k in env.reward_config.keys()]
 
         self.episode_component_returns = {
             k: None for k in self.reward_keys
