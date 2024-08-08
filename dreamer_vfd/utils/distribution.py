@@ -1,7 +1,8 @@
 """Dreamer VFD custom distributions"""
 import torch
 from sheeprl.utils.distribution import OneHotCategoricalStraightThroughValidateArgs
-from torch.distributions import Bernoulli
+from torch.distributions import Bernoulli, MultivariateNormal
+
 
 class BernoulliSafeMode(Bernoulli):
     def __init__(self, probs=None, logits=None, validate_args=None):
