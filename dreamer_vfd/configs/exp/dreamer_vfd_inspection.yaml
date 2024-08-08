@@ -31,7 +31,7 @@ checkpoint:
 
 # Buffer
 buffer:
-  size: 250000
+  size: 1_000_000
   checkpoint: True
   memmap: True
 
@@ -54,10 +54,13 @@ algo:
       hidden_size: 256
     # Reward model
     reward_model:
+      common_mlp_layers: 3
+      head_mlp_layers: 2
       # keys for the higher level model
-      reward_loss_scale: none # none, num_rewards, float
-  # Critic
+      reward_loss_scale: none # none, num_rewards, float  # Critic
   critic:
+    common_mlp_layers: 3
+    head_mlp_layers: 2
     # keys for the higher level model
     reward_loss_scale: none # none, num_rewards, float
 
