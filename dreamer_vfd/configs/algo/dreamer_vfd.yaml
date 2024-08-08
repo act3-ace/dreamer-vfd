@@ -197,11 +197,6 @@ player:
   #     bootstrap: False
 
   # action_strategy:
-  #   class_name: ContrastiveCEM
-  #   config:
-  #     component_reward_config: ${env.component_reward_config}
-
-  # action_strategy:
   #   class_name: MPPI
   #   config:
   #     visualize: True
