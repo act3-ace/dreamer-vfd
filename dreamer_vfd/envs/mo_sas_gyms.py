@@ -23,7 +23,7 @@ class MOInspectionEnv(InspectionEnv):
         reward.append(r.observed_points_reward(
             chief=self.chief, num_inspected=self.prev_num_inspected
         ))
-        reward.append(r.delta_v_reward(state=self.sim_state, prev_state=self.prev_state))
+        reward.append(r.delta_v_reward(v=self.deputy.velocity, prev_v=self.prev_state["deputy"][3:6]))
 
         # Sparse rewards
         reward.append(r.inspection_success_reward(
@@ -31,7 +31,8 @@ class MOInspectionEnv(InspectionEnv):
             total_points=self.success_threshold,
         ))
         reward.append(r.crash_reward(
-            state=self.sim_state,
+            chief=self.chief,
+            deputy=self.deputy,
             crash_radius=self.crash_radius,
         ))
         return np.array(reward)
@@ -45,7 +46,7 @@ class MOWeightedSixDofInspectionEnv(WeightedSixDofInspectionEnv):
         reward.append(r.weighted_observed_points_reward(
             chief=self.chief, weight_inspected=self.prev_weight_inspected
         ))
-        reward.append(r.delta_v_reward(state=self.sim_state, prev_state=self.prev_state))
+        reward.append(r.delta_v_reward(v=self.deputy.velocity, prev_v=self.prev_state["deputy"][3:6]))
 
         reward.append(r.live_timestep_reward(t=self.simulator.sim_time, t_max=self.max_time))
         reward.append(r.facing_chief_reward(
@@ -57,10 +58,10 @@ class MOWeightedSixDofInspectionEnv(WeightedSixDofInspectionEnv):
             r.weighted_inspection_success_reward(
                 chief=self.chief, total_weight=self.success_threshold
             )
-            if closest_fft_distance(state=self.sim_state) < self.crash_radius
+            if closest_fft_distance(chief=self.chief, deputy=self.deputy) < self.crash_radius
             else -1.0
         ))
-        reward.append(r.crash_reward(state=self.sim_state, crash_radius=self.crash_radius))
+        reward.append(r.crash_reward(chief=self.chief, deputy=self.deputy, crash_radius=self.crash_radius))
 
         return np.array(reward)
 
@@ -73,17 +74,17 @@ class MOWeightedInspectionEnv(WeightedInspectionEnv):
         reward.append(r.weighted_observed_points_reward(
             chief=self.chief, weight_inspected=self.prev_weight_inspected
         ))
-        reward.append(r.delta_v_reward(state=self.sim_state, prev_state=self.prev_state))
+        reward.append(r.delta_v_reward(v=self.deputy.velocity, prev_v=self.prev_state["deputy"][3:6]))
 
         # Sparse rewards
         reward.append((
             r.weighted_inspection_success_reward(
                 chief=self.chief, total_weight=self.success_threshold
             )
-            if closest_fft_distance(state=self.sim_state) < self.crash_radius
+            if closest_fft_distance(chief=self.chief, deputy=self.deputy) < self.crash_radius
             else -1.0
         ))
-        reward.append(r.crash_reward(state=self.sim_state, crash_radius=self.crash_radius))
+        reward.append(r.crash_reward(chief=self.chief, deputy=self.deputy, crash_radius=self.crash_radius))
 
         return np.array(reward)
 
