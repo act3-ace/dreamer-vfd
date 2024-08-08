@@ -10,10 +10,15 @@ from dreamer_vfd.utils.imports import _IS_MO_GYM_AVAILABLE
 if not _IS_MO_GYM_AVAILABLE:
     raise ModuleNotFoundError(_IS_MO_GYM_AVAILABLE)
 
-try:
-    from safe_autonomy_simulation.gym_envs.inspection_env import InspectionEnv
-except:
-    print("safe-autonomy-simulation not installed")
+# try:
+#     from safe_autonomy_simulation.gym_envs.inspection_env import InspectionEnv
+# except:
+#     print("safe-autonomy-simulation not installed")
+# try:
+#     # from safe_autonomy_sims.gym.inspection.inspection_v0 import InspectionEnv
+#     from dreamer_vfd.envs.mo_sas_gyms import MOInspectionEnv
+# except:
+#     print("safe-autonomy-sims not installed")
 
 
 class MOGymWrapper(gym.Wrapper):
