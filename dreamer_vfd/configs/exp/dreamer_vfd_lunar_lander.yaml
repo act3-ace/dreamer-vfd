@@ -56,24 +56,14 @@ algo:
     reward_model:
       common_mlp_layers: 3
       head_mlp_layers: 2
-      # common_layer_norm: False
       # keys for the higher level model
-      separate_mlps: False # MLP for each component or not
-      original_rewards: False # have an MLP for the scalar reward
-      reward_loss_scale: num_rewards # none, num_rewards, float
-      cagrad: True
+      reward_loss_scale: none # none, num_rewards, float
 
-  # Critic
   critic:
     common_mlp_layers: 3
     head_mlp_layers: 2
-    # common_layer_norm: False
     # keys for the higher level model
-    separate_mlps: False # MLP for each component or not
-    original_rewards: False # have an MLP for the scalar reward
-    reward_loss_scale: num_rewards # none, num_rewards, float
-    cagrad: True
-
+    reward_loss_scale: none # none, num_rewards, float
 
 # Metric
 metric:

@@ -906,7 +906,7 @@ class Losses(EpisodeMetric):
             }
 
 
-class VisualizeImagination(EpisodeMetric):
+class VisualizePlan(EpisodeMetric):
     """
     Class responsible for visualizing DreamerV3 projected trajectories of an evaluation episode.
 

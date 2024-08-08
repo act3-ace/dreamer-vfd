@@ -20,11 +20,10 @@ from dreamer_vfd.dreamer_v3_eval.metrics import (
     ComponentRewards,
     FourRoomsSuccessReward,
     PredictionAccuracy,
-    VisualizeImagination,
+    VisualizePlan,
     ScalarReward,
     Losses,
     LunarLanderSuccessReward,
-    VisualizeImagination,
     VisualizeTrajectory,
     InspectedPoints,
     InspectionSuccess,
@@ -40,6 +39,7 @@ from dreamer_vfd.dreamer_v3_eval.step_metrics import (
     ImaginationAccuracy,
     ImaginedTrajectoryAccuracy,
     ObservationAccuracy,
+    PlanAccuracy
 )
 
 import dreamer_vfd

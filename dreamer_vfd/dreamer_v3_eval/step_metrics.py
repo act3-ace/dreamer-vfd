@@ -610,3 +610,161 @@ class ObservationAccuracy(StepMetric):
         self.recurrent_states = []
         self.observations = {}
         self.len = 0
+
+
+class PlanAccuracy(StepMetric):
+    """Metric to keep track actual and planned trajectories. Compare plan accuracy at each step.
+    """
+
+    def __init__(self, cfg, name, **kwargs):
+        super().__init__(cfg, name, **kwargs)
+        # Set up variables to store actual and planned trajectories
+        self.cfg = cfg
+        self.reward_components = list(cfg.env.component_reward_config.keys())
+        self.step = 0
+        self.trajectory = {self.step: {}}
+        self.plans = {self.step: {}}
+
+    # Calculate error between model output and target vector
+    def euclidean_distance(self, output, target):
+        return np.sqrt(np.sum((output - target) ** 2))
+
+    def process(self, fabric, models, player, env, obs, actions, reward, done, info, **kwargs):
+        """Predict the component rewards from the reward model"""
+
+        obs_key = 'obs'
+        if obs_key not in obs:
+            obs_key = 'rgb'
+
+        assert 'next_obs' in kwargs
+
+        reward = {component:info[component] for component in self.reward_components}
+
+        # Collect actual trajectory data
+        self.trajectory[self.step] = {
+            "actions": actions,                     # action computed based on 'obs'
+            "obs": kwargs['next_obs'][obs_key],     # next_obs is input to agent/actor for next timestep (result of current action)
+            "rewards": reward,                      # reward is result of stepping env with current 'action'
+            "values": None                          # value to be calculate (sum of current reward + discounted future rewards)
+        }
+
+        # Collect plan trajectory data
+        self.plans[self.step] = player.action_strategy.get_visualization_data()
+
+        # increment steps
+        self.step += 1
+
+    def compute_values(self):
+        """Calculates the values for each step of the episode.[]
+
+        Returns:
+            Dict[Tensor]: dictionary of real values for an episode calculated from self.rewards
+        """
+        for i in range(self.step):
+            discount = torch.cumprod(torch.ones((self.step - i,)) * self.cfg.algo.gamma, dim=0) / self.cfg.algo.gamma
+            self.trajectory[i]["values"] = {}
+            for rew_key in self.trajectory[i]["rewards"].keys():
+                # sum the discounted rewards to get value for this time step
+                remaining_rewards = [self.trajectory[t]['rewards'][rew_key] for t in range(i,self.step)]
+                self.trajectory[i]['values'][rew_key] = torch.sum(discount * torch.Tensor(remaining_rewards)).item()
+
+        # last value is zero since episode is over
+        for val_key in self.trajectory[self.step-1]["values"].keys():
+            self.trajectory[self.step-1]["values"][val_key] = 0.0
+
+    def get_results(self):
+        # Compute actual state values based on trajectory rewards
+        self.compute_values()
+        # Initialize error dicts
+        cumulative_plan_errors = {}
+        final_plan_errors = {}
+        self.plan_depth = self.plans[0]['imagined_actions'].shape[1]
+
+        # Compare plans to actual trajectories at each step in episode
+        for timestep, plan in self.plans.items():
+            for plan_timestep in range(plan['imagined_actions'].shape[1]):
+                # compare actions
+                if timestep+plan_timestep >= len(self.trajectory):
+                    # plan depth past episode end
+                    break
+                final_plan_step = plan_timestep+1 == plan['imagined_actions'].shape[1] or timestep+plan_timestep+1 >= len(self.trajectory)
+                img_actions = plan['imagined_actions'].squeeze()[plan_timestep].cpu().numpy()
+                actions = self.trajectory[timestep+plan_timestep]['actions'][0]
+                actions_dist = self.euclidean_distance(img_actions, actions)
+                if final_plan_step:
+                    # calculate error at final timestep in plan
+                    if 'actions_dist' in final_plan_errors:
+                        final_plan_errors['actions_dist'] = final_plan_errors['actions_dist'] + actions_dist
+                    else:
+                        final_plan_errors['actions_dist'] = actions_dist
+                if 'actions_dist' in cumulative_plan_errors:
+                    cumulative_plan_errors['actions_dist'] = cumulative_plan_errors['actions_dist'] + actions_dist
+                else:
+                    cumulative_plan_errors['actions_dist'] = actions_dist
+
+                # compare obs
+                img_obs = plan['imagined_obs'].squeeze()[plan_timestep+1].cpu().numpy()
+                obs = self.trajectory[timestep+plan_timestep]['obs'].cpu().numpy()
+                obs_dist = self.euclidean_distance(img_obs, obs)
+                if final_plan_step:
+                    # calculate error at final timestep in plan
+                    if 'obs_dist' in final_plan_errors:
+                        final_plan_errors['obs_dist'] = final_plan_errors['obs_dist'] + obs_dist
+                    else:
+                        final_plan_errors['obs_dist'] = obs_dist
+                if 'obs_dist' in cumulative_plan_errors:
+                    cumulative_plan_errors['obs_dist'] = cumulative_plan_errors['obs_dist'] + obs_dist
+                else:
+                    cumulative_plan_errors['obs_dist'] = obs_dist
+
+                # compare rewards
+                img_rewards_dict = plan['imagined_rewards']
+                rewards_dict = self.trajectory[timestep+plan_timestep]['rewards']
+                for component, reward in img_rewards_dict.items():
+                    img_rewards = reward[plan_timestep].squeeze().cpu().numpy()
+                    rewards = np.array([rewards_dict[component]], dtype=img_rewards.dtype)
+                    reward_dist = self.euclidean_distance(img_rewards, rewards)
+                    error_string = f"{component}_dist"
+                    if final_plan_step:
+                        # calculate error at final timestep in plan
+                        if error_string in final_plan_errors:
+                            final_plan_errors[error_string] = final_plan_errors[error_string] + reward_dist
+                        else:
+                            final_plan_errors[error_string] = reward_dist
+                    if error_string in cumulative_plan_errors:
+                        cumulative_plan_errors[error_string] = cumulative_plan_errors[error_string] + reward_dist
+                    else:
+                        cumulative_plan_errors[error_string] = reward_dist
+
+                # compare values
+                img_values_dict = plan['imagined_values']
+                values_dict = self.trajectory[timestep+plan_timestep]['values']
+                for component, reward in img_values_dict.items():
+                    img_values = reward[plan_timestep].squeeze().cpu().numpy()
+                    values = np.array([values_dict[component]], dtype=img_values.dtype)
+                    value_dist = self.euclidean_distance(img_values, values)
+                    error_string = f"{component}_value_dist"
+                    if final_plan_step:
+                        # calculate error at final timestep in plan
+                        if error_string in final_plan_errors:
+                            final_plan_errors[error_string] = final_plan_errors[error_string] + value_dist
+                        else:
+                            final_plan_errors[error_string] = value_dist
+                    if error_string in cumulative_plan_errors:
+                        cumulative_plan_errors[error_string] = cumulative_plan_errors[error_string] + value_dist
+                    else:
+                        cumulative_plan_errors[error_string] = value_dist
+
+        # normalize error by episode length
+        for key, error in cumulative_plan_errors.items():
+            cumulative_plan_errors[key] = error / ((self.step-1)*self.plan_depth)
+        for key, error in final_plan_errors.items():
+            final_plan_errors[key] = error / (self.step-1)
+
+        return cumulative_plan_errors, final_plan_errors
+
+    def reset(self):
+        # Set up variables to store actual and planned trajectories
+        self.step = 0
+        self.trajectory = {self.step: {}}
+        self.plans = {self.step: {}}

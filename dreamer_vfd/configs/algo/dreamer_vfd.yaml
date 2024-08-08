@@ -166,8 +166,37 @@ player:
     class_name: DefaultExplorationActionStrategy
 
   # action_strategy:
-  #   class_name: GreedyImaginationActionStrategy
+  #   class_name: NavieStochasticPlanning
   #   config:
   #     recurrent_state_size: ${algo.world_model.recurrent_model.recurrent_state_size}
   #     stochastic_size: ${algo.world_model.stochastic_size}
   #     discrete_size: ${algo.world_model.discrete_size}
+
+  # action_strategy:
+  #   class_name: CEM
+  #   config:
+  #     component_reward_config: ${env.component_reward_config}
+  #     use_tanh: True
+  #     # visualize: True
+  #     bootstrap: False
+
+  # action_strategy:
+  #   class_name: ConservativeCEM
+  #   config:
+  #     component_reward_config: ${env.component_reward_config}
+  #     use_tanh: True
+  #     visualize: False
+  #     bootstrap: False
+
+  # action_strategy:
+  #   class_name: ActorCEM
+  #   config:
+  #     component_reward_config: ${env.component_reward_config}
+  #     use_tanh: True
+  #     visualize: False
+  #     bootstrap: False
+
+  # action_strategy:
+  #   class_name: MPPI
+  #   config:
+  #     visualize: True
