@@ -39,6 +39,7 @@ from dreamer_vfd.dreamer_v3_eval.step_metrics import (
     ImaginationAccuracy,
     ImaginedTrajectoryAccuracy,
     ObservationAccuracy,
+    PlanAccuracy
 )
 
 import dreamer_vfd

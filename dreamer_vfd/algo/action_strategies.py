@@ -908,7 +908,7 @@ class CEM(BaseActionStrategy):
             }
             self.visualization_data = {
                 "imagined_obs": reconstructed_obs.to("cpu"),
-                "imagined_actions": means.to("cpu"),
+                "imagined_actions": actions.to("cpu"),
                 "imagined_values": predicted_values_means,
                 "imagined_rewards": predicted_rewards_means,
             }
@@ -1168,7 +1168,7 @@ class ConservativeCEM(BaseActionStrategy):
             }
             self.visualization_data = {
                 "imagined_obs": reconstructed_obs.to("cpu"),
-                "imagined_actions": self.means.to("cpu"),
+                "imagined_actions": actions.to("cpu"),
                 "imagined_values": predicted_values_means,
                 "imagined_rewards": predicted_rewards_means,
             }
@@ -1434,7 +1434,7 @@ class ActorCEM(BaseActionStrategy):
             }
             self.visualization_data = {
                 "imagined_obs": reconstructed_obs.to("cpu"),
-                "imagined_actions": means.to("cpu"),
+                "imagined_actions": actions.to("cpu"),
                 "imagined_values": predicted_values_means,
                 "imagined_rewards": predicted_rewards_means,
             }
