@@ -6,7 +6,7 @@ defaults:
   - _self_
 
 # Experiment
-exp_name: "ds32_ss32_bs16_sl64_te4_mse_decoder"
+exp_name: "ds32_ss32_bs16_sl64_te4"
 run_name: ${exp_name}/seed_${seed}
 seed: 5
 per_rank_batch_size: 16
@@ -56,15 +56,11 @@ algo:
     # Reward model
     reward_model:
       # keys for the higher level model
-      separate_mlps: False # MLP for each component or not
-      original_rewards: True # have an MLP for the scalar reward
-      reward_loss_scale: num_rewards # none, num_rewards, float
+      reward_loss_scale: none # none, num_rewards, float
   # Critic
   critic:
     # keys for the higher level model
-    separate_mlps: False # MLP for each component or not
-    original_rewards: True # have an MLP for the scalar reward
-    reward_loss_scale: num_rewards # none, num_rewards, float
+    reward_loss_scale: none # none, num_rewards, float
 
 # Metric
 metric:

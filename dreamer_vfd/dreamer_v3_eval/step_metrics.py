@@ -185,15 +185,19 @@ class RewardValueMetric(StepMetric):
         results_dict = {}
         # get the differences b/w the rewards and predicted rewards
         for rew_key in self.predicted_rewards:
-            results_dict[f"{rew_key}_actual"] = self.rewards[rew_key]
-            results_dict[f"{rew_key}_predicted"] = self.predicted_rewards[rew_key]
+            if len(self.rewards[rew_key]) > 0:
+                results_dict[f"{rew_key}_actual"] = self.rewards[rew_key]
+            if len(self.predicted_rewards[rew_key]) > 0:
+                results_dict[f"{rew_key}_predicted"] = self.predicted_rewards[rew_key]
 
         # calculate the actual values
         values = self._calculate_values()
         # get the differences b/w the values and predicted values
         for rew_key in self.predicted_values:
-            results_dict[f"{rew_key}_value_actual"] = values[rew_key]
-            results_dict[f"{rew_key}_value_predicted"] = self.predicted_values[rew_key]
+            if len(values[rew_key]) > 0:
+                results_dict[f"{rew_key}_value_actual"] = values[rew_key]
+            if len(self.predicted_rewards[rew_key]) > 0:
+                results_dict[f"{rew_key}_value_predicted"] = self.predicted_values[rew_key]
 
         return results_dict
 

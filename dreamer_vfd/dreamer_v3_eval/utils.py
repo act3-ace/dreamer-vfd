@@ -154,6 +154,17 @@ def test(
         )
         metrics.append(metric)
 
+    # instantiate step step metrics
+    step_metrics = []
+    for metric_config in cfg.get("step_metrics", {}):
+        assert (
+            "class" in metric_config and "name" in metric_config
+        ), f"Missing 'class' or 'name' in metric_config: {metric_config}"
+        metric = getattr(sys.modules[__name__], metric_config["class"])(
+            cfg, metric_config["name"], **metric_config.get("kwargs", {})
+        )
+        step_metrics.append(metric)
+
     # init vars from config
     log_level = cfg.get("log_level", 1)
     ckpt_num = cfg.ckpt_num
@@ -177,6 +188,7 @@ def test(
         "Eval Episode Index": [],
         "Episode Steps": [],
     }
+    step_data = {"Episode Index": [], "Episode Step": [], "Action Times": []}
 
     # create the env
     env: gym.Env = make_env(cfg, env_seed, 0, log_dir, f"videos/seed_{seed}/ckpt_{cfg.ckpt_num}/test")()
@@ -199,6 +211,7 @@ def test(
         for k in next_obs.keys():
             next_obs[k] = torch.from_numpy(next_obs[k]).view(1, *next_obs[k].shape).float()
         player.init_states()
+        action_times = []
         # step through episode until done
         while not done:
             # Act greedly through the environment
@@ -208,16 +221,16 @@ def test(
                     preprocessed_obs[k] = v[None, ...].to(device) / 255
                 elif k in cfg.mlp_keys.encoder:
                     preprocessed_obs[k] = v[None, ...].to(device)
+            start = time.time()
             if isinstance(player, dreamer_vfd.algo.agent.PlayerDV3):
                 real_actions = actions = player.get_action(
                     preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}, is_continuous=player.actor.is_continuous
                 )
-
             else:
                 real_actions = actions = player.get_greedy_action(
                     preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}
                 )
-
+            action_times.append(time.time() - start)
             if isinstance(actions, tuple):
                 actions = torch.cat(actions, -1).cpu().numpy()
 
@@ -242,7 +255,7 @@ def test(
             steps += 1
 
             # process metrics each step
-            for metric in metrics:
+            for metric in metrics + step_metrics:
                 metric.process(
                     fabric,
                     models,
@@ -252,7 +265,8 @@ def test(
                     actions,
                     reward,
                     done,
-                    info
+                    info,
+                    next_obs=next_obs
                 )
 
         # record episode steps metric
@@ -266,16 +280,37 @@ def test(
 
         # store metrics
         add_episode_metrics(eval_data, metrics)
+        # store and reset step metrics
+        add_step_metrics(step_data, step_metrics)
+        # add ep and ep step indices
+        step_data["Episode Index"].extend([i] * steps)
+        step_data["Episode Step"].extend(list(range(1, steps + 1)))
+        step_data["Action Times"].extend(action_times)
+
+    # add data to step_data
+    step_data_length = len(step_data["Episode Index"])
+    step_data.update(
+        {
+            "Timestamp": [cfg.timestamp] * step_data_length,
+            "Experiment": [cfg.exp_name] * step_data_length,
+            "Environment": [cfg.env.id] * step_data_length,
+            "Seed": [cfg.seed] * step_data_length,
+            "Checkpoint": [cfg.ckpt_num] * step_data_length,
+            "Checkpoint Path": [cfg.checkpoint_path] * step_data_length,
+            "Last Checkpoint": [cfg.last_ckpt] * step_data_length,
+        }
+    )
 
     # create checkpoint dataframe
     checkpoint_dataframe = pd.DataFrame(eval_data)
+    step_dataframe = pd.DataFrame(step_data)
 
     # if using draw_progress_bar, manually go to the next line for nice formatting
     if log_level == 1:
         print()
     # permanently close the environment
     env.close()
-    return checkpoint_dataframe
+    return checkpoint_dataframe, step_dataframe
 
 
 @torch.no_grad()
