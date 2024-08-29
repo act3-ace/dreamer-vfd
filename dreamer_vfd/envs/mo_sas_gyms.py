@@ -13,6 +13,7 @@ from safe_autonomy_sims.gym.docking.docking_v0 import DockingEnv
 from safe_autonomy_sims.gym.docking.utils import v_limit
 import safe_autonomy_sims.gym.docking.reward as dr
 import numpy as np
+import safe_autonomy_sims.gym.inspection.utils as utils
 
 
 class MOInspectionEnv(InspectionEnv):
@@ -36,6 +37,28 @@ class MOInspectionEnv(InspectionEnv):
             crash_radius=self.crash_radius,
         ))
         return np.array(reward)
+    
+    def _get_info(self):
+        # Get state info
+        d = utils.rel_dist(pos1=self.chief.position, pos2=self.deputy.position)
+
+        # Determine if in terminal state
+        crash = d < self.crash_radius
+        all_inspected = (
+            self.chief.inspection_points.get_num_points_inspected()
+            >= self.success_threshold
+        )
+
+        if crash:
+            termination_status = "Crash"
+        elif all_inspected:
+            termination_status = "Success"
+        else:
+            termination_status = "None" # maybe Out Of Bounds?
+
+        return {
+            'termination_status': termination_status,
+        }
 
 
 class MOWeightedSixDofInspectionEnv(WeightedSixDofInspectionEnv):

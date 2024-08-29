@@ -1133,7 +1133,8 @@ class GymInspectedPoints(EpisodeMetric):
             actions (_type_): _description_
             done (function): _description_
         """
-        self.points = env.unwrapped.last_num_points_inspected
+        # self.points = env.unwrapped.last_num_points_inspected
+        self.points = env.unwrapped.chief.inspection_points.get_num_points_inspected()
 
     def get_results(self):
         return self.points
