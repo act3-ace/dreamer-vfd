@@ -678,16 +678,16 @@ class PlanAccuracy(StepMetric):
         # Initialize error dicts
         cumulative_plan_errors = {}
         final_plan_errors = {}
-        self.plan_depth = self.plans[0]['imagined_actions'].shape[1]
+        self.plan_depth = min(self.horizon, self.plans[0]['imagined_actions'].shape[1])
 
         # Compare plans to actual trajectories at each step in episode
         for timestep, plan in self.plans.items():
-            for plan_timestep in range(plan['imagined_actions'].shape[1]):
+            for plan_timestep in range(self.plan_depth):
                 # compare actions
                 if timestep+plan_timestep >= len(self.trajectory):
                     # plan depth past episode end
                     break
-                final_plan_step = plan_timestep+1 == plan['imagined_actions'].shape[1] or timestep+plan_timestep+1 >= len(self.trajectory)
+                final_plan_step = plan_timestep+1 == self.plan_depth or timestep+plan_timestep+1 >= len(self.trajectory)
                 img_actions = plan['imagined_actions'].squeeze()[plan_timestep].cpu().numpy()
                 actions = self.trajectory[timestep+plan_timestep]['actions'][0]
                 actions_dist = self.euclidean_distance(img_actions, actions)
