@@ -947,7 +947,7 @@ class VisualizeTrajectory(EpisodeMetric):
         # TODO: fix current hack to get critic model from action_strategy (cannot rely on action strat to have critic)
         values = player.action_strategy.critic(torch.cat((player.stochastic_state, player.recurrent_state), -1))
         values = {
-            k: TwoHotEncodingDistribution(v, dims=1).mean for k, v in values.items()
+            k: TwoHotEncodingDistribution(v.to('cpu'), dims=1).mean for k, v in values.items()
         }
         rewards = {key:info[key] for key in self.reward_components}
         rewards = {k:torch.Tensor([value]).unsqueeze(0).unsqueeze(0) for k,value in rewards.items()}
@@ -955,7 +955,7 @@ class VisualizeTrajectory(EpisodeMetric):
         if 'obs' not in obs and 'rgb' in obs:
             obs_key = 'rgb'
         step_data = {
-            "obs": obs[obs_key],
+            "obs": obs[obs_key].to('cpu'),
             "actions": torch.from_numpy(actions).unsqueeze(0),
             "rewards": rewards,
             "values": values,
@@ -967,6 +967,7 @@ class VisualizeTrajectory(EpisodeMetric):
 
     def reset(self):
         self.trajectory = []
+
 
 # inspection metrics
 class InspectedPoints(EpisodeMetric):
@@ -1037,6 +1038,7 @@ class InspectionSuccess(EpisodeMetric):
 
     def reset(self):
         self.is_success = False
+
 
 class DeltaV(EpisodeMetric):
     """
@@ -1109,6 +1111,7 @@ class CorlDoneStatus(EpisodeMetric):
 
     def reset(self):
         self.done_status = None
+
 
 class GymInspectedPoints(EpisodeMetric):
     """
