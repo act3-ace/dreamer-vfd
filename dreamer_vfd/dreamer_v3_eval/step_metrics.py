@@ -620,6 +620,7 @@ class PlanAccuracy(StepMetric):
         super().__init__(cfg, name, **kwargs)
         # Set up variables to store actual and planned trajectories
         self.cfg = cfg
+        self.horizon = kwargs.get("horizon", 12)
         self.reward_components = list(cfg.env.component_reward_config.keys())
         self.horizon = kwargs.get("horizon", 12)
         self.step = 0

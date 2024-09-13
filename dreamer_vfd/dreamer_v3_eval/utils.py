@@ -239,6 +239,10 @@ def test(
                     real_actions = torch.cat(real_actions, -1).cpu().numpy()
                 else:
                     real_actions = np.array([real_act.cpu().argmax(dim=-1).numpy() for real_act in real_actions])
+            elif isinstance(actions, list):
+                # handle MPPI lists
+                actions = actions[0].cpu().numpy()
+                real_actions = real_actions[0].cpu().numpy()
             else:
                 actions = actions.cpu().numpy()
 
