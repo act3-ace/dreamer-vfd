@@ -3164,8 +3164,7 @@ class MPPI(BaseActionStrategy):
         #     curr_actions = (curr_actions,)
         # return curr_actions
 
-        std = std.permute(1,0,2)
-        a, std = actions[:,0], std[:,0]
+        a, std = actions[0], std[0]
         if is_training:
             a += std * torch.randn(np.prod(player.actions_dim), device=std.device)
         return [a.clamp_(-1, 1)]
@@ -3431,17 +3430,17 @@ class FastMPPI(BaseActionStrategy):
             player.stochastic_size * player.discrete_size,
         )
 
-        # # bias some MPPI trajectories with learned policy
-        # if self.num_pi_trajs > 0:
-        #     pi_actions = torch.empty(self.horizon, self.num_pi_trajs * num_envs, np.prod(player.actions_dim), device=player.device)
-        #     new_rec_states = torch.repeat_interleave(player.recurrent_state, self.num_pi_trajs, dim=1)
-        #     new_stoch_states = torch.repeat_interleave(player.stochastic_state, self.num_pi_trajs, dim=1)
-        #     for t in range(self.horizon - 1):
-        #         pi_actions[t] = self._get_actions(player, new_rec_states, new_stoch_states)[0]
-        #         new_rec_states, new_stoch_states = self._latent_state_from_prior(
-        #             player, new_rec_states, new_stoch_states, pi_actions[t].unsqueeze(0)
-        #         )
-        #     pi_actions[-1] = self._get_actions(player, new_rec_states, new_stoch_states)[0]
+        # bias some MPPI trajectories with learned policy
+        if self.num_pi_trajs > 0:
+            pi_actions = torch.empty(self.horizon, self.num_pi_trajs * num_envs, np.prod(player.actions_dim), device=player.device)
+            new_rec_states = torch.repeat_interleave(player.recurrent_state, self.num_pi_trajs, dim=1)
+            new_stoch_states = torch.repeat_interleave(player.stochastic_state, self.num_pi_trajs, dim=1)
+            for t in range(self.horizon - 1):
+                pi_actions[t] = self._get_actions(player, new_rec_states, new_stoch_states)[0]
+                new_rec_states, new_stoch_states = self._latent_state_from_prior(
+                    player, new_rec_states, new_stoch_states, pi_actions[t].unsqueeze(0)
+                )
+            pi_actions[-1] = self._get_actions(player, new_rec_states, new_stoch_states)[0]
 
         # init mean, std and latent states for MPPI iters
         new_rec_states = torch.repeat_interleave(player.recurrent_state, self.num_trajs, dim=1)
