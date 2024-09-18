@@ -680,7 +680,7 @@ class PlanAccuracy(StepMetric):
         # Initialize error dicts
         cumulative_plan_errors = {}
         final_plan_errors = {}
-        self.plan_depth = min(self.horizon, self.plans[0]['imagined_actions'].shape[1])
+        self.plan_depth = min(self.horizon, self.plans[0]['imagined_actions'].shape[-2])
 
         # Compare plans to actual trajectories at each step in episode
         for timestep, plan in self.plans.items():
