@@ -17,6 +17,18 @@ import safe_autonomy_sims.gym.inspection.utils as utils
 
 
 class MOInspectionEnv(InspectionEnv):
+    # def _get_obs(self):
+    #     obs = self.observation_space.sample()
+    #     # adding normalization
+    #     obs[:3] = self.deputy.position / 100
+    #     obs[3:6] = self.deputy.velocity / 0.5
+    #     obs[6] = self.sun.theta
+    #     # obs[7] = self.chief.inspection_points.get_num_points_inspected() / 100
+    #     obs[8:11] = self.chief.inspection_points.kmeans_find_nearest_cluster(
+    #         camera=self.deputy.camera, sun=self.sun
+    #     )
+    #     return obs
+
     def _get_reward(self):
         reward = []
 

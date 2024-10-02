@@ -3930,7 +3930,7 @@ class PiResampleMPPI(BaseActionStrategy):
             # compute predicted states + rewards
             stoch_state_size = player.stochastic_size * player.discrete_size
             imagined_trajectory = torch.empty(
-                self.horizon,
+                self.horizon + 1,
                 num_envs,
                 stoch_state_size + player.recurrent_state_size,
                 device=player.device,
@@ -3943,6 +3943,8 @@ class PiResampleMPPI(BaseActionStrategy):
                 viz_imagined_prior = player.stochastic_state.detach()
                 viz_recurrent_state = player.recurrent_state.detach()
 
+                imagined_trajectory[0] = torch.cat((viz_imagined_prior, viz_recurrent_state), -1)
+
                 # Imagine trajectory in the latent space
                 for i in range(0, self.horizon):
                     # Compute Actor's output
@@ -3950,7 +3952,7 @@ class PiResampleMPPI(BaseActionStrategy):
                     viz_imagined_prior, viz_recurrent_state = self.world_model.rssm.imagination(viz_imagined_prior, viz_recurrent_state, actions[:,i].unsqueeze(dim=0))
                     viz_imagined_prior = viz_imagined_prior.view(1, -1, stoch_state_size)
                     # save predictions
-                    imagined_trajectory[i] = imagined_latent_state
+                    imagined_trajectory[i+1] = imagined_latent_state
 
             reconstructed_obs = self.world_model.observation_model(imagined_trajectory)[obs_key]
             predicted_values_dict = self.critic(imagined_trajectory)
@@ -3967,7 +3969,7 @@ class PiResampleMPPI(BaseActionStrategy):
             }
             self.visualization_data = {
                 "imagined_obs": reconstructed_obs.to("cpu"),
-                "imagined_actions": actions.to("cpu"),
+                "imagined_actions": actions.to("cpu").unsqueeze(dim=0),
                 "imagined_values": predicted_values_means,
                 "imagined_rewards": predicted_rewards_means,
             }
