@@ -695,7 +695,7 @@ class CEM(BaseActionStrategy):
         num_trajectories: int = 1000,
         num_iterations: int = 10,
         k: int = 100,
-        use_tanh: bool = False,
+        use_tanh: bool = True,
         visualize: bool = False,
         bootstrap: bool = False,
     ):
@@ -3580,8 +3580,9 @@ class FastMPPI(BaseActionStrategy):
 
 class UpdatedMPPI(BaseActionStrategy):
     """MPPI MPC model-predictive path integral implementation for choosing best action.
-        Added policy resampling during planning, removed stochastic state sampling, and increased planning
-        horizon to 6.
+        Added policy resampling during planning, removed stochastic state sampling, added 
+        tanh transformation to planned actions, and increased planning horizon to 6.
+        
         Note: This class supports training with multiple environments in parallel, but experimentally this decreases
         performance. It is recomended to use only 1 environment during training.
     """
@@ -3599,7 +3600,7 @@ class UpdatedMPPI(BaseActionStrategy):
         temperature: float = 0.5,
         discount: float = 0.97,
         visualize: bool = False,
-        use_tanh: bool = False
+        use_tanh: bool = True
     ):
         self.world_model = world_model
         self.critic = critic

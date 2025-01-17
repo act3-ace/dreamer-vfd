@@ -17,6 +17,7 @@ import safe_autonomy_sims.gym.inspection.utils as utils
 
 
 class MOInspectionEnv(InspectionEnv):
+    # obs normalization
     # def _get_obs(self):
     #     obs = self.observation_space.sample()
     #     # adding normalization
@@ -33,44 +34,35 @@ class MOInspectionEnv(InspectionEnv):
         reward = []
 
         # Dense rewards
-        reward.append(r.observed_points_reward(
-            chief=self.chief, num_inspected=self.prev_num_inspected
-        ))
-        reward.append(r.delta_v_reward(v=self.deputy.velocity, prev_v=self.prev_state["deputy"][3:6]))
+        points_reward = r.observed_points_reward(
+            chief=self.chief, prev_num_inspected=self.prev_num_inspected
+        )
+        self.reward_components["observed_points"] = points_reward
+        reward.append(points_reward)
+
+        delta_v_reward = r.delta_v_reward(
+            control=self.deputy.last_control
+        )
+        self.reward_components["delta_v"] = delta_v_reward
+        reward.append(delta_v_reward)
 
         # Sparse rewards
-        reward.append(r.inspection_success_reward(
+        success_reward = r.inspection_success_reward(
             chief=self.chief,
             total_points=self.success_threshold,
-        ))
-        reward.append(r.crash_reward(
+        )
+        self.reward_components["success"] = success_reward
+        reward.append(success_reward)
+
+        crash_reward = r.crash_reward(
             chief=self.chief,
             deputy=self.deputy,
             crash_radius=self.crash_radius,
-        ))
-        return np.array(reward)
-    
-    def _get_info(self):
-        # Get state info
-        d = utils.rel_dist(pos1=self.chief.position, pos2=self.deputy.position)
-
-        # Determine if in terminal state
-        crash = d < self.crash_radius
-        all_inspected = (
-            self.chief.inspection_points.get_num_points_inspected()
-            >= self.success_threshold
         )
+        self.reward_components["crash"] = crash_reward
+        reward.append(crash_reward)
 
-        if crash:
-            termination_status = "Crash"
-        elif all_inspected:
-            termination_status = "Success"
-        else:
-            termination_status = "None" # maybe Out Of Bounds?
-
-        return {
-            'termination_status': termination_status,
-        }
+        return reward
 
 
 class MOWeightedSixDofInspectionEnv(WeightedSixDofInspectionEnv):
