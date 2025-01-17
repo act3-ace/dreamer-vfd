@@ -760,7 +760,7 @@ class CEM(BaseActionStrategy):
         stoch_logits = player.rssm._uniform_mix(stoch_logits)
         # TODO: test sampling during evaluation (currently off)
         player.stochastic_state = compute_stochastic_state(
-            stoch_logits, discrete=player.rssm.discrete, sample=is_training, validate_args=player.rssm.distribution_cfg.validate_args
+            stoch_logits, discrete=player.rssm.discrete, sample=False, validate_args=player.rssm.distribution_cfg.validate_args
         )
         player.stochastic_state = player.stochastic_state.view(
             *player.stochastic_state.shape[:-2],
@@ -1021,7 +1021,7 @@ class ConservativeCEM(BaseActionStrategy):
         stoch_logits = player.rssm._uniform_mix(stoch_logits)
         # TODO: test sampling during evaluation (currently off)
         player.stochastic_state = compute_stochastic_state(
-            stoch_logits, discrete=player.rssm.discrete, sample=is_training, validate_args=player.rssm.distribution_cfg.validate_args
+            stoch_logits, discrete=player.rssm.discrete, sample=False, validate_args=player.rssm.distribution_cfg.validate_args
         )
         player.stochastic_state = player.stochastic_state.view(
             *player.stochastic_state.shape[:-2],
@@ -1260,7 +1260,7 @@ class ActorCEM(BaseActionStrategy):
         stoch_logits = player.rssm._uniform_mix(stoch_logits)
         # TODO: test sampling during evaluation (currently off)
         player.stochastic_state = compute_stochastic_state(
-            stoch_logits, discrete=player.rssm.discrete, sample=is_training, validate_args=player.rssm.distribution_cfg.validate_args
+            stoch_logits, discrete=player.rssm.discrete, sample=False, validate_args=player.rssm.distribution_cfg.validate_args
         )
         player.stochastic_state = player.stochastic_state.view(
             *player.stochastic_state.shape[:-2],
@@ -3055,7 +3055,7 @@ class MPPI(BaseActionStrategy):
         stoch_logits = player.rssm.representation_model(torch.cat((player.recurrent_state, embedded_obs), -1))
         stoch_logits = player.rssm._uniform_mix(stoch_logits)
         player.stochastic_state = compute_stochastic_state(
-            stoch_logits, discrete=player.rssm.discrete, sample=is_training, validate_args=player.rssm.distribution_cfg.validate_args
+            stoch_logits, discrete=player.rssm.discrete, sample=False, validate_args=player.rssm.distribution_cfg.validate_args
         )
         player.stochastic_state = player.stochastic_state.view(
             *player.stochastic_state.shape[:-2],
@@ -3423,7 +3423,7 @@ class FastMPPI(BaseActionStrategy):
         stoch_logits = player.rssm.representation_model(torch.cat((player.recurrent_state, embedded_obs), -1))
         stoch_logits = player.rssm._uniform_mix(stoch_logits)
         player.stochastic_state = compute_stochastic_state(
-            stoch_logits, discrete=player.rssm.discrete, sample=is_training, validate_args=player.rssm.distribution_cfg.validate_args
+            stoch_logits, discrete=player.rssm.discrete, sample=False, validate_args=player.rssm.distribution_cfg.validate_args
         )
         player.stochastic_state = player.stochastic_state.view(
             *player.stochastic_state.shape[:-2],
@@ -3578,8 +3578,12 @@ class FastMPPI(BaseActionStrategy):
         return [a.clamp_(-1, 1)]
 
 
-class PiResampleMPPI(BaseActionStrategy):
-    """MPPI MPC model-predictive path integral implementation for choosing best action
+class UpdatedMPPI(BaseActionStrategy):
+    """MPPI MPC model-predictive path integral implementation for choosing best action.
+        Added policy resampling during planning, removed stochastic state sampling, and increased planning
+        horizon to 6.
+        Note: This class supports training with multiple environments in parallel, but experimentally this decreases
+        performance. It is recomended to use only 1 environment during training.
     """
     def __init__(
         self,
@@ -3588,7 +3592,7 @@ class PiResampleMPPI(BaseActionStrategy):
         num_pi_trajs: int = 24,
         num_trajs: int = 512,
         num_iters: int = 6,
-        horizon: int = 3,
+        horizon: int = 6,
         min_std: float = 0.05,
         max_std: float = 2,
         num_elites: int = 64,
@@ -3831,24 +3835,12 @@ class PiResampleMPPI(BaseActionStrategy):
         stoch_logits = player.rssm.representation_model(torch.cat((player.recurrent_state, embedded_obs), -1))
         stoch_logits = player.rssm._uniform_mix(stoch_logits)
         player.stochastic_state = compute_stochastic_state(
-            stoch_logits, discrete=player.rssm.discrete, sample=is_training, validate_args=player.rssm.distribution_cfg.validate_args
+            stoch_logits, discrete=player.rssm.discrete, sample=False, validate_args=player.rssm.distribution_cfg.validate_args
         )
         player.stochastic_state = player.stochastic_state.view(
             *player.stochastic_state.shape[:-2],
             player.stochastic_size * player.discrete_size,
         )
-
-        # # bias some MPPI trajectories with learned policy
-        # if self.num_pi_trajs > 0:
-        #     pi_actions = torch.empty(self.horizon, self.num_pi_trajs * num_envs, np.prod(player.actions_dim), device=player.device)
-        #     new_rec_states = torch.repeat_interleave(player.recurrent_state, self.num_pi_trajs, dim=1)
-        #     new_stoch_states = torch.repeat_interleave(player.stochastic_state, self.num_pi_trajs, dim=1)
-        #     for t in range(self.horizon - 1):
-        #         pi_actions[t] = self._get_actions(player, new_rec_states, new_stoch_states)[0]
-        #         new_rec_states, new_stoch_states = self._latent_state_from_prior(
-        #             player, new_rec_states, new_stoch_states, pi_actions[t].unsqueeze(0)
-        #         )
-        #     pi_actions[-1] = self._get_actions(player, new_rec_states, new_stoch_states)[0]
 
         # init mean, std and latent states for MPPI iters
         new_rec_states = torch.repeat_interleave(player.recurrent_state, self.num_trajs, dim=1)
@@ -3858,12 +3850,6 @@ class PiResampleMPPI(BaseActionStrategy):
         if not is_first:
             mean[:-1] = self.prev_mean[1:]
         actions = torch.empty(self.horizon, self.num_trajs * num_envs, np.prod(player.actions_dim), device=player.device)
-
-        # if self.num_pi_trajs > 0:
-        #     for i in range(num_envs):
-        #         action_start_index = i*self.num_trajs
-        #         pi_action_start_index = i*self.num_pi_trajs
-        #         actions[:, action_start_index:action_start_index+self.num_pi_trajs] = pi_actions[:,pi_action_start_index:pi_action_start_index+self.num_pi_trajs]
 
         # iter MPPI
         for _ in range(self.num_iters):
