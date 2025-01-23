@@ -183,13 +183,15 @@ class PredictionAccuracy(EpisodeMetric):
 
         # to store real rewards
         self.rewards = {k: [] for k in self.reward_names}
-        self.rewards.update({"original_rewards": []})
         # to store predicted rewards
         self.predicted_rewards = {k: [] for k in self.reward_names}
-        self.predicted_rewards.update({"original_rewards": []})
         # to store predicted values
         self.predicted_values = {k: [] for k in self.reward_names}
-        self.predicted_values.update({"original_rewards": []})
+
+        if not self.is_vfd:
+            self.rewards.update({"original_rewards": []})
+            self.predicted_rewards.update({"original_rewards": []})
+            self.predicted_values.update({"original_rewards": []})
 
         # init vars used for reward prediction calculations
         self.posterior = torch.zeros(1, 1, cfg.algo.world_model.stochastic_size, cfg.algo.world_model.discrete_size)
@@ -213,6 +215,8 @@ class PredictionAccuracy(EpisodeMetric):
         device = embedded_obs.device
 
         # calculate the new recurrent_state and posterior
+        if self.cfg.action_strategy['class_name'] in ("UpdatedMPPI", "MPPI", "FastMPPI") or re.search('mppi', self.cfg.action_strategy['class_name'], re.IGNORECASE):
+            actions = torch.tensor(actions).unsqueeze(0)
         self.recurrent_state, self.posterior, _, _, _ = models["world_model"].rssm.dynamic(
             self.posterior.to(device),
             self.recurrent_state.to(device),
@@ -272,11 +276,12 @@ class PredictionAccuracy(EpisodeMetric):
         self.recurrent_state = torch.zeros(1, 1, self.cfg.algo.world_model.recurrent_model.recurrent_state_size)
         self.is_first = True
         self.rewards = {k: [] for k in self.reward_names}
-        self.rewards.update({"original_rewards": []})
         self.predicted_rewards = {k: [] for k in self.reward_names}
-        self.predicted_rewards.update({"original_rewards": []})
         self.predicted_values = {k: [] for k in self.reward_names}
-        self.predicted_values.update({"original_rewards": []})
+        if not self.is_vfd:
+            self.rewards.update({"original_rewards": []})
+            self.predicted_rewards.update({"original_rewards": []})
+            self.predicted_values.update({"original_rewards": []})
         self.len = 0
 
     def _calculate_values(self) -> Dict[str, List]:
@@ -307,7 +312,6 @@ class PredictionAccuracy(EpisodeMetric):
             values[val_key][-1] = 0
 
         return values
-
 
 class FourRoomsSuccessReward(EpisodeMetric):
     """
