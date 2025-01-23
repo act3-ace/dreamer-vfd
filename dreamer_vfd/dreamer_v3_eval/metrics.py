@@ -3,6 +3,7 @@ from typing import Dict, Sequence, List
 import gymnasium as gym
 import numpy as np
 import torch
+import re
 from torch.distributions.utils import logits_to_probs
 from torch.distributions import Bernoulli, Distribution, Independent
 from tensordict import TensorDict
@@ -459,6 +460,8 @@ class Losses(EpisodeMetric):
         _extended_summary_
         """
         # TODO: BETTER WAY TO AVOID DUPLICATE CODE?
+        if cfg.action_strategy['class_name'] in ("UpdatedMPPI", "MPPI", "FastMPPI") or re.search('mppi', cfg.action_strategy['class_name'], re.IGNORECASE):
+            self.data['actions'] = self.data['actions'].view((self.data['actions'].shape[0], self.data['actions'].shape[1], 1, self.data['actions'].shape[2]))
         data = TensorDict(self.data, batch_size=self.data[self.obs_key].shape[0:3]).view(self.data[self.obs_key].shape[1], self.data[self.obs_key].shape[2])
         world_model = models["world_model"]
         actor = models["actor"]
@@ -1170,7 +1173,7 @@ class InspectionGymSuccess(EpisodeMetric):
             done (function): _description_
         """
         info_dict = env.unwrapped._get_info()
-        self.done_status = info_dict['termination_status']
+        self.done_status = info_dict['status']
         self.is_success = True if self.done_status == "Success" else False
 
     def get_results(self):
@@ -1206,7 +1209,7 @@ class InspectionGymDoneStatus(EpisodeMetric):
         # grab done function outputs
 
         info_dict = env.unwrapped._get_info()
-        self.done_status = info_dict['termination_status']
+        self.done_status = info_dict['status']
 
     def get_results(self):
         return self.done_status
