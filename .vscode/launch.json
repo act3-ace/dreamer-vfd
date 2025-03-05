@@ -64,6 +64,20 @@
             "justMyCode": false
         },
         {
+            "name": "DVFD SAS Docking",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_docking_sas",
+                "algo=dreamer_vfd"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
             "name": "DVFD Inspection",
             "type": "python",
             "python": "${command:python.interpreterPath}",

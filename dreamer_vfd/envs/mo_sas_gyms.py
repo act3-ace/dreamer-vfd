@@ -121,29 +121,53 @@ class MODockingEnv(DockingEnv):
         reward = []
 
         # Dense rewards
-        reward.append(dr.distance_pivot_reward(
+        dist_pivot_reward = dr.distance_pivot_reward(
             state=self.sim_state, prev_state=self.prev_state
-        ))
-        reward.append(dr.delta_v_reward(state=self.sim_state, prev_state=self.prev_state))
-        reward.append(dr.velocity_constraint_reward(
+        )
+        self.reward_components["distance_pivot"] = dist_pivot_reward
+        reward.append(dist_pivot_reward)
+
+        delta_v_reward = dr.delta_v_reward(
+            control=self.deputy.last_control
+        )
+        self.reward_components["delta_v"] = delta_v_reward
+        reward.append(delta_v_reward)
+
+        vel_constraint_reward = dr.velocity_constraint_reward(
             state=self.sim_state, v_limit=v_limit(self.sim_state)
-        ))
+        )
+        self.reward_components["velocity_constraint"] = vel_constraint_reward
+        reward.append(vel_constraint_reward)
 
         # Sparse rewards
-        reward.append(dr.docking_success_reward(
+        success_reward = dr.docking_success_reward(
             state=self.sim_state,
             t=self.simulator.sim_time,
             vel_limit=v_limit(state=self.sim_state),
             docking_radius=self.docking_radius,
             max_time=self.max_time,
-        ))
-        reward.append(dr.timeout_reward(t=self.simulator.sim_time, max_time=self.max_time))
-        reward.append(dr.crash_reward(
+        )
+        self.reward_components["success"] = success_reward
+        reward.append(success_reward)
+
+        timeout_reward = dr.timeout_reward(
+            t=self.simulator.sim_time, max_time=self.max_time
+        )
+        self.reward_components["timeout"] = timeout_reward
+        reward.append(timeout_reward)
+
+        crash_reward = dr.crash_reward(
             state=self.sim_state,
             vel_limit=v_limit(state=self.sim_state),
             docking_radius=self.docking_radius,
-        ))
-        reward.append(dr.out_of_bounds_reward(
+        )
+        self.reward_components["crash"] = crash_reward
+        reward.append(crash_reward)
+
+        oob_reward = dr.out_of_bounds_reward(
             state=self.sim_state, max_distance=self.max_distance
-        ))
-        return np.array(reward)
+        )
+        self.reward_components["out_of_bounds"] = oob_reward
+        reward.append(oob_reward)
+
+        return reward
