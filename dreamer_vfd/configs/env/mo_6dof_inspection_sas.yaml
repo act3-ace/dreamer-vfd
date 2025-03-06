@@ -12,16 +12,16 @@ wrapper:
   reward_config: ${env.component_reward_config}
 
 component_reward_config:
-  weighted_points_reward:
+  observed_points_reward:
     index: 0
     scale: 1
-  deltav_reward:
+  delta_v_reward:
     index: 1
     scale: 1
   live_timestep_reward:
     index: 2
     scale: 1
-  face_chief_reward:
+  facing_chief_reward:
     index: 3
     scale: 1
   success_reward:
@@ -29,4 +29,7 @@ component_reward_config:
     scale: 1
   crash_reward:
     index: 5
+    scale: 1
+  max_distance_reward:
+    index: 6
     scale: 1

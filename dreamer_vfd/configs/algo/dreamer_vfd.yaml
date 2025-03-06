@@ -162,8 +162,8 @@ player:
   max_step_expl_decay: 0
   discrete_size: ${algo.world_model.discrete_size}
 
-  # action_strategy:
-  #   class_name: DefaultExplorationActionStrategy
+  action_strategy:
+    class_name: DefaultExplorationActionStrategy
 
   # action_strategy:
   #   class_name: NavieStochasticPlanning
@@ -172,10 +172,10 @@ player:
   #     stochastic_size: ${algo.world_model.stochastic_size}
   #     discrete_size: ${algo.world_model.discrete_size}
 
-  action_strategy:
-    class_name: CEM
-    config:
-      component_reward_config: ${env.component_reward_config}
+  # action_strategy:
+  #   class_name: CEM
+  #   config:
+  #     component_reward_config: ${env.component_reward_config}
 
   # action_strategy:
   #   class_name: UpdatedMPPI

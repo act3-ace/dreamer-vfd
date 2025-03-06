@@ -8,7 +8,7 @@ defaults:
 # Experiment
 exp_name: "baseline"
 run_name: ${exp_name}/seed_${seed}
-seed: 123
+seed: 249
 per_rank_batch_size: 16
 per_rank_sequence_length: 64
 total_steps: 1000000
