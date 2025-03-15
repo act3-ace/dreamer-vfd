@@ -614,6 +614,8 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
             is_training,
             mask,
         )
+        # for 6dof
+        actions[0][0,0,3:6] = actions[0][0,0,3:6] * 0.001
         player.actions = torch.cat(actions, -1)
 
         # Naive plan
@@ -652,6 +654,7 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
                 imagined_latent_state = torch.cat((viz_imagined_prior, viz_recurrent_state), -1).detach()
                 if i > 0:
                     imagined_action, _ = player.actor(imagined_latent_state, is_training=False, mask=mask)
+                    imagined_action[0][0,0,3:6] = imagined_action[0][0,0,3:6] * 0.001
                     imagined_action = imagined_action[0]
                 else:
                     imagined_action = player.actions
