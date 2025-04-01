@@ -1,0 +1,46 @@
+# @package _global_
+
+# specify here default training configuration
+defaults:
+  - custom_eval_config
+  - _self_
+
+num_episodes: 60
+# num_episodes: 1
+env_seed: 996
+all_checkpoints: False
+log_level: 1
+rerun: False
+name: 6dof_oob10x_cem
+checkpoint_path: none
+experiment_path: /data/petabyte/dreamer_vfd/6dof_inspection_oob10x/baseline
+output_path: /data/petabyte/dreamer_vfd/6dof_inspection_oob10x/baseline/eval_data.pkl
+
+env:
+  capture_video: False
+
+episode_metrics:
+  - name: "DoneStatus"
+    class: "InspectionGymDoneStatus"
+  - name: "scalar reward"
+    class: "ScalarReward"
+  - name: "losses"
+    class: "Losses"
+  - name: "success"
+    class: "InspectionGymSuccess"
+  - name: "DeltaV"
+    class: "DeltaV"
+  - name: "InspectedPoints"
+    class: "GymInspectedPoints"
+  - name: "PredictionAccuracy"
+    class: PredictionAccuracy
+  - name: "plan"
+    class: "VisualizePlan"
+  - name: "trajectory"
+    class: "VisualizeTrajectory"
+  - name: "reward_components"
+    class: "ComponentRewards"
+  - name: "PlanAccuracy"
+    class: "PlanAccuracy"
+    kwargs:
+      horizon: 16
