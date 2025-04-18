@@ -1164,10 +1164,12 @@ if __name__ == "__main__":
     # pickle_file_path = "/opt/project/logs/runs/dreamer_vfd/four-room-v0/ds_8_ss_8_bs_32_sl_32_te_5/seed_5/eval_data.pkl"
     # pickle_file_path = "/opt/project/logs/runs/dreamer_vfd/mo-halfcheetah-v4/ds_32_ss_32/eval_data.pkl"
     # pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/pretrained/du_256_ts_500k_te_8/eval_data.pkl'
-    pickle_file_path = "/home/john/AFRL/vfd/dreamer-vfd/logs/runs/dreamer_vfd/SingleAgentInspectionEnv-v0/baseline/eval_data.pkl"
+    # pickle_file_path = "/home/john/AFRL/vfd/dreamer-vfd/logs/runs/dreamer_vfd/SingleAgentInspectionEnv-v0/baseline/eval_data.pkl"
+    pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_inspection/baseline/eval_data.pkl"
     # TODO: move to Visualizer constructor
     data = load_pickle_file(pickle_file_path)
     # parse stored visualization data from dataframe
+    action_dims = 6
     eval_episode_index = 0
     timestep = 0
     # visualization_data = data["visualize"][eval_episode_index][timestep][0]
@@ -1216,8 +1218,8 @@ if __name__ == "__main__":
     visualizer = ThreeDOFInspectionVisualizer()
 
     # reshaping CEM visualization data
-    actions = actions.view(16, 1, 3)
-    img_actions = img_actions.view(16, 1, 3)
+    actions = actions.view(-1, 1, action_dims)
+    img_actions = img_actions.view(-1, 1, action_dims)
 
     visualizer.visualize(
         img_obs,

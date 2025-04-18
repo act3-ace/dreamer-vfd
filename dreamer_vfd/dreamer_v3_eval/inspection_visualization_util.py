@@ -10,8 +10,11 @@ from plotly.basedatatypes import BaseTraceType
 from plotly.subplots import make_subplots
 from scipy.spatial.transform import Rotation
 
-from safe_autonomy_simulation.inspection.inspection_points import InspectionPoints
-from safe_autonomy_simulation.spacecraft.point_model import CWHSpacecraft
+from safe_autonomy_simulation.sims.inspection.inspection_points import InspectionPointSet
+from safe_autonomy_simulation.sims.spacecraft.point_model import CWHSpacecraft
+
+# from safe_autonomy_simulation.inspection.inspection_points import InspectionPoints
+# from safe_autonomy_simulation.spacecraft.point_model import CWHSpacecraft
 
 import itertools
 
@@ -82,7 +85,7 @@ class PlotlyFigure(abc.ABC):
         img_values = self.data_dict['img_values']
         img_dones = None
 
-        self.episode_steps[0] = img_obs.shape[0]
+        self.episode_steps[0] = min(img_obs.shape[0], img_actions.shape[0])
 
         agent_data = {
             'positions': [],
@@ -160,7 +163,7 @@ class PlotlyFigure(abc.ABC):
             agent_data["actions"].append(actions)
             agent_data["rewards"].append(rewards_dict)
             agent_data["values"].append(values_dict)
-            
+
             num_points_inspected = img_obs[j, :, :][0, 6].item()
             agent_data["num_points_inspected"].append(num_points_inspected)
 
@@ -763,42 +766,47 @@ class ThreeDOFInspectionFigure(PlotlyFigure):
 
         dummy_chief = CWHSpacecraft(
             name='chief',
-            x=0.,
-            y=0.,
-            z=0.,
-            x_dot=0.,
-            y_dot=0.,
-            z_dot=0.
+            position=np.array([0.,0.,0.]),
+            velocity=np.array([0.,0.,0.]),
         )
         dummy_priority_vector = np.array([1.,0.,0.])
         points_map = {
-            "chief": InspectionPoints(parent_entity=dummy_chief, priority_vector=dummy_priority_vector, num_points=100, radius=1)
+            "chief": InspectionPointSet(name='chief', parent=dummy_chief, num_points=100, radius=1, priority_vector=dummy_priority_vector)
         }
         for entity, config in points_map.items():
             num_points = 100
             radius = 1
             points_algorithm = 'cmu'
 
-            if points_algorithm == "cmu":
-                sphere = InspectionPoints.points_on_sphere_cmu(InspectionPoints, num_points, radius)
-            elif points_algorithm == "fibonacci":
-                sphere = InspectionPoints.points_on_sphere_fibonacci(InspectionPoints, num_points, radius)
-            else:
-                raise ValueError(
-                    f"Unknown points algorithm for {entity}: {points_algorithm}"
-                )
-            sphere = np.asarray(sphere)
-            points = sphere.T
-            assert points.shape[0] == 3
-            shades = np.sum(sun * sphere, axis=1)
+            sphere = points_map['chief']._points
+            # sphere = InspectionPointSet._generate_points(num_points, points_algorithm=points_algorithm)
+            # if points_algorithm == "cmu":
+            #     sphere = InspectionPointSet.points_on_sphere_cmu(InspectionPointSet, num_points, radius)
+            # elif points_algorithm == "fibonacci":
+            #     sphere = InspectionPointSet.points_on_sphere_fibonacci(InspectionPointSet, num_points, radius)
+            # else:
+            #     raise ValueError(
+            #         f"Unknown points algorithm for {entity}: {points_algorithm}"
+            #     )
+
+            list_of_arrays = [sphere[i].position for i, point in sphere.items()]
+            points = np.vstack(list_of_arrays)
+
+
+            # sphere = np.asarray(list(sphere.values()))
+            points_t = points.T
+            # for i, point in enumerate(points):
+            #     points[i] = point.position
+            assert points_t.shape[0] == 3
+            shades = np.sum(sun * points, axis=1)
             shades[shades < 0] = 0
             shades = shades * 255 / np.max(shades)
             shades = np.tile(shades, (3,1))
             #colors = [shades for c in shades]
             traces.append(go.Scatter3d(
-                    x=points[0],
-                    y=points[1],
-                    z=points[2],
+                    x=points_t[0],
+                    y=points_t[1],
+                    z=points_t[2],
                     name='Key Points',
                     mode='markers',
                     marker=dict(color=colors, size=4),
@@ -918,7 +926,7 @@ class ThreeDOFInspectionFigure(PlotlyFigure):
                 # Check if value is an array and format appropriately
                 # if isinstance(value, np.ndarray) and value.size == 1:
                 value = value.item()  # Convert single-value array/tensor to scalar
-                
+
                 color = next(color_iter)
                 annotations.append(
                     dict(
@@ -991,7 +999,7 @@ class ThreeDOFInspectionFigure(PlotlyFigure):
         # Add annotations
         for i in range(len(actions) - 1):
             y_pos = 0.95  # Start at the top of the annotation panel
-            
+
             y_pos, action_annotations = self.get_annotation(actions[i], y_pos, color_iter, "ACTIONS")
             y_pos, reward_annotations = self.get_annotation(rewards[i], y_pos, color_iter, "REWARDS")
             y_pos, value_annotations = self.get_annotation(values[i], y_pos, color_iter, "VALUES")
