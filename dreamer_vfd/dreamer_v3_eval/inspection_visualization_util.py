@@ -111,8 +111,51 @@ class PlotlyFigure(abc.ABC):
         num_steps = self.data_dict['img_actions'].shape[0]
 
         for j in range(num_steps):
+
+            alt_obs = True
+            if alt_obs:
+                # rotate position
+                import numpy as np
+                from scipy.spatial.transform import Rotation as R
+
+                # Given vectors
+                v_original = np.array([1, 0, 0])
+                v_rotated = img_obs[j, :, 17:20].squeeze().cpu().numpy()  # Example: rotated ~57° around Z-axis
+
+                # Normalize vectors to be safe
+                v_original = v_original / np.linalg.norm(v_original)
+                v_rotated = v_rotated / np.linalg.norm(v_rotated)
+
+                # Compute rotation axis (cross product) and angle (from dot product)
+                axis = np.cross(v_original, v_rotated)
+                angle = np.arccos(np.clip(np.dot(v_original, v_rotated), -1.0, 1.0))
+
+                # Handle the case where vectors are nearly aligned (angle ~ 0)
+                if np.linalg.norm(axis) < 1e-8:
+                    rot = R.identity()
+                else:
+                    axis = axis / np.linalg.norm(axis)
+                    rot = R.from_rotvec(axis * angle)
+
+                # Recover rotation matrix
+                rotation_matrix = rot.as_matrix()
+
+                # Given values
+                A_position = np.array([0.0, 0.0, 0.0])
+                rotated_vector = img_obs[j, :, :3].squeeze().cpu().numpy()  # The result of orientation.inv().apply(A - B)
+
+                orientation = rot
+
+                # Compute B_position
+                position = A_position - orientation.apply(rotated_vector)
+
+            else:
+                position = img_obs[j, :, :3].squeeze().cpu().numpy()
+
+
+
             # Read position, velocity and quaternion data
-            position = img_obs[j, :, :3].squeeze().cpu().numpy()
+            # position = img_obs[j, :, :3].squeeze().cpu().numpy()
             agent_data['positions'].append(position)
             velocity = img_obs[j, :, 3:6].squeeze().cpu().numpy()
             agent_data['velocities'].append(velocity)

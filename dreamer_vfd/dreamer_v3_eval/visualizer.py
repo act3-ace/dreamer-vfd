@@ -1118,7 +1118,7 @@ class ThreeDOFInspectionVisualizer(Visualizer):
         animator = ThreeDOFInspectionFigure(data_dict=data, save_dir=self.save_dir)
         episode_count = 1
         fig = animator.make_multi_episode_figure(episode_count)
-        fig.show()
+        # fig.show()
         fig.write_html(file=self.save_dir / f'imagined-inspection-figure.html')
         animator.write_video(file_name='imagined-inspection')
 
@@ -1142,9 +1142,9 @@ class ThreeDOFInspectionVisualizer(Visualizer):
             animator = ThreeDOFInspectionFigure(data_dict=data, save_dir=self.save_dir)
             episode_count = 1
             fig = animator.make_multi_episode_figure(episode_count)
-            fig.show()
+            # fig.show()
             fig.write_html(file=self.save_dir / f'actual-inspection-figure.html')
-            animator.write_video(file_name='actual-inspection')
+            animator.write_video(file_name='actual-inspection-alt_obs-oob10x-2')
 
 
 def load_pickle_file(file_path):
@@ -1165,12 +1165,18 @@ if __name__ == "__main__":
     # pickle_file_path = "/opt/project/logs/runs/dreamer_vfd/mo-halfcheetah-v4/ds_32_ss_32/eval_data.pkl"
     # pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/pretrained/du_256_ts_500k_te_8/eval_data.pkl'
     # pickle_file_path = "/home/john/AFRL/vfd/dreamer-vfd/logs/runs/dreamer_vfd/SingleAgentInspectionEnv-v0/baseline/eval_data.pkl"
-    pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_inspection/baseline/eval_data.pkl"
+
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_inspection/baseline/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_inspection_oob10x/baseline/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_inspection_oob10x/cem/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_alt_obs/baseline/eval_data.pkl"
+    pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_alt_obs_10xoob/baseline/eval_data.pkl"
+
     # TODO: move to Visualizer constructor
     data = load_pickle_file(pickle_file_path)
     # parse stored visualization data from dataframe
     action_dims = 6
-    eval_episode_index = 0
+    eval_episode_index = 2
     timestep = 0
     # visualization_data = data["visualize"][eval_episode_index][timestep][0]
     visualization_data = data["plan"][eval_episode_index][timestep]
