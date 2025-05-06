@@ -1105,6 +1105,7 @@ class ThreeDOFInspectionVisualizer(Visualizer):
         actions=None,
         rewards=None,
         values=None,
+        episode_index=0,
         **kwargs,
     ):
 
@@ -1144,7 +1145,7 @@ class ThreeDOFInspectionVisualizer(Visualizer):
             fig = animator.make_multi_episode_figure(episode_count)
             # fig.show()
             fig.write_html(file=self.save_dir / f'actual-inspection-figure.html')
-            animator.write_video(file_name='actual-inspection-alt_obs-oob10x-2')
+            animator.write_video(file_name=f'actual-inspection-alt_obs-oob10x-{episode_index}')
 
 
 def load_pickle_file(file_path):
@@ -1170,13 +1171,13 @@ if __name__ == "__main__":
     # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_inspection_oob10x/baseline/eval_data.pkl"
     # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_inspection_oob10x/cem/eval_data.pkl"
     # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_alt_obs/baseline/eval_data.pkl"
-    pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_alt_obs_10xoob/baseline/eval_data.pkl"
+    pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_trials/baseline_6dof_alt_obs_norm_10x-oob-crash-points-success_0x-deltav/eval_data.pkl"
 
     # TODO: move to Visualizer constructor
     data = load_pickle_file(pickle_file_path)
     # parse stored visualization data from dataframe
     action_dims = 6
-    eval_episode_index = 2
+    eval_episode_index = 0
     timestep = 0
     # visualization_data = data["visualize"][eval_episode_index][timestep][0]
     visualization_data = data["plan"][eval_episode_index][timestep]
@@ -1236,4 +1237,5 @@ if __name__ == "__main__":
         actions=actions,
         rewards=rewards,
         values=values,
+        episode_index=eval_episode_index
     )
