@@ -1106,22 +1106,25 @@ class ThreeDOFInspectionVisualizer(Visualizer):
         rewards=None,
         values=None,
         episode_index=0,
+        alternative_obs=False,
+        normalized_obs=False,
         **kwargs,
     ):
 
-        data = {
-            "img_obs": imagined_observations,
-            "img_actions": imagined_actions,
-            "img_rewards": imagined_rewards,
-            "img_values": imagined_values,
-        }
+        # visualize imagination
+        # data = {
+        #     "img_obs": imagined_observations,
+        #     "img_actions": imagined_actions,
+        #     "img_rewards": imagined_rewards,
+        #     "img_values": imagined_values,
+        # }
 
-        animator = ThreeDOFInspectionFigure(data_dict=data, save_dir=self.save_dir)
-        episode_count = 1
-        fig = animator.make_multi_episode_figure(episode_count)
-        # fig.show()
-        fig.write_html(file=self.save_dir / f'imagined-inspection-figure.html')
-        animator.write_video(file_name='imagined-inspection')
+        # animator = ThreeDOFInspectionFigure(data_dict=data, save_dir=self.save_dir)
+        # episode_count = 1
+        # fig = animator.make_multi_episode_figure(episode_count)
+        # # fig.show()
+        # fig.write_html(file=self.save_dir / f'imagined-inspection-figure.html')
+        # animator.write_video(file_name='imagined-inspection')
 
         if (
             observations is not None
@@ -1140,7 +1143,7 @@ class ThreeDOFInspectionVisualizer(Visualizer):
                 # "values": values,
             }
 
-            animator = ThreeDOFInspectionFigure(data_dict=data, save_dir=self.save_dir)
+            animator = ThreeDOFInspectionFigure(data_dict=data, save_dir=self.save_dir, alternative_obs=alternative_obs, normalized_obs=normalized_obs)
             episode_count = 1
             fig = animator.make_multi_episode_figure(episode_count)
             # fig.show()
@@ -1177,8 +1180,11 @@ if __name__ == "__main__":
     data = load_pickle_file(pickle_file_path)
     # parse stored visualization data from dataframe
     action_dims = 6
-    eval_episode_index = 0
+    eval_episode_index = 3
     timestep = 0
+    alternative_obs = True
+    normalized_obs = True
+
     # visualization_data = data["visualize"][eval_episode_index][timestep][0]
     visualization_data = data["plan"][eval_episode_index][timestep]
     img_obs, img_actions, img_rewards, img_values = map(
@@ -1237,5 +1243,7 @@ if __name__ == "__main__":
         actions=actions,
         rewards=rewards,
         values=values,
-        episode_index=eval_episode_index
+        episode_index=eval_episode_index,
+        alternative_obs=alternative_obs,
+        normalized_obs=normalized_obs,
     )

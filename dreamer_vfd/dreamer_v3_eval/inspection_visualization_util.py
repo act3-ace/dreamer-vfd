@@ -32,6 +32,8 @@ class PlotlyFigure(abc.ABC):
         rta_enabled: bool = False,  # Couldn't get this to work in time for the deliverable -- need to debug
         plot_rta: bool = False, # Couldn't get this to work in time for the deliverable -- need to debug
         save_dir: Path = Path("/tmp/inspection/"),
+        alternative_obs: bool = False,
+        normalized_obs: bool = False,
         **kwargs
     ) -> None:
         self.rta_enabled = rta_enabled
@@ -47,6 +49,9 @@ class PlotlyFigure(abc.ABC):
         self.data_dict = data_dict
         self.platform_count = 1
         self.save_dir = save_dir
+
+        self.alt_obs = alternative_obs
+        self.norm_obs = normalized_obs
 
     @property
     def title_text(self) -> str:
@@ -112,15 +117,14 @@ class PlotlyFigure(abc.ABC):
 
         for j in range(num_steps):
 
-            alt_obs = True
-            if alt_obs:
+            if self.alt_obs:
                 # rotate position
                 import numpy as np
                 from scipy.spatial.transform import Rotation as R
 
                 # Given vectors
                 v_original = np.array([1, 0, 0])
-                v_rotated = img_obs[j, :, 17:20].squeeze().cpu().numpy()  # Example: rotated ~57° around Z-axis
+                v_rotated = img_obs[j, :, 17:20].squeeze().cpu().numpy()
 
                 # Normalize vectors to be safe
                 v_original = v_original / np.linalg.norm(v_original)
@@ -143,6 +147,8 @@ class PlotlyFigure(abc.ABC):
                 # Given values
                 A_position = np.array([0.0, 0.0, 0.0])
                 rotated_vector = img_obs[j, :, :3].squeeze().cpu().numpy()  # The result of orientation.inv().apply(A - B)
+                if self.norm_obs:
+                    rotated_vector *= 100.0
 
                 orientation = rot
 
@@ -151,7 +157,8 @@ class PlotlyFigure(abc.ABC):
 
             else:
                 position = img_obs[j, :, :3].squeeze().cpu().numpy()
-
+                if self.norm_obs:
+                    position *= 100.0
 
 
             # Read position, velocity and quaternion data
