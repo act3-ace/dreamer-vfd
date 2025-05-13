@@ -89,6 +89,9 @@ class PlotlyFigure(abc.ABC):
         img_rewards = self.data_dict['img_rewards']
         img_values = self.data_dict['img_values']
         img_dones = None
+        # Switch to model's output rewards + values
+        img_rewards = self.data_dict['model_rewards']
+        img_values = self.data_dict['model_values']
 
         self.episode_steps[0] = min(img_obs.shape[0], img_actions.shape[0])
 
@@ -202,10 +205,12 @@ class PlotlyFigure(abc.ABC):
             actions = thrust
             if isinstance(img_rewards, dict):
                 rewards_dict = {
-                    rew_comp: img_rewards[rew_comp][j, :, :] for rew_comp in img_rewards.keys()
+                    # rew_comp: img_rewards[rew_comp][j, :, :] for rew_comp in img_rewards.keys()
+                    rew_comp: img_rewards[rew_comp][j] for rew_comp in img_rewards.keys()
                 }
                 values_dict = {
-                    rew_comp: img_values[rew_comp][j, :, :] for rew_comp in img_values.keys()
+                    # rew_comp: img_values[rew_comp][j, :, :] for rew_comp in img_values.keys()
+                    rew_comp: img_values[rew_comp][j] for rew_comp in img_values.keys()
                 }
             else:
                 raise NotImplementedError

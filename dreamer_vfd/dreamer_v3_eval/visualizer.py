@@ -1101,6 +1101,10 @@ class ThreeDOFInspectionVisualizer(Visualizer):
         imagined_actions,
         imagined_rewards,
         imagined_values,
+        model_observations=None,
+        model_actions=None,
+        model_rewards=None,
+        model_values=None,
         observations=None,
         actions=None,
         rewards=None,
@@ -1137,6 +1141,12 @@ class ThreeDOFInspectionVisualizer(Visualizer):
                 "img_actions": actions,
                 "img_rewards": rewards,
                 "img_values": values,
+
+                "model_obs": model_obs,
+                "model_actions": model_actions,
+                "model_rewards": model_rewards,
+                "model_values": model_values,
+
                 # "obs": obs,                   # TODO: enable side-by-side comparison with actual trajectory
                 # "actions": actions,
                 # "rewards": rewards,
@@ -1194,6 +1204,33 @@ if __name__ == "__main__":
     trajectory_data = data["trajectory"][eval_episode_index][
         timestep : timestep + visualization_data["imagined_obs"].shape[0]
     ]
+    # get imagined values
+    model_obs = []
+    model_actions = []
+    model_rewards = {}
+    model_values = {}
+    for i, step_date in enumerate(trajectory_data):
+        model_data = data["plan"][eval_episode_index][timestep + i]
+        i_model_obs, i_model_actions, i_model_rewards, i_model_values = map(
+            model_data.get,
+            ("imagined_obs", "imagined_actions", "imagined_rewards", "imagined_values"),
+        )
+        model_obs.append(i_model_obs[0])
+        model_actions.append(i_model_actions[0])
+        for comp, tensor in i_model_rewards.items():
+            if comp in model_rewards:
+                model_rewards[comp].append(tensor[0])
+            else:
+                model_rewards[comp] = [tensor[0]]
+        # model_rewards.append(i_model_rewards[0])
+        # model_values.append(i_model_values[0])
+        for comp, tensor in i_model_values.items():
+            if comp in model_values:
+                model_values[comp].append(tensor[0])
+            else:
+                model_values[comp] = [tensor[0]]
+
+
     obs = None
     actions = None
     rewards = None
@@ -1239,6 +1276,10 @@ if __name__ == "__main__":
         img_actions,
         img_rewards,
         img_values,
+        model_observations=model_obs,
+        model_actions=model_actions,
+        model_rewards=model_rewards,
+        model_values=model_values,
         observations=obs,
         actions=actions,
         rewards=rewards,
