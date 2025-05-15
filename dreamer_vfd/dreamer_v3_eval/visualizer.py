@@ -1184,13 +1184,19 @@ if __name__ == "__main__":
     # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_inspection_oob10x/baseline/eval_data.pkl"
     # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_inspection_oob10x/cem/eval_data.pkl"
     # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_alt_obs/baseline/eval_data.pkl"
-    pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_trials/baseline_6dof_alt_obs_norm_10x-oob-crash-points-success_0x-deltav/eval_data.pkl"
+
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_trials/baseline_6dof_alt_obs_norm_10x-oob-crash-points-success_0x-deltav/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_trials/baseline_6dof_no-illum/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_trials/baseline_6dof_no-illum_alt-obs/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_trials/baseline_6dof_no-illum_alt-obs_10x-oob-crash/eval_data.pkl"
+    pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_trials/baseline_6dof_alt_obs_norm_10x-oob-crash-points-success-live_0x-deltav-facing/eval_data.pkl"
+
 
     # TODO: move to Visualizer constructor
     data = load_pickle_file(pickle_file_path)
     # parse stored visualization data from dataframe
     action_dims = 6
-    eval_episode_index = 3
+    eval_episode_index = 0
     timestep = 0
     alternative_obs = True
     normalized_obs = True

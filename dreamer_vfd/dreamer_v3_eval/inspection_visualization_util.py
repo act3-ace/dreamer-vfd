@@ -18,6 +18,9 @@ from safe_autonomy_simulation.sims.spacecraft.point_model import CWHSpacecraft
 
 import itertools
 
+import numpy as np
+from scipy.spatial.transform import Rotation as R
+
 PathLike = Union[str, Path]
 
 
@@ -122,8 +125,6 @@ class PlotlyFigure(abc.ABC):
 
             if self.alt_obs:
                 # rotate position
-                import numpy as np
-                from scipy.spatial.transform import Rotation as R
 
                 # Given vectors
                 v_original = np.array([1, 0, 0])
