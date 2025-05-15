@@ -6,6 +6,8 @@ Author: John McCarroll
 
 from safe_autonomy_sims.gym.inspection.inspection_v0 import InspectionEnv
 import safe_autonomy_sims.gym.inspection.reward as r
+import safe_autonomy_sims.gym.docking.reward as docking_r
+import safe_autonomy_sims.gym.docking.utils as docking_util
 from safe_autonomy_sims.gym.inspection.sixdof_inspection_v0 import WeightedSixDofInspectionEnv
 from safe_autonomy_sims.gym.inspection.utils import closest_fft_distance
 from safe_autonomy_sims.gym.inspection.weighted_inspection_v0 import WeightedInspectionEnv
@@ -66,6 +68,7 @@ class MOInspectionEnv(InspectionEnv):
 
 
 class MOWeightedSixDofInspectionEnv(WeightedSixDofInspectionEnv):
+
     def _get_reward(self):
         reward = []
 
@@ -101,6 +104,24 @@ class MOWeightedSixDofInspectionEnv(WeightedSixDofInspectionEnv):
         max_distance_reward = r.max_distance_reward(chief=self.chief, deputy=self.deputy, max_distance=self.max_distance)
         self.reward_components["max_distance"] = max_distance_reward
         reward.append(max_distance_reward)
+
+
+        # Velocity Constraint
+        vel_limit = docking_util.v_limit(self.sim_state, v_max=1, docking_radius=10)
+        velocity_constraint_reward = docking_r.velocity_constraint_reward(state=self.sim_state, v_limit=vel_limit)
+        self.reward_components["velocity_limit"] = velocity_constraint_reward
+        reward.append(velocity_constraint_reward)
+
+
+        # Chief Distance penalty
+        rel_dist = docking_util.rel_dist(state=self.sim_state)
+        pivot_dist = 100.0
+        if rel_dist > pivot_dist:
+            chief_distance_reward = docking_r.distance_pivot_reward(state=self.sim_state, prev_state=self.prev_state, pivot=pivot_dist)
+        else:
+            chief_distance_reward = 0.0
+        self.reward_components["distance_penalty"] = chief_distance_reward
+        reward.append(chief_distance_reward)
 
         return reward
 
