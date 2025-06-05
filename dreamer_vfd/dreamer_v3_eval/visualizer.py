@@ -1142,7 +1142,7 @@ class ThreeDOFInspectionVisualizer(Visualizer):
                 "img_rewards": rewards,
                 "img_values": values,
 
-                "model_obs": model_obs,
+                "model_obs": model_observations,
                 "model_actions": model_actions,
                 "model_rewards": model_rewards,
                 "model_values": model_values,
@@ -1215,106 +1215,175 @@ if __name__ == "__main__":
         # parse stored visualization data from dataframe
         action_dims = 6
         eval_episode_index = 1
-        for timestep in range(0, 500, 17):
-            try:
 
-                alternative_obs = True
-                normalized_obs = False
+        # FULL EPISODES
+        try:
 
-                # visualization_data = data["visualize"][eval_episode_index][timestep][0]
-                visualization_data = data["plan"][eval_episode_index][timestep]
-                img_obs, img_actions, img_rewards, img_values = map(
-                    visualization_data.get,
-                    ("imagined_obs", "imagined_actions", "imagined_rewards", "imagined_values"),
+            alternative_obs = True
+            normalized_obs = False
+
+            # full plan
+            trajectory_data = data["trajectory"][eval_episode_index]
+            obs = None
+            actions = None
+            rewards = None
+            values = None
+            for step_data in trajectory_data:
+                step_obs, step_actions, step_rewards, step_values = map(
+                    step_data.get, ("obs", "actions", "rewards", "values")
                 )
-                trajectory_data = data["trajectory"][eval_episode_index][
-                    timestep : timestep + visualization_data["imagined_obs"].shape[0]
-                ]
-                # get imagined values
-                model_obs = []
-                model_actions = []
-                model_rewards = {}
-                model_values = {}
-                for i, step_date in enumerate(trajectory_data):
-                    model_data = data["plan"][eval_episode_index][timestep + i]
-                    i_model_obs, i_model_actions, i_model_rewards, i_model_values = map(
-                        model_data.get,
-                        ("imagined_obs", "imagined_actions", "imagined_rewards", "imagined_values"),
-                    )
-                    model_obs.append(i_model_obs[0])
-                    model_actions.append(i_model_actions[0])
-                    for comp, tensor in i_model_rewards.items():
-                        if comp in model_rewards:
-                            model_rewards[comp].append(tensor[0])
-                        else:
-                            model_rewards[comp] = [tensor[0]]
-                    # model_rewards.append(i_model_rewards[0])
-                    # model_values.append(i_model_values[0])
-                    for comp, tensor in i_model_values.items():
-                        if comp in model_values:
-                            model_values[comp].append(tensor[0])
-                        else:
-                            model_values[comp] = [tensor[0]]
+                if obs is None:
+                    # first step in actual trajectory
+                    obs = step_obs
+                    actions = step_actions
+                    rewards = step_rewards
+                    values = step_values
+                else:
+                    # concatenate additional steps' data along first dim
+                    obs = torch.cat([obs, step_obs], dim=0)
+                    actions = torch.cat([actions, step_actions], dim=0)
+                    rewards = {
+                        key: torch.cat([rewards[key], step_rewards[key]], dim=0)
+                        for key in step_rewards.keys()
+                    }
+                    values = {
+                        key: torch.cat([values[key], step_values[key]], dim=0)
+                        for key in step_values.keys()
+                    }
+            visualizer = ThreeDOFInspectionVisualizer()
+
+            # reshaping CEM visualization data
+            actions = actions.view(-1, 1, action_dims)
+            # img_actions = img_actions.view(-1, 1, action_dims)
+
+            visualizer.visualize(
+                None,
+                None,
+                None,
+                None,
+                model_observations=obs,
+                model_actions=actions,
+                model_rewards=rewards,
+                model_values=values,
+                observations=obs,
+                actions=actions,
+                rewards=rewards,
+                values=values,
+                episode_index=eval_episode_index,
+                alternative_obs=alternative_obs,
+                normalized_obs=normalized_obs,
+                step=0,
+                trained_for=trained_for
+            )
+
+        except Exception as ex:
+            print(ex)
 
 
-                obs = None
-                actions = None
-                rewards = None
-                values = None
-                for step_data in trajectory_data:
-                    step_obs, step_actions, step_rewards, step_values = map(
-                        step_data.get, ("obs", "actions", "rewards", "values")
-                    )
-                    if obs is None:
-                        # first step in actual trajectory
-                        obs = step_obs
-                        actions = step_actions
-                        rewards = step_rewards
-                        values = step_values
-                    else:
-                        # concatenate additional steps' data along first dim
-                        obs = torch.cat([obs, step_obs], dim=0)
-                        actions = torch.cat([actions, step_actions], dim=0)
-                        rewards = {
-                            key: torch.cat([rewards[key], step_rewards[key]], dim=0)
-                            for key in step_rewards.keys()
-                        }
-                        values = {
-                            key: torch.cat([values[key], step_values[key]], dim=0)
-                            for key in step_values.keys()
-                        }
+        # # partial episodes
+        # for timestep in range(0, 500, 17):
+        #     try:
 
-                # obs, actions, rewards, values = map(visualization_data.get, ('obs', "actions", "rewards", "values"))
+        #         alternative_obs = True
+        #         normalized_obs = False
 
-                # Visualize one of the evaluation episodes
-                # visualizer = LunarLanderVisualizer()
-                # visualizer = FourRoomVisualizer()
-                # visualizer = HalfCheetahVisualizer()
-                # visualizer = SuperMarioVisualizer()
-                visualizer = ThreeDOFInspectionVisualizer()
+        #         # visualization_data = data["visualize"][eval_episode_index][timestep][0]
+        #         visualization_data = data["plan"][eval_episode_index][timestep]
+        #         img_obs, img_actions, img_rewards, img_values = map(
+        #             visualization_data.get,
+        #             ("imagined_obs", "imagined_actions", "imagined_rewards", "imagined_values"),
+        #         )
+        #         trajectory_data = data["trajectory"][eval_episode_index][
+        #             timestep : timestep + visualization_data["imagined_obs"].shape[0]
+        #         ]
+        #         # get imagined values
+        #         model_obs = []
+        #         model_actions = []
+        #         model_rewards = {}
+        #         model_values = {}
+        #         for i, step_date in enumerate(trajectory_data):
+        #             model_data = data["plan"][eval_episode_index][timestep + i]
+        #             i_model_obs, i_model_actions, i_model_rewards, i_model_values = map(
+        #                 model_data.get,
+        #                 ("imagined_obs", "imagined_actions", "imagined_rewards", "imagined_values"),
+        #             )
+        #             model_obs.append(i_model_obs[0])
+        #             model_actions.append(i_model_actions[0])
+        #             for comp, tensor in i_model_rewards.items():
+        #                 if comp in model_rewards:
+        #                     model_rewards[comp].append(tensor[0])
+        #                 else:
+        #                     model_rewards[comp] = [tensor[0]]
+        #             # model_rewards.append(i_model_rewards[0])
+        #             # model_values.append(i_model_values[0])
+        #             for comp, tensor in i_model_values.items():
+        #                 if comp in model_values:
+        #                     model_values[comp].append(tensor[0])
+        #                 else:
+        #                     model_values[comp] = [tensor[0]]
 
-                # reshaping CEM visualization data
-                actions = actions.view(-1, 1, action_dims)
-                img_actions = img_actions.view(-1, 1, action_dims)
 
-                visualizer.visualize(
-                    img_obs,
-                    img_actions,
-                    img_rewards,
-                    img_values,
-                    model_observations=model_obs,
-                    model_actions=model_actions,
-                    model_rewards=model_rewards,
-                    model_values=model_values,
-                    observations=obs,
-                    actions=actions,
-                    rewards=rewards,
-                    values=values,
-                    episode_index=eval_episode_index,
-                    alternative_obs=alternative_obs,
-                    normalized_obs=normalized_obs,
-                    step=timestep,
-                    trained_for=trained_for
-                )
-            except:
-                continue
+        #         obs = None
+        #         actions = None
+        #         rewards = None
+        #         values = None
+        #         for step_data in trajectory_data:
+        #             step_obs, step_actions, step_rewards, step_values = map(
+        #                 step_data.get, ("obs", "actions", "rewards", "values")
+        #             )
+        #             if obs is None:
+        #                 # first step in actual trajectory
+        #                 obs = step_obs
+        #                 actions = step_actions
+        #                 rewards = step_rewards
+        #                 values = step_values
+        #             else:
+        #                 # concatenate additional steps' data along first dim
+        #                 obs = torch.cat([obs, step_obs], dim=0)
+        #                 actions = torch.cat([actions, step_actions], dim=0)
+        #                 rewards = {
+        #                     key: torch.cat([rewards[key], step_rewards[key]], dim=0)
+        #                     for key in step_rewards.keys()
+        #                 }
+        #                 values = {
+        #                     key: torch.cat([values[key], step_values[key]], dim=0)
+        #                     for key in step_values.keys()
+        #                 }
+
+
+        #         # obs, actions, rewards, values = map(visualization_data.get, ('obs', "actions", "rewards", "values"))
+
+        #         # Visualize one of the evaluation episodes
+        #         # visualizer = LunarLanderVisualizer()
+        #         # visualizer = FourRoomVisualizer()
+        #         # visualizer = HalfCheetahVisualizer()
+        #         # visualizer = SuperMarioVisualizer()
+        #         visualizer = ThreeDOFInspectionVisualizer()
+
+        #         # reshaping CEM visualization data
+        #         actions = actions.view(-1, 1, action_dims)
+        #         img_actions = img_actions.view(-1, 1, action_dims)
+
+        #         visualizer.visualize(
+        #             img_obs,
+        #             img_actions,
+        #             img_rewards,
+        #             img_values,
+        #             model_observations=model_obs,
+        #             model_actions=model_actions,
+        #             model_rewards=model_rewards,
+        #             model_values=model_values,
+        #             observations=obs,
+        #             actions=actions,
+        #             rewards=rewards,
+        #             values=values,
+        #             episode_index=eval_episode_index,
+        #             alternative_obs=alternative_obs,
+        #             normalized_obs=normalized_obs,
+        #             step=timestep,
+        #             trained_for=trained_for
+        #         )
+
+
+        #     except:
+        #         continue
