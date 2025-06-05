@@ -106,16 +106,17 @@ class MOWeightedSixDofInspectionEnv(WeightedSixDofInspectionEnv):
         reward.append(max_distance_reward)
 
 
-        # Velocity Constraint
-        vel_limit = docking_util.v_limit(self.sim_state, v_max=1, docking_radius=10)
-        velocity_constraint_reward = docking_r.velocity_constraint_reward(state=self.sim_state, v_limit=vel_limit)
-        self.reward_components["velocity_limit"] = velocity_constraint_reward
-        reward.append(velocity_constraint_reward)
+        # # Velocity Constraint
+        # # vel_limit = docking_util.v_limit(self.sim_state, v_max=1, docking_radius=10)
+        # vel_limit = 1
+        # velocity_constraint_reward = docking_r.velocity_constraint_reward(state=self.sim_state, v_limit=vel_limit)
+        # self.reward_components["velocity_limit"] = velocity_constraint_reward
+        # reward.append(velocity_constraint_reward)
 
 
         # Chief Distance penalty
         rel_dist = docking_util.rel_dist(state=self.sim_state)
-        pivot_dist = 100.0
+        pivot_dist = 200.0
         if rel_dist > pivot_dist:
             chief_distance_reward = docking_r.distance_pivot_reward(state=self.sim_state, prev_state=self.prev_state, pivot=pivot_dist)
         else:

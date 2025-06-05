@@ -33,9 +33,9 @@ component_reward_config:
   max_distance_reward:
     index: 6
     scale: 1
-  velocity_limit_reward:
-    index: 7
-    scale: 1
+  # velocity_limit_reward:
+  #   index: 7
+  #   scale: 1
   distance_penalty_reward:
     index: 7
     scale: 1
