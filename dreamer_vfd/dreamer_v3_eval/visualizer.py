@@ -1208,76 +1208,81 @@ if __name__ == "__main__":
     data_paths = (pickle_file_path1, pickle_file_path2, pickle_file_path3, pickle_file_path4, pickle_file_path5, pickle_file_path6)
     trained_fors = (10, 20, 30, 40, 50, 200)
 
-    for pickle_file_path, trained_for in zip(data_paths,trained_fors):
+    # data_paths = (pickle_file_path2, pickle_file_path3, pickle_file_path4, pickle_file_path5, pickle_file_path6)
+    # trained_fors = (20, 30, 40, 50, 200)
 
-        # TODO: move to Visualizer constructor
-        data = load_pickle_file(pickle_file_path)
-        # parse stored visualization data from dataframe
-        action_dims = 6
-        eval_episode_index = 1
+    for eval_episode_index in range(0,10):
+        for pickle_file_path, trained_for in zip(data_paths,trained_fors):
 
-        # FULL EPISODES
-        try:
+            # TODO: move to Visualizer constructor
+            data = load_pickle_file(pickle_file_path)
+            # parse stored visualization data from dataframe
+            action_dims = 6
 
-            alternative_obs = True
-            normalized_obs = False
+            # eval_episode_index = 1
 
-            # full plan
-            trajectory_data = data["trajectory"][eval_episode_index]
-            obs = None
-            actions = None
-            rewards = None
-            values = None
-            for step_data in trajectory_data:
-                step_obs, step_actions, step_rewards, step_values = map(
-                    step_data.get, ("obs", "actions", "rewards", "values")
+            # FULL EPISODES
+            try:
+
+                alternative_obs = True
+                normalized_obs = False
+
+                # full plan
+                trajectory_data = data["trajectory"][eval_episode_index]
+                obs = None
+                actions = None
+                rewards = None
+                values = None
+                for step_data in trajectory_data:
+                    step_obs, step_actions, step_rewards, step_values = map(
+                        step_data.get, ("obs", "actions", "rewards", "values")
+                    )
+                    if obs is None:
+                        # first step in actual trajectory
+                        obs = step_obs
+                        actions = step_actions
+                        rewards = step_rewards
+                        values = step_values
+                    else:
+                        # concatenate additional steps' data along first dim
+                        obs = torch.cat([obs, step_obs], dim=0)
+                        actions = torch.cat([actions, step_actions], dim=0)
+                        rewards = {
+                            key: torch.cat([rewards[key], step_rewards[key]], dim=0)
+                            for key in step_rewards.keys()
+                        }
+                        values = {
+                            key: torch.cat([values[key], step_values[key]], dim=0)
+                            for key in step_values.keys()
+                        }
+                visualizer = ThreeDOFInspectionVisualizer()
+
+                # reshaping CEM visualization data
+                actions = actions.view(-1, 1, action_dims)
+                # img_actions = img_actions.view(-1, 1, action_dims)
+
+                visualizer.visualize(
+                    None,
+                    None,
+                    None,
+                    None,
+                    model_observations=obs,
+                    model_actions=actions,
+                    model_rewards=rewards,
+                    model_values=values,
+                    observations=obs,
+                    actions=actions,
+                    rewards=rewards,
+                    values=values,
+                    episode_index=eval_episode_index,
+                    alternative_obs=alternative_obs,
+                    normalized_obs=normalized_obs,
+                    step=0,
+                    trained_for=trained_for
                 )
-                if obs is None:
-                    # first step in actual trajectory
-                    obs = step_obs
-                    actions = step_actions
-                    rewards = step_rewards
-                    values = step_values
-                else:
-                    # concatenate additional steps' data along first dim
-                    obs = torch.cat([obs, step_obs], dim=0)
-                    actions = torch.cat([actions, step_actions], dim=0)
-                    rewards = {
-                        key: torch.cat([rewards[key], step_rewards[key]], dim=0)
-                        for key in step_rewards.keys()
-                    }
-                    values = {
-                        key: torch.cat([values[key], step_values[key]], dim=0)
-                        for key in step_values.keys()
-                    }
-            visualizer = ThreeDOFInspectionVisualizer()
 
-            # reshaping CEM visualization data
-            actions = actions.view(-1, 1, action_dims)
-            # img_actions = img_actions.view(-1, 1, action_dims)
-
-            visualizer.visualize(
-                None,
-                None,
-                None,
-                None,
-                model_observations=obs,
-                model_actions=actions,
-                model_rewards=rewards,
-                model_values=values,
-                observations=obs,
-                actions=actions,
-                rewards=rewards,
-                values=values,
-                episode_index=eval_episode_index,
-                alternative_obs=alternative_obs,
-                normalized_obs=normalized_obs,
-                step=0,
-                trained_for=trained_for
-            )
-
-        except Exception as ex:
-            print(ex)
+            except Exception as ex:
+                print(ex)
 
 
         # # partial episodes

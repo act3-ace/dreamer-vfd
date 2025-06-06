@@ -161,6 +161,7 @@ class PlotlyFigure(abc.ABC):
 
             else:
                 position = img_obs[j, :, :3].squeeze().cpu().numpy()
+                orientation = Rotation.from_euler([1,0,0]) # TODO: fix dummy placeholder
                 if self.norm_obs:
                     position *= 100.0
 
@@ -170,8 +171,9 @@ class PlotlyFigure(abc.ABC):
             agent_data['positions'].append(position)
             velocity = img_obs[j, :, 3:6].squeeze().cpu().numpy()
             agent_data['velocities'].append(velocity)
-            quaternion = np.array([0,0,0,1])
-            agent_data['quaternions'].append(quaternion)
+            # quaternion = np.array([0,0,0,1])
+            # agent_data['quaternions'].append(quaternion)
+            agent_data['quaternions'].append(orientation.as_quat())
 
             # Read sun angle data
             sun_angle = img_obs[j, :, 10].squeeze().cpu().numpy()
@@ -305,7 +307,7 @@ class PlotlyFigure(abc.ABC):
         orientation = rotation.apply(np.array([1, 0, 0]))
         line_velocity = np.stack((pos, pos + scale * vel))
         assert line_velocity.shape == (2, 3)
-        line_orient = np.stack((pos, pos + scale * orientation))
+        line_orient = np.stack((pos, pos + 200 * orientation))
         assert line_orient.shape == (2, 3)
 
         # Set multi-agent trajectory color palette
@@ -342,15 +344,16 @@ class PlotlyFigure(abc.ABC):
                 mode='lines',
                 line=dict(color='orange', width=3)
             ),
-            # Velocity
-            go.Scatter3d(
-                x=line_velocity[:, 0],
-                y=line_velocity[:, 1],
-                z=line_velocity[:, 2],
-                name=f'{platform_name}_Velocity',
-                mode='lines',
-                line=dict(color='limegreen', width=3)
-            )]
+            # # Velocity
+            # go.Scatter3d(
+            #     x=line_velocity[:, 0],
+            #     y=line_velocity[:, 1],
+            #     z=line_velocity[:, 2],
+            #     name=f'{platform_name}_Velocity',
+            #     mode='lines',
+            #     line=dict(color='limegreen', width=3)
+            # )
+            ]
 
         # Geometry
         if self.agent_geometry:
