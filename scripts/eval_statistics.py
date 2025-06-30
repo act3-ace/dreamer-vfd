@@ -73,19 +73,20 @@ def calculate_stats(df, df_name):
 
 
 # filename = "/data/petabyte/dreamer_vfd/mppi_tests/default/eval_data_final.pkl"
-# filename = "/data/petabyte/dreamer_vfd/mppi_tests/pi_resampling/eval_data_final.pkl"
-# filename = "/data/petabyte/dreamer_vfd/mppi_tests/h12/eval_data_final.pkl"
-# filename = "/data/petabyte/dreamer_vfd/mppi_tests/h12_pi_resampling/eval_data_final.pkl"
-filename = "/data/petabyte/dreamer_vfd/planning/cem_inspectionv0/eval_data_cem_final.pkl"
+# filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/10k_eval_data.pkl"
+# filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/20k_eval_data.pkl"
+# filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/30k_eval_data.pkl"
+# filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/40k_eval_data.pkl"
+# filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/200k_eval_data.pkl"
+filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/50k_eval_data.pkl"
 
-expr_name = "FastMPPI-tanh-resampling-h12"
+expr_name = "baseline_6dof_fr=0.5_h=0.2_pivot=200_50k"
 
 # Load the DataFrame from the pickle file
 df1 = pd.read_pickle(filename)
 
 # Parse PlanAccuracy columns
 df1 = separate_dict_columns(df1, "PlanAccuracy")
-df1 = separate_dict_columns(df1, "PlanAccuracyH3")
 
 # Collect statistics
 stats_df1 = calculate_stats(df1, expr_name)

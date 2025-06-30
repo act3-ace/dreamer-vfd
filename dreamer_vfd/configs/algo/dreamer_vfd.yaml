@@ -164,6 +164,7 @@ player:
 
   action_strategy:
     class_name: DefaultExplorationActionStrategy
+    config: None
 
   # action_strategy:
   #   class_name: NavieStochasticPlanning

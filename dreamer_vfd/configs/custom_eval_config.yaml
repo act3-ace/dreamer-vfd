@@ -10,15 +10,13 @@ fabric:
 
 experiment_path: ???
 
-action_strategy:
-  class_name: DefaultGreedyActionStrategy
-
 # action_strategy:
-#   class_name: GreedyImaginationActionStrategy
-#   config:
-#     recurrent_state_size: ${algo.world_model.recurrent_model.recurrent_state_size}
-#     stochastic_size: ${algo.world_model.stochastic_size}
-#     discrete_size: ${algo.world_model.discrete_size}
+#   class_name: DefaultGreedyActionStrategy
+
+action_strategy:
+  class_name: NaiveDeterministicPlanning
+  config:
+    visualize: True
 
 num_episodes: 100
 env_seed: 5
