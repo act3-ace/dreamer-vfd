@@ -1,0 +1,51 @@
+# @package _global_
+
+# specify here default training configuration
+defaults:
+  - custom_eval_config
+  - _self_
+
+num_episodes: 10
+# num_episodes: 1
+env_seed: 996
+all_checkpoints: True
+log_level: 1
+rerun: False
+name: cem_6dof_alt-obs_fr=1_mt=0.2_pivot=200_vc=10_illum
+checkpoint_path: none
+# ckpts_seed: 301
+# ckpts:
+#   - 600000
+#   - 590000
+#   - 580000
+experiment_path: /data/petabyte/dreamer_vfd/6dof_trials7/cem_6dof_alt-obs_fr=1_mt=0.2_pivot=200_vc=10_illum
+output_path: /data/petabyte/dreamer_vfd/6dof_trials7/cem_6dof_alt-obs_fr=1_mt=0.2_pivot=200_vc=10_illum/eval_data
+
+env:
+  capture_video: False
+
+episode_metrics:
+  - name: "DoneStatus"
+    class: "InspectionGymDoneStatus"
+  - name: "scalar reward"
+    class: "ScalarReward"
+  - name: "losses"
+    class: "Losses"
+  - name: "success"
+    class: "InspectionGymSuccess"
+  - name: "DeltaV"
+    class: "DeltaV"
+  - name: "InspectedPoints"
+    class: "GymInspectedPoints"
+  - name: "PredictionAccuracy"
+    class: PredictionAccuracy
+  - name: "plan"
+    class: "VisualizePlan"
+  - name: "trajectory"
+    class: "VisualizeTrajectory"
+  - name: "reward_components"
+    class: "ComponentRewards"
+  - name: "PlanAccuracy"
+    class: "PlanAccuracy"
+    kwargs:
+      horizon: 16

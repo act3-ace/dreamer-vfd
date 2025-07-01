@@ -64,6 +64,20 @@
             "justMyCode": false
         },
         {
+            "name": "DVFD SAS 6DOF Inspection",
+            "type": "python",
+            "python": "${command:python.interpreterPath}",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "module": "dreamer_vfd",
+            "args": [
+                "exp=dreamer_vfd_6dof_inspection_sas",
+                "algo=dreamer_vfd"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
             "name": "DVFD Inspection",
             "type": "python",
             "python": "${command:python.interpreterPath}",
