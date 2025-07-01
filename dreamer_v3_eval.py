@@ -195,7 +195,7 @@ if __name__ == "__main__":
             dataframe = pd.concat([checkpoint_dataframe], ignore_index=True)
             # step_dataframe = pd.concat(step_dataframes, ignore_index=True)
             # dataframe.to_pickle(output_path)
-            dataframe.to_pickle(output_path + '_' + str(ckpt[1]) + '.pkl')
+            dataframe.to_pickle(output_path + '_' + str(ckpts_seed) + '_' + str(ckpt[1]) + '.pkl')
             # step_dataframe.to_pickle(step_output_path)
 
     # Call high level evaluation function
