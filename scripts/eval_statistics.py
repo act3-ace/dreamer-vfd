@@ -72,27 +72,80 @@ def calculate_stats(df, df_name):
     return stats
 
 
-# filename = "/data/petabyte/dreamer_vfd/mppi_tests/default/eval_data_final.pkl"
-# filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/10k_eval_data.pkl"
-# filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/20k_eval_data.pkl"
-# filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/30k_eval_data.pkl"
-# filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/40k_eval_data.pkl"
-# filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/200k_eval_data.pkl"
-filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/50k_eval_data.pkl"
+# ### Single eval data file parse
 
-expr_name = "baseline_6dof_fr=0.5_h=0.2_pivot=200_50k"
+# # filename = "/data/petabyte/dreamer_vfd/mppi_tests/default/eval_data_final.pkl"
+# # filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/10k_eval_data.pkl"
+# # filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/20k_eval_data.pkl"
+# # filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/30k_eval_data.pkl"
+# # filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/40k_eval_data.pkl"
+# # filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/200k_eval_data.pkl"
+# filename = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/50k_eval_data.pkl"
 
-# Load the DataFrame from the pickle file
-df1 = pd.read_pickle(filename)
 
-# Parse PlanAccuracy columns
-df1 = separate_dict_columns(df1, "PlanAccuracy")
+# expr_name = "baseline_6dof_fr=0.5_h=0.2_pivot=200_50k"
 
-# Collect statistics
-stats_df1 = calculate_stats(df1, expr_name)
+# # Load the DataFrame from the pickle file
+# df1 = pd.read_pickle(filename)
 
-# Convert the stats into a DataFrame
-stats_df = pd.DataFrame(stats_df1)
+# # Parse PlanAccuracy columns
+# df1 = separate_dict_columns(df1, "PlanAccuracy")
 
-# Save the stats to a CSV file
-stats_df.to_csv(f'{expr_name}_stats.csv', index=False)
+# # Collect statistics
+# stats_df1 = calculate_stats(df1, expr_name)
+
+# # Convert the stats into a DataFrame
+# stats_df = pd.DataFrame(stats_df1)
+
+# # Save the stats to a CSV file
+# stats_df.to_csv(f'{expr_name}_stats.csv', index=False)
+
+
+
+### Multiple eval data files parse
+
+import os
+
+def find_files_with_suffix(directory_path, suffix):
+    matching_files = []
+    for filename in os.listdir(directory_path):
+        if filename.endswith(suffix):
+            full_path = os.path.join(directory_path, filename)
+            if os.path.isfile(full_path):
+                matching_files.append(full_path)
+    return matching_files
+
+
+exp_path = "/data/petabyte/dreamer_vfd/6dof_trials7/cem_alt-obs_h=0.2_fr=1_no-illum"
+suffixes = ["_" + str(x) + ".pkl" for x in range(10000, 610000, 10000)]
+
+for suffix in suffixes:
+    filenames = find_files_with_suffix(exp_path, suffix)
+
+    expr_name = "baseline_6dof_fr=0.5_h=0.2_pivot=200_50k"
+
+    dataframes = []
+
+
+    for filename in filenames:
+
+        ckpt_expr_name = f"{expr_name}__ckpt:{suffix}"
+
+        # Load the DataFrame from the pickle file
+        df1 = pd.read_pickle(filename)
+
+        # Parse PlanAccuracy columns
+        df1 = separate_dict_columns(df1, "PlanAccuracy")
+
+        dataframes.append(df1)
+
+    combined_df = pd.concat(dataframes, ignore_index=True)
+
+    # Collect statistics
+    stats_df1 = calculate_stats(combined_df, ckpt_expr_name)
+
+    # Convert the stats into a DataFrame
+    stats_df = pd.DataFrame(stats_df1)
+
+    # Save the stats to a CSV file
+    stats_df.to_csv(f'{ckpt_expr_name}_stats.csv', index=False)
