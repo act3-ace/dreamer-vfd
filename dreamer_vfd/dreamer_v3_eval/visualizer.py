@@ -1101,26 +1101,34 @@ class ThreeDOFInspectionVisualizer(Visualizer):
         imagined_actions,
         imagined_rewards,
         imagined_values,
+        model_observations=None,
+        model_actions=None,
+        model_rewards=None,
+        model_values=None,
         observations=None,
         actions=None,
         rewards=None,
         values=None,
+        episode_index=0,
+        alternative_obs=False,
+        normalized_obs=False,
         **kwargs,
     ):
 
-        data = {
-            "img_obs": imagined_observations,
-            "img_actions": imagined_actions,
-            "img_rewards": imagined_rewards,
-            "img_values": imagined_values,
-        }
+        # visualize imagination
+        # data = {
+        #     "img_obs": imagined_observations,
+        #     "img_actions": imagined_actions,
+        #     "img_rewards": imagined_rewards,
+        #     "img_values": imagined_values,
+        # }
 
-        animator = ThreeDOFInspectionFigure(data_dict=data, save_dir=self.save_dir)
-        episode_count = 1
-        fig = animator.make_multi_episode_figure(episode_count)
-        fig.show()
-        fig.write_html(file=self.save_dir / f'imagined-inspection-figure.html')
-        animator.write_video(file_name='imagined-inspection')
+        # animator = ThreeDOFInspectionFigure(data_dict=data, save_dir=self.save_dir)
+        # episode_count = 1
+        # fig = animator.make_multi_episode_figure(episode_count)
+        # # fig.show()
+        # fig.write_html(file=self.save_dir / f'imagined-inspection-figure.html')
+        # animator.write_video(file_name='imagined-inspection')
 
         if (
             observations is not None
@@ -1133,18 +1141,24 @@ class ThreeDOFInspectionVisualizer(Visualizer):
                 "img_actions": actions,
                 "img_rewards": rewards,
                 "img_values": values,
+
+                "model_obs": model_observations,
+                "model_actions": model_actions,
+                "model_rewards": model_rewards,
+                "model_values": model_values,
+
                 # "obs": obs,                   # TODO: enable side-by-side comparison with actual trajectory
                 # "actions": actions,
                 # "rewards": rewards,
                 # "values": values,
             }
 
-            animator = ThreeDOFInspectionFigure(data_dict=data, save_dir=self.save_dir)
+            animator = ThreeDOFInspectionFigure(data_dict=data, save_dir=self.save_dir, alternative_obs=alternative_obs, normalized_obs=normalized_obs)
             episode_count = 1
             fig = animator.make_multi_episode_figure(episode_count)
-            fig.show()
+            # fig.show()
             fig.write_html(file=self.save_dir / f'actual-inspection-figure.html')
-            animator.write_video(file_name='actual-inspection')
+            animator.write_video(file_name=f'actual-inspection-alt_obs-oob10x-{episode_index}-{kwargs["trained_for"]}k-{kwargs["step"]}')
 
 
 def load_pickle_file(file_path):
@@ -1164,68 +1178,217 @@ if __name__ == "__main__":
     # pickle_file_path = "/opt/project/logs/runs/dreamer_vfd/four-room-v0/ds_8_ss_8_bs_32_sl_32_te_5/seed_5/eval_data.pkl"
     # pickle_file_path = "/opt/project/logs/runs/dreamer_vfd/mo-halfcheetah-v4/ds_32_ss_32/eval_data.pkl"
     # pickle_file_path = '/opt/project/logs/runs/dreamer_vfd/mo-lunar-lander-continuous-v2/pretrained/du_256_ts_500k_te_8/eval_data.pkl'
-    pickle_file_path = "/home/john/AFRL/vfd/dreamer-vfd/logs/runs/dreamer_vfd/SingleAgentInspectionEnv-v0/baseline/eval_data.pkl"
-    # TODO: move to Visualizer constructor
-    data = load_pickle_file(pickle_file_path)
-    # parse stored visualization data from dataframe
-    eval_episode_index = 0
-    timestep = 0
-    # visualization_data = data["visualize"][eval_episode_index][timestep][0]
-    visualization_data = data["plan"][eval_episode_index][timestep]
-    img_obs, img_actions, img_rewards, img_values = map(
-        visualization_data.get,
-        ("imagined_obs", "imagined_actions", "imagined_rewards", "imagined_values"),
-    )
-    trajectory_data = data["trajectory"][eval_episode_index][
-        timestep : timestep + visualization_data["imagined_obs"].shape[0]
-    ]
-    obs = None
-    actions = None
-    rewards = None
-    values = None
-    for step_data in trajectory_data:
-        step_obs, step_actions, step_rewards, step_values = map(
-            step_data.get, ("obs", "actions", "rewards", "values")
-        )
-        if obs is None:
-            # first step in actual trajectory
-            obs = step_obs
-            actions = step_actions
-            rewards = step_rewards
-            values = step_values
-        else:
-            # concatenate additional steps' data along first dim
-            obs = torch.cat([obs, step_obs], dim=0)
-            actions = torch.cat([actions, step_actions], dim=0)
-            rewards = {
-                key: torch.cat([rewards[key], step_rewards[key]], dim=0)
-                for key in step_rewards.keys()
-            }
-            values = {
-                key: torch.cat([values[key], step_values[key]], dim=0)
-                for key in step_values.keys()
-            }
+    # pickle_file_path = "/home/john/AFRL/vfd/dreamer-vfd/logs/runs/dreamer_vfd/SingleAgentInspectionEnv-v0/baseline/eval_data.pkl"
 
-    # obs, actions, rewards, values = map(visualization_data.get, ('obs', "actions", "rewards", "values"))
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_inspection/baseline/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_inspection_oob10x/baseline/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_inspection_oob10x/cem/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_alt_obs/baseline/eval_data.pkl"
 
-    # Visualize one of the evaluation episodes
-    # visualizer = LunarLanderVisualizer()
-    # visualizer = FourRoomVisualizer()
-    # visualizer = HalfCheetahVisualizer()
-    # visualizer = SuperMarioVisualizer()
-    visualizer = ThreeDOFInspectionVisualizer()
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_trials/baseline_6dof_alt_obs_norm_10x-oob-crash-points-success_0x-deltav/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_trials/baseline_6dof_no-illum/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_trials/baseline_6dof_no-illum_alt-obs/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_trials/baseline_6dof_no-illum_alt-obs_10x-oob-crash/eval_data.pkl"
+    # pickle_file_path = "/data/petabyte/dreamer_vfd/6dof_trials/baseline_6dof_alt_obs_norm_10x-oob-crash-points-success-live_0x-deltav-facing/eval_data.pkl"
 
-    # reshaping CEM visualization data
-    actions = actions.view(16, 1, 3)
-    img_actions = img_actions.view(16, 1, 3)
 
-    visualizer.visualize(
-        img_obs,
-        img_actions,
-        img_rewards,
-        img_values,
-        observations=obs,
-        actions=actions,
-        rewards=rewards,
-        values=values,
-    )
+
+
+
+
+
+
+    pickle_file_path1 = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/10k_eval_data.pkl"
+    pickle_file_path2 = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/20k_eval_data.pkl"
+    pickle_file_path3 = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/30k_eval_data.pkl"
+    pickle_file_path4 = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/40k_eval_data.pkl"
+    pickle_file_path5 = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/50k_eval_data.pkl"
+    pickle_file_path6 = "/home/john/AFRL/vfd/github/dreamer-vfd/logs/runs/dreamer_vfd/MOWeightedSixDofInspection-v0/baseline_6dof_h=0.2_fr=0.5_no-illum_pivot=200/200k_eval_data.pkl"
+
+    data_paths = (pickle_file_path1, pickle_file_path2, pickle_file_path3, pickle_file_path4, pickle_file_path5, pickle_file_path6)
+    trained_fors = (10, 20, 30, 40, 50, 200)
+
+    # data_paths = (pickle_file_path2, pickle_file_path3, pickle_file_path4, pickle_file_path5, pickle_file_path6)
+    # trained_fors = (20, 30, 40, 50, 200)
+
+    for eval_episode_index in range(0,10):
+        for pickle_file_path, trained_for in zip(data_paths,trained_fors):
+
+            # TODO: move to Visualizer constructor
+            data = load_pickle_file(pickle_file_path)
+            # parse stored visualization data from dataframe
+            action_dims = 6
+
+            # eval_episode_index = 1
+
+            # FULL EPISODES
+            try:
+
+                alternative_obs = True
+                normalized_obs = False
+
+                # full plan
+                trajectory_data = data["trajectory"][eval_episode_index]
+                obs = None
+                actions = None
+                rewards = None
+                values = None
+                for step_data in trajectory_data:
+                    step_obs, step_actions, step_rewards, step_values = map(
+                        step_data.get, ("obs", "actions", "rewards", "values")
+                    )
+                    if obs is None:
+                        # first step in actual trajectory
+                        obs = step_obs
+                        actions = step_actions
+                        rewards = step_rewards
+                        values = step_values
+                    else:
+                        # concatenate additional steps' data along first dim
+                        obs = torch.cat([obs, step_obs], dim=0)
+                        actions = torch.cat([actions, step_actions], dim=0)
+                        rewards = {
+                            key: torch.cat([rewards[key], step_rewards[key]], dim=0)
+                            for key in step_rewards.keys()
+                        }
+                        values = {
+                            key: torch.cat([values[key], step_values[key]], dim=0)
+                            for key in step_values.keys()
+                        }
+                visualizer = ThreeDOFInspectionVisualizer()
+
+                # reshaping CEM visualization data
+                actions = actions.view(-1, 1, action_dims)
+                # img_actions = img_actions.view(-1, 1, action_dims)
+
+                visualizer.visualize(
+                    None,
+                    None,
+                    None,
+                    None,
+                    model_observations=obs,
+                    model_actions=actions,
+                    model_rewards=rewards,
+                    model_values=values,
+                    observations=obs,
+                    actions=actions,
+                    rewards=rewards,
+                    values=values,
+                    episode_index=eval_episode_index,
+                    alternative_obs=alternative_obs,
+                    normalized_obs=normalized_obs,
+                    step=0,
+                    trained_for=trained_for
+                )
+
+            except Exception as ex:
+                print(ex)
+
+
+        # # partial episodes
+        # for timestep in range(0, 500, 17):
+        #     try:
+
+        #         alternative_obs = True
+        #         normalized_obs = False
+
+        #         # visualization_data = data["visualize"][eval_episode_index][timestep][0]
+        #         visualization_data = data["plan"][eval_episode_index][timestep]
+        #         img_obs, img_actions, img_rewards, img_values = map(
+        #             visualization_data.get,
+        #             ("imagined_obs", "imagined_actions", "imagined_rewards", "imagined_values"),
+        #         )
+        #         trajectory_data = data["trajectory"][eval_episode_index][
+        #             timestep : timestep + visualization_data["imagined_obs"].shape[0]
+        #         ]
+        #         # get imagined values
+        #         model_obs = []
+        #         model_actions = []
+        #         model_rewards = {}
+        #         model_values = {}
+        #         for i, step_date in enumerate(trajectory_data):
+        #             model_data = data["plan"][eval_episode_index][timestep + i]
+        #             i_model_obs, i_model_actions, i_model_rewards, i_model_values = map(
+        #                 model_data.get,
+        #                 ("imagined_obs", "imagined_actions", "imagined_rewards", "imagined_values"),
+        #             )
+        #             model_obs.append(i_model_obs[0])
+        #             model_actions.append(i_model_actions[0])
+        #             for comp, tensor in i_model_rewards.items():
+        #                 if comp in model_rewards:
+        #                     model_rewards[comp].append(tensor[0])
+        #                 else:
+        #                     model_rewards[comp] = [tensor[0]]
+        #             # model_rewards.append(i_model_rewards[0])
+        #             # model_values.append(i_model_values[0])
+        #             for comp, tensor in i_model_values.items():
+        #                 if comp in model_values:
+        #                     model_values[comp].append(tensor[0])
+        #                 else:
+        #                     model_values[comp] = [tensor[0]]
+
+
+        #         obs = None
+        #         actions = None
+        #         rewards = None
+        #         values = None
+        #         for step_data in trajectory_data:
+        #             step_obs, step_actions, step_rewards, step_values = map(
+        #                 step_data.get, ("obs", "actions", "rewards", "values")
+        #             )
+        #             if obs is None:
+        #                 # first step in actual trajectory
+        #                 obs = step_obs
+        #                 actions = step_actions
+        #                 rewards = step_rewards
+        #                 values = step_values
+        #             else:
+        #                 # concatenate additional steps' data along first dim
+        #                 obs = torch.cat([obs, step_obs], dim=0)
+        #                 actions = torch.cat([actions, step_actions], dim=0)
+        #                 rewards = {
+        #                     key: torch.cat([rewards[key], step_rewards[key]], dim=0)
+        #                     for key in step_rewards.keys()
+        #                 }
+        #                 values = {
+        #                     key: torch.cat([values[key], step_values[key]], dim=0)
+        #                     for key in step_values.keys()
+        #                 }
+
+
+        #         # obs, actions, rewards, values = map(visualization_data.get, ('obs', "actions", "rewards", "values"))
+
+        #         # Visualize one of the evaluation episodes
+        #         # visualizer = LunarLanderVisualizer()
+        #         # visualizer = FourRoomVisualizer()
+        #         # visualizer = HalfCheetahVisualizer()
+        #         # visualizer = SuperMarioVisualizer()
+        #         visualizer = ThreeDOFInspectionVisualizer()
+
+        #         # reshaping CEM visualization data
+        #         actions = actions.view(-1, 1, action_dims)
+        #         img_actions = img_actions.view(-1, 1, action_dims)
+
+        #         visualizer.visualize(
+        #             img_obs,
+        #             img_actions,
+        #             img_rewards,
+        #             img_values,
+        #             model_observations=model_obs,
+        #             model_actions=model_actions,
+        #             model_rewards=model_rewards,
+        #             model_values=model_values,
+        #             observations=obs,
+        #             actions=actions,
+        #             rewards=rewards,
+        #             values=values,
+        #             episode_index=eval_episode_index,
+        #             alternative_obs=alternative_obs,
+        #             normalized_obs=normalized_obs,
+        #             step=timestep,
+        #             trained_for=trained_for
+        #         )
+
+
+        #     except:
+        #         continue
