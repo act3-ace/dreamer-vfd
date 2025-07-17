@@ -7,11 +7,13 @@ import matplotlib.pyplot as plt
 from scipy import stats
 from tqdm import tqdm
 
+
 def compute_interquartile_mean(data):
     """Compute the interquartile mean of a 1D numpy array."""
     q1, q3 = np.percentile(data, [25, 75])
     iq_data = data[(data >= q1) & (data <= q3)]
     return np.mean(iq_data)
+
 
 def compute_confidence_interval(data, confidence=0.95):
     """Compute the confidence interval of the mean of data."""
@@ -21,6 +23,7 @@ def compute_confidence_interval(data, confidence=0.95):
     sem = stats.sem(data)
     h = sem * stats.t.ppf((1 + confidence) / 2., len(data)-1)
     return mean - h, mean + h
+
 
 def process_experiment(experiment_dir):
     """
@@ -42,68 +45,62 @@ def process_experiment(experiment_dir):
         with open(file_path, 'rb') as f:
             df = pickle.load(f)
 
-        # Filter to numeric columns only
         numeric_df = df.select_dtypes(include=[np.number])
+        bool_df = df.select_dtypes(include=['bool'])
 
+        # Numeric metrics
         for metric in numeric_df.columns:
             if metric not in aggregated_data:
                 aggregated_data[metric] = {}
             if seed_number not in aggregated_data[metric]:
                 aggregated_data[metric][seed_number] = {}
-            # Each timestep holds data: list of values (from different trials)
             aggregated_data[metric][seed_number][timestep] = numeric_df[metric].values
 
+        # Boolean metrics
+        for metric in bool_df.columns:
+            bool_metric_name = f"{metric}__bool"  # add suffix so we can identify later
+            if bool_metric_name not in aggregated_data:
+                aggregated_data[bool_metric_name] = {}
+            if seed_number not in aggregated_data[bool_metric_name]:
+                aggregated_data[bool_metric_name][seed_number] = {}
+            aggregated_data[bool_metric_name][seed_number][timestep] = bool_df[metric].values
 
     return aggregated_data
 
+
 def plot_metric(metric_name, data_by_experiment, experiment_labels, save_dir):
     """
-    data_by_experiment: list of aggregated_data[metric_name] for each experiment
-    experiment_labels: labels for legend
+    Plot one line per experiment: IQM over timesteps.
+    Shade with 95% CI or percentiles.
     """
+    # --- Plot IQM + 95% CI ---
     plt.figure(figsize=(12, 6))
-
-    # Plot each experiment separately
     for exp_idx, seed_data in enumerate(data_by_experiment):
-        all_timesteps = sorted({t for seed in seed_data.values() for t in seed})
-        iqm_by_seed = {}
-        ci_bounds = {}
-        percentile_bounds = {}
+        # Find all timesteps across all seeds
+        all_timesteps = sorted({t for s in seed_data.values() for t in s})
+        iqms, lower_cis, upper_cis = [], [], []
 
-        for seed, timestep_data in seed_data.items():
-            iqms, lowers, uppers = [], [], []
-            p25s, p75s = [], []
-            for t in all_timesteps:
-                data_points = timestep_data.get(t, np.array([]))
-                if len(data_points) == 0:
-                    iqms.append(np.nan)
-                    lowers.append(np.nan)
-                    uppers.append(np.nan)
-                    p25s.append(np.nan)
-                    p75s.append(np.nan)
-                    continue
+        for t in all_timesteps:
+            # Gather data points across all seeds at timestep t
+            data_points = []
+            for timestep_data in seed_data.values():
+                if t in timestep_data:
+                    data_points.extend(timestep_data[t])
+            data_points = np.array(data_points)
+            if len(data_points) == 0:
+                iqms.append(np.nan)
+                lower_cis.append(np.nan)
+                upper_cis.append(np.nan)
+                continue
 
-                iqm = compute_interquartile_mean(data_points)
-                low_ci, high_ci = compute_confidence_interval(data_points)
-                p25, p75 = np.percentile(data_points, [25, 75])
+            iqm = compute_interquartile_mean(data_points)
+            low_ci, high_ci = compute_confidence_interval(data_points)
+            iqms.append(iqm)
+            lower_cis.append(low_ci)
+            upper_cis.append(high_ci)
 
-                iqms.append(iqm)
-                lowers.append(low_ci)
-                uppers.append(high_ci)
-                p25s.append(p25)
-                p75s.append(p75)
-
-            iqm_by_seed[seed] = iqms
-            ci_bounds[seed] = (lowers, uppers)
-            percentile_bounds[seed] = (p25s, p75s)
-
-        # Plot IQM with 95% CI for each seed
-        for seed in iqm_by_seed:
-            timesteps = all_timesteps
-            iqms = iqm_by_seed[seed]
-            lowers, uppers = ci_bounds[seed]
-            plt.fill_between(timesteps, lowers, uppers, color='lightblue', alpha=0.2)
-            plt.plot(timesteps, iqms, label=f"{experiment_labels[exp_idx]} - Seed {seed} (CI)")
+        plt.plot(all_timesteps, iqms, label=f"{experiment_labels[exp_idx]}")
+        plt.fill_between(all_timesteps, lower_cis, upper_cis, alpha=0.2)
 
     plt.title(f"{metric_name} - IQM with 95% CI")
     plt.xlabel("Timesteps")
@@ -113,47 +110,74 @@ def plot_metric(metric_name, data_by_experiment, experiment_labels, save_dir):
     plt.savefig(os.path.join(save_dir, f"{metric_name}_iqm_ci.png"))
     plt.close()
 
-    # Plot IQM with 25th-75th percentile bounds
+    # --- Plot IQM + percentiles ---
     plt.figure(figsize=(12, 6))
     for exp_idx, seed_data in enumerate(data_by_experiment):
-        all_timesteps = sorted({t for seed in seed_data.values() for t in seed})
-        iqm_by_seed = {}
-        percentile_bounds = {}
+        all_timesteps = sorted({t for s in seed_data.values() for t in s})
+        iqms, p25s, p75s = [], [], []
 
-        for seed, timestep_data in seed_data.items():
-            iqms, p25s, p75s = [], [], []
-            for t in all_timesteps:
-                data_points = timestep_data.get(t, np.array([]))
-                if len(data_points) == 0:
-                    iqms.append(np.nan)
-                    p25s.append(np.nan)
-                    p75s.append(np.nan)
-                    continue
+        for t in all_timesteps:
+            data_points = []
+            for timestep_data in seed_data.values():
+                if t in timestep_data:
+                    data_points.extend(timestep_data[t])
+            data_points = np.array(data_points)
+            if len(data_points) == 0:
+                iqms.append(np.nan)
+                p25s.append(np.nan)
+                p75s.append(np.nan)
+                continue
 
-                iqm = compute_interquartile_mean(data_points)
-                p25, p75 = np.percentile(data_points, [25, 75])
+            iqm = compute_interquartile_mean(data_points)
+            p25, p75 = np.percentile(data_points, [25, 75])
+            iqms.append(iqm)
+            p25s.append(p25)
+            p75s.append(p75)
 
-                iqms.append(iqm)
-                p25s.append(p25)
-                p75s.append(p75)
+        plt.plot(all_timesteps, iqms, label=f"{experiment_labels[exp_idx]}")
+        plt.fill_between(all_timesteps, p25s, p75s, alpha=0.2)
 
-            iqm_by_seed[seed] = iqms
-            percentile_bounds[seed] = (p25s, p75s)
-
-        for seed in iqm_by_seed:
-            timesteps = all_timesteps
-            iqms = iqm_by_seed[seed]
-            p25s, p75s = percentile_bounds[seed]
-            plt.fill_between(timesteps, p25s, p75s, color='lightgreen', alpha=0.2)
-            plt.plot(timesteps, iqms, label=f"{experiment_labels[exp_idx]} - Seed {seed} (Percentiles)")
-
-    plt.title(f"{metric_name} - IQM with 25th-75th Percentiles")
+    plt.title(f"{metric_name} - IQM with 25–75th Percentiles")
     plt.xlabel("Timesteps")
     plt.ylabel(metric_name)
     plt.legend()
     plt.tight_layout()
     plt.savefig(os.path.join(save_dir, f"{metric_name}_iqm_percentiles.png"))
     plt.close()
+
+
+def plot_boolean_metric(metric_name, data_by_experiment, experiment_labels, save_dir):
+    """
+    Plot one line per experiment: % of successful trials.
+    """
+    plt.figure(figsize=(12, 6))
+    for exp_idx, seed_data in enumerate(data_by_experiment):
+        all_timesteps = sorted({t for s in seed_data.values() for t in s})
+        percentages = []
+
+        for t in all_timesteps:
+            data_points = []
+            for timestep_data in seed_data.values():
+                if t in timestep_data:
+                    data_points.extend(timestep_data[t])
+            data_points = np.array(data_points)
+            if len(data_points) == 0:
+                percentages.append(np.nan)
+                continue
+
+            percentage_true = np.mean(data_points) * 100
+            percentages.append(percentage_true)
+
+        plt.plot(all_timesteps, percentages, label=f"{experiment_labels[exp_idx]}")
+
+    plt.title(f"{metric_name.replace('__bool','')} - % Successful Trials")
+    plt.xlabel("Timesteps")
+    plt.ylabel("Success Percentage (%)")
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(os.path.join(save_dir, f"{metric_name}_success_percentage.png"))
+    plt.close()
+
 
 def main(experiment_dirs):
     """
@@ -174,10 +198,16 @@ def main(experiment_dirs):
     for data in aggregated_by_experiment:
         all_metrics.update(data.keys())
 
-    # Plot each metric
     for metric in all_metrics:
         data_by_experiment = [exp_data.get(metric, {}) for exp_data in aggregated_by_experiment]
-        plot_metric(metric, data_by_experiment, experiment_labels, save_dir)
+
+        if metric.endswith('__bool'):
+            # Boolean metric: plot as success percentage
+            plot_boolean_metric(metric, data_by_experiment, experiment_labels, save_dir)
+        else:
+            # Numeric metric: plot IQM etc.
+            plot_metric(metric, data_by_experiment, experiment_labels, save_dir)
+
 
 if __name__ == "__main__":
     # Replace with your experiment folder paths
