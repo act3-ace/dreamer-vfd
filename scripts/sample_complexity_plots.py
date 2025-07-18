@@ -8,6 +8,14 @@ from scipy import stats
 from tqdm import tqdm
 
 
+# METRIC_SURNAMES = {
+#     "success": "Success",
+#     "scalar reward": "Scalar Reward",
+#     "InspectedPoints": "Inspected Points",
+#     "DeltaV" : "Delta V",
+# }
+
+
 def compute_interquartile_mean(data):
     """Compute the interquartile mean of a 1D numpy array."""
     q1, q3 = np.percentile(data, [25, 75])
@@ -102,7 +110,7 @@ def plot_metric(metric_name, data_by_experiment, experiment_labels, save_dir):
         plt.plot(all_timesteps, iqms, label=f"{experiment_labels[exp_idx]}")
         plt.fill_between(all_timesteps, lower_cis, upper_cis, alpha=0.2)
 
-    plt.title(f"{metric_name} - IQM with 95% CI")
+    plt.title(f"{metric_name} IQM")
     plt.xlabel("Timesteps")
     plt.ylabel(metric_name)
     plt.legend()
@@ -137,7 +145,7 @@ def plot_metric(metric_name, data_by_experiment, experiment_labels, save_dir):
         plt.plot(all_timesteps, iqms, label=f"{experiment_labels[exp_idx]}")
         plt.fill_between(all_timesteps, p25s, p75s, alpha=0.2)
 
-    plt.title(f"{metric_name} - IQM with 25–75th Percentiles")
+    plt.title(f"{metric_name} IQM")
     plt.xlabel("Timesteps")
     plt.ylabel(metric_name)
     plt.legend()
@@ -170,7 +178,8 @@ def plot_boolean_metric(metric_name, data_by_experiment, experiment_labels, save
 
         plt.plot(all_timesteps, percentages, label=f"{experiment_labels[exp_idx]}")
 
-    plt.title(f"{metric_name.replace('__bool','')} - % Successful Trials")
+    # plt.title(f"{metric_name.replace('__bool','')} - % Successful Trials")
+    plt.title(f"Successful Episodes")
     plt.xlabel("Timesteps")
     plt.ylabel("Success Percentage (%)")
     plt.legend()
