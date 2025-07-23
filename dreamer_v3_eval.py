@@ -33,9 +33,9 @@ if __name__ == "__main__":
 
     # TODO: get values from cmd line args
     config_path = "dreamer_vfd/configs"
-    config_name = "dreamer_vfd_eval_config"
     # config_name = "dreamer_vfd_eval_config"
     # config_name = "dreamer_vfd_inspection_eval_config"
+    config_name = "dreamer_vfd_6dof_inspection_eval_config"
 
     # get our dreamer_vfd dir where our configs dir is
     sheeprl_dir = pathlib.Path(sheeprl.__file__).parent.resolve()
@@ -104,6 +104,16 @@ if __name__ == "__main__":
             print(
                 "The 'all_checkpoints' flag is False, so only the last checkpoint will be run."
             )
+
+        # select certain seeds
+        ckpts_seed = cfg.get('ckpts_seed', None)
+        ckpts = cfg.get('ckpts', None)
+        if ckpts_seed and ckpts:
+            new_ckpts = []
+            for item in ckpt_data:
+                if item[0] == ckpts_seed and item[1] in ckpts:
+                    new_ckpts.append(item)
+            ckpt_data = new_ckpts
 
         for _, ckpt in enumerate(ckpt_data):
             # if we only want the last checkpoint, skip if it isn't last one
@@ -179,13 +189,14 @@ if __name__ == "__main__":
             task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
             command = task.__dict__["evaluate"]
             checkpoint_dataframe, step_dataframe = fabric.launch(command, ckpt_cfg, state)
-            dataframes.append(checkpoint_dataframe)
-            step_dataframes.append(step_dataframe)
+            # dataframes.append(checkpoint_dataframe)
+            # step_dataframes.append(step_dataframe)
 
-            dataframe = pd.concat(dataframes, ignore_index=True)
-            step_dataframe = pd.concat(step_dataframes, ignore_index=True)
-            dataframe.to_pickle(output_path)
-            step_dataframe.to_pickle(step_output_path)
+            dataframe = pd.concat([checkpoint_dataframe], ignore_index=True)
+            # step_dataframe = pd.concat(step_dataframes, ignore_index=True)
+            # dataframe.to_pickle(output_path)
+            dataframe.to_pickle(output_path + '_' + str(ckpts_seed) + '_' + str(ckpt[1]) + '.pkl')
+            # step_dataframe.to_pickle(step_output_path)
 
     # Call high level evaluation function
     evaluation()  # pylint: disable=E1120

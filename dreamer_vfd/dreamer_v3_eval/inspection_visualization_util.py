@@ -10,10 +10,16 @@ from plotly.basedatatypes import BaseTraceType
 from plotly.subplots import make_subplots
 from scipy.spatial.transform import Rotation
 
-from safe_autonomy_simulation.inspection.inspection_points import InspectionPoints
-from safe_autonomy_simulation.spacecraft.point_model import CWHSpacecraft
+from safe_autonomy_simulation.sims.inspection.inspection_points import InspectionPointSet
+from safe_autonomy_simulation.sims.spacecraft.point_model import CWHSpacecraft
+
+# from safe_autonomy_simulation.inspection.inspection_points import InspectionPoints
+# from safe_autonomy_simulation.spacecraft.point_model import CWHSpacecraft
 
 import itertools
+
+import numpy as np
+from scipy.spatial.transform import Rotation as R
 
 PathLike = Union[str, Path]
 
@@ -29,6 +35,8 @@ class PlotlyFigure(abc.ABC):
         rta_enabled: bool = False,  # Couldn't get this to work in time for the deliverable -- need to debug
         plot_rta: bool = False, # Couldn't get this to work in time for the deliverable -- need to debug
         save_dir: Path = Path("/tmp/inspection/"),
+        alternative_obs: bool = False,
+        normalized_obs: bool = False,
         **kwargs
     ) -> None:
         self.rta_enabled = rta_enabled
@@ -44,6 +52,9 @@ class PlotlyFigure(abc.ABC):
         self.data_dict = data_dict
         self.platform_count = 1
         self.save_dir = save_dir
+
+        self.alt_obs = alternative_obs
+        self.norm_obs = normalized_obs
 
     @property
     def title_text(self) -> str:
@@ -81,8 +92,11 @@ class PlotlyFigure(abc.ABC):
         img_rewards = self.data_dict['img_rewards']
         img_values = self.data_dict['img_values']
         img_dones = None
+        # Switch to model's output rewards + values
+        img_rewards = self.data_dict['model_rewards']
+        img_values = self.data_dict['model_values']
 
-        self.episode_steps[0] = img_obs.shape[0]
+        self.episode_steps[0] = min(img_obs.shape[0], img_actions.shape[0])
 
         agent_data = {
             'positions': [],
@@ -108,13 +122,58 @@ class PlotlyFigure(abc.ABC):
         num_steps = self.data_dict['img_actions'].shape[0]
 
         for j in range(num_steps):
+
+            if self.alt_obs:
+                # rotate position
+
+                # Given vectors
+                v_original = np.array([1, 0, 0])
+                v_rotated = img_obs[j, :, 17:20].squeeze().cpu().numpy()
+
+                # Normalize vectors to be safe
+                v_original = v_original / np.linalg.norm(v_original)
+                v_rotated = v_rotated / np.linalg.norm(v_rotated)
+
+                # Compute rotation axis (cross product) and angle (from dot product)
+                axis = np.cross(v_original, v_rotated)
+                angle = np.arccos(np.clip(np.dot(v_original, v_rotated), -1.0, 1.0))
+
+                # Handle the case where vectors are nearly aligned (angle ~ 0)
+                if np.linalg.norm(axis) < 1e-8:
+                    rot = R.identity()
+                else:
+                    axis = axis / np.linalg.norm(axis)
+                    rot = R.from_rotvec(axis * angle)
+
+                # Recover rotation matrix
+                rotation_matrix = rot.as_matrix()
+
+                # Given values
+                A_position = np.array([0.0, 0.0, 0.0])
+                rotated_vector = img_obs[j, :, :3].squeeze().cpu().numpy()  # The result of orientation.inv().apply(A - B)
+                if self.norm_obs:
+                    rotated_vector *= 100.0
+
+                orientation = rot
+
+                # Compute B_position
+                position = A_position - orientation.apply(rotated_vector)
+
+            else:
+                position = img_obs[j, :, :3].squeeze().cpu().numpy()
+                orientation = Rotation.from_euler([1,0,0]) # TODO: fix dummy placeholder
+                if self.norm_obs:
+                    position *= 100.0
+
+
             # Read position, velocity and quaternion data
-            position = img_obs[j, :, :3].squeeze().cpu().numpy()
+            # position = img_obs[j, :, :3].squeeze().cpu().numpy()
             agent_data['positions'].append(position)
             velocity = img_obs[j, :, 3:6].squeeze().cpu().numpy()
             agent_data['velocities'].append(velocity)
-            quaternion = np.array([0,0,0,1])
-            agent_data['quaternions'].append(quaternion)
+            # quaternion = np.array([0,0,0,1])
+            # agent_data['quaternions'].append(quaternion)
+            agent_data['quaternions'].append(orientation.as_quat())
 
             # Read sun angle data
             sun_angle = img_obs[j, :, 10].squeeze().cpu().numpy()
@@ -149,10 +208,12 @@ class PlotlyFigure(abc.ABC):
             actions = thrust
             if isinstance(img_rewards, dict):
                 rewards_dict = {
-                    rew_comp: img_rewards[rew_comp][j, :, :] for rew_comp in img_rewards.keys()
+                    # rew_comp: img_rewards[rew_comp][j, :, :] for rew_comp in img_rewards.keys()
+                    rew_comp: img_rewards[rew_comp][j] for rew_comp in img_rewards.keys()
                 }
                 values_dict = {
-                    rew_comp: img_values[rew_comp][j, :, :] for rew_comp in img_values.keys()
+                    # rew_comp: img_values[rew_comp][j, :, :] for rew_comp in img_values.keys()
+                    rew_comp: img_values[rew_comp][j] for rew_comp in img_values.keys()
                 }
             else:
                 raise NotImplementedError
@@ -160,7 +221,7 @@ class PlotlyFigure(abc.ABC):
             agent_data["actions"].append(actions)
             agent_data["rewards"].append(rewards_dict)
             agent_data["values"].append(values_dict)
-            
+
             num_points_inspected = img_obs[j, :, :][0, 6].item()
             agent_data["num_points_inspected"].append(num_points_inspected)
 
@@ -246,7 +307,7 @@ class PlotlyFigure(abc.ABC):
         orientation = rotation.apply(np.array([1, 0, 0]))
         line_velocity = np.stack((pos, pos + scale * vel))
         assert line_velocity.shape == (2, 3)
-        line_orient = np.stack((pos, pos + scale * orientation))
+        line_orient = np.stack((pos, pos + 200 * orientation))
         assert line_orient.shape == (2, 3)
 
         # Set multi-agent trajectory color palette
@@ -283,15 +344,16 @@ class PlotlyFigure(abc.ABC):
                 mode='lines',
                 line=dict(color='orange', width=3)
             ),
-            # Velocity
-            go.Scatter3d(
-                x=line_velocity[:, 0],
-                y=line_velocity[:, 1],
-                z=line_velocity[:, 2],
-                name=f'{platform_name}_Velocity',
-                mode='lines',
-                line=dict(color='limegreen', width=3)
-            )]
+            # # Velocity
+            # go.Scatter3d(
+            #     x=line_velocity[:, 0],
+            #     y=line_velocity[:, 1],
+            #     z=line_velocity[:, 2],
+            #     name=f'{platform_name}_Velocity',
+            #     mode='lines',
+            #     line=dict(color='limegreen', width=3)
+            # )
+            ]
 
         # Geometry
         if self.agent_geometry:
@@ -528,7 +590,7 @@ class PlotlyFigure(abc.ABC):
             ]
         )
 
-    def get_layout(self, **kwargs) -> go.Layout:
+    def get_layout(self, step_num=0, **kwargs) -> go.Layout:
         """Define the layout for the animation."""
         xm, xM = kwargs.pop('xm',
                             -self.MAX_DISTANCE), kwargs.pop('xM', self.MAX_DISTANCE)
@@ -537,6 +599,27 @@ class PlotlyFigure(abc.ABC):
         zm, zM = kwargs.pop('zm',
                             -self.MAX_DISTANCE), kwargs.pop('zM', self.MAX_DISTANCE)
         episode_idx = kwargs.pop('idx', self.episode_idx)
+
+        # Collect data
+        actions = self.episode_data[0][0]["actions"]
+        rewards = self.episode_data[0][0]["rewards"]
+        values = self.episode_data[0][0]["values"]
+        num_points_inspected = self.episode_data[0][0]["num_points_inspected"]
+
+        # Initialize position and color cycle
+        color_cycle = ['red', 'green', 'blue', 'orange', 'purple']
+        color_iter = itertools.cycle(color_cycle)
+
+        # Add annotations
+        # for i in range(len(actions)):
+        y_pos = 0.95  # Start at the top of the annotation panel
+
+        y_pos, action_annotations = self.get_annotation(actions[step_num], y_pos, color_iter, "ACTIONS")
+        y_pos, reward_annotations = self.get_annotation(rewards[step_num], y_pos, color_iter, "REWARDS")
+        y_pos, value_annotations = self.get_annotation(values[step_num], y_pos, color_iter, "VALUES")
+        y_pos, num_points_annotations = self.get_annotation(num_points_inspected[step_num], y_pos, color_iter, "INSPECTED POINTS")
+        annotations = num_points_annotations + action_annotations + reward_annotations + value_annotations
+
         return go.Layout(
             # 3D Scene Layout
             scene=go.layout.Scene(
@@ -547,6 +630,7 @@ class PlotlyFigure(abc.ABC):
             ),
             title_text=self.title_text,
             hovermode='closest',
+            annotations=annotations,
             # Buttons
             updatemenus=[
                 dict(
@@ -688,7 +772,8 @@ class PlotlyFigure(abc.ABC):
 
         writer = imageio.get_writer(output_file, fps=fps)
         for i, frame in enumerate(fig.frames):
-            frame_fig = go.Figure(frame.data, fig.layout)
+            # frame_fig = go.Figure(frame.data, fig.layout)
+            frame_fig = go.Figure(frame.data, frame.layout)
             img_data = frame_fig.to_image(format='png', width=1280, height=720)
             image = imageio.imread(img_data, format='PNG')
             writer.append_data(image)
@@ -763,47 +848,149 @@ class ThreeDOFInspectionFigure(PlotlyFigure):
 
         dummy_chief = CWHSpacecraft(
             name='chief',
-            x=0.,
-            y=0.,
-            z=0.,
-            x_dot=0.,
-            y_dot=0.,
-            z_dot=0.
+            position=np.array([0.,0.,0.]),
+            velocity=np.array([0.,0.,0.]),
         )
         dummy_priority_vector = np.array([1.,0.,0.])
         points_map = {
-            "chief": InspectionPoints(parent_entity=dummy_chief, priority_vector=dummy_priority_vector, num_points=100, radius=1)
+            "chief": InspectionPointSet(name='chief', parent=dummy_chief, num_points=100, radius=1, priority_vector=dummy_priority_vector)
         }
         for entity, config in points_map.items():
             num_points = 100
             radius = 1
             points_algorithm = 'cmu'
 
-            if points_algorithm == "cmu":
-                sphere = InspectionPoints.points_on_sphere_cmu(InspectionPoints, num_points, radius)
-            elif points_algorithm == "fibonacci":
-                sphere = InspectionPoints.points_on_sphere_fibonacci(InspectionPoints, num_points, radius)
-            else:
-                raise ValueError(
-                    f"Unknown points algorithm for {entity}: {points_algorithm}"
-                )
-            sphere = np.asarray(sphere)
-            points = sphere.T
-            assert points.shape[0] == 3
-            shades = np.sum(sun * sphere, axis=1)
+            sphere = points_map['chief']._points
+            # sphere = InspectionPointSet._generate_points(num_points, points_algorithm=points_algorithm)
+            # if points_algorithm == "cmu":
+            #     sphere = InspectionPointSet.points_on_sphere_cmu(InspectionPointSet, num_points, radius)
+            # elif points_algorithm == "fibonacci":
+            #     sphere = InspectionPointSet.points_on_sphere_fibonacci(InspectionPointSet, num_points, radius)
+            # else:
+            #     raise ValueError(
+            #         f"Unknown points algorithm for {entity}: {points_algorithm}"
+            #     )
+
+            list_of_arrays = [sphere[i].position for i, point in sphere.items()]
+            points = np.vstack(list_of_arrays)
+
+
+            # sphere = np.asarray(list(sphere.values()))
+            points_t = points.T
+            # for i, point in enumerate(points):
+            #     points[i] = point.position
+            assert points_t.shape[0] == 3
+            shades = np.sum(sun * points, axis=1)
             shades[shades < 0] = 0
             shades = shades * 255 / np.max(shades)
             shades = np.tile(shades, (3,1))
             #colors = [shades for c in shades]
             traces.append(go.Scatter3d(
-                    x=points[0],
-                    y=points[1],
-                    z=points[2],
+                    x=points_t[0],
+                    y=points_t[1],
+                    z=points_t[2],
                     name='Key Points',
                     mode='markers',
                     marker=dict(color=colors, size=4),
                 ))
         return traces
+
+    def get_layout(self, step_num=0, **kwargs) -> go.Layout:
+        """Define the layout for the animation."""
+        xm, xM = kwargs.pop('xm',
+                            -self.MAX_DISTANCE), kwargs.pop('xM', self.MAX_DISTANCE)
+        ym, yM = kwargs.pop('ym',
+                            -self.MAX_DISTANCE), kwargs.pop('yM', self.MAX_DISTANCE)
+        zm, zM = kwargs.pop('zm',
+                            -self.MAX_DISTANCE), kwargs.pop('zM', self.MAX_DISTANCE)
+        episode_idx = kwargs.pop('idx', self.episode_idx)
+
+        # Collect data
+        actions = self.episode_data[0][0]["actions"]
+        rewards = self.episode_data[0][0]["rewards"]
+        values = self.episode_data[0][0]["values"]
+        num_points_inspected = self.episode_data[0][0]["num_points_inspected"]
+
+        # Initialize position and color cycle
+        color_cycle = ['red', 'green', 'blue', 'orange', 'purple']
+        color_iter = itertools.cycle(color_cycle)
+
+        # Add annotations
+        # for i in range(len(actions)):
+        y_pos = 0.95  # Start at the top of the annotation panel
+
+        y_pos, action_annotations = self.get_annotation(actions[step_num-1], y_pos, color_iter, "ACTIONS")
+        y_pos, reward_annotations = self.get_annotation(rewards[step_num-1], y_pos, color_iter, "REWARDS")
+        y_pos, value_annotations = self.get_annotation(values[step_num-1], y_pos, color_iter, "VALUES")
+        y_pos, num_points_annotations = self.get_annotation(num_points_inspected[step_num-1], y_pos, color_iter, "INSPECTED POINTS")
+        annotations = num_points_annotations + action_annotations + reward_annotations + value_annotations
+
+        return go.Layout(
+            # 3D Scene Layout
+            scene=go.layout.Scene(
+                xaxis=dict(range=[xm, xM], autorange=False, zeroline=False),
+                yaxis=dict(range=[ym, yM], autorange=False, zeroline=False),
+                zaxis=dict(range=[zm, zM], autorange=False, zeroline=False),
+                aspectmode='cube'
+            ),
+            title_text=self.title_text,
+            hovermode='closest',
+            annotations=annotations,
+            # Buttons
+            updatemenus=[
+                dict(
+                    type='buttons',
+                    direction='left',
+                    pad=dict(b=10, t=50),
+                    x=0.1,
+                    y=0,
+                    xanchor='right',
+                    yanchor='top',
+                    showactive=False,
+                    buttons=[
+                        # Play and Pause buttons
+                        self.create_play_button('Play', 15),
+                        self.create_play_button('Slideshow', 2),
+                        dict(
+                            label='Pause',
+                            method='animate',
+                            args=[
+                                [None], {
+                                    'frame': {
+                                        'duration': 0,
+                                        # 'redraw': False
+                                        'redraw': True
+                                        },
+                                    'mode': 'immediate',
+                                    'transition': {
+                                        'duration': 0
+                                        }
+                                    }
+                                ]
+                            ),
+                        ]
+                    ),
+                # Episode Selection Dropdown Menu
+                go.layout.Updatemenu(
+                    active=self.episodes_to_plot.index(episode_idx),
+                    buttons=[
+                            dict(
+                                label = f'episode{button_idx}',
+                                method = 'animate',
+                                args=[[f'episode{button_idx}_step{self.episode_steps[button_idx]}'],
+                                        dict(
+                                            frame=dict(duration=50, redraw=True),
+                                            mode='immediate',
+                                            transition=dict(duration=0)
+                                            )
+                                      ]
+                                )
+                                for button_idx in self.episodes_to_plot
+                        ]
+                    )
+                ],
+            sliders=[self.create_slider(episode_idx)]
+        )
 
     def make_frames(self, episode_idx=0, **kwargs) -> List[go.Frame]:
         """Generate all frames for the animation."""
@@ -815,8 +1002,10 @@ class ThreeDOFInspectionFigure(PlotlyFigure):
                     *self.draw_chief(episode_idx, step_num),
                     *self.draw_sun_angle(episode_idx, step_num)
                 ],
-                layout=self.get_layout(idx=episode_idx),
-                **kwargs
+                layout=self.get_layout(idx=episode_idx, step_num=step_num),
+                # redraw=True,
+                **kwargs,
+                # {'name': f'episode{episode_idx}_step{step_num}', 'redraw': True}
             ) for step_num in range(1, self.episode_steps[episode_idx] + 1)
         ]
 
@@ -897,11 +1086,12 @@ class ThreeDOFInspectionFigure(PlotlyFigure):
     # Function to add annotations to each frame
     def get_annotation(self, data_list, y_pos, color_iter, label):
         annotations = []
+        x_pos = 0.9
 
         # Label
         annotations.append(
             dict(
-                x=0.90,
+                x=x_pos,
                 y=y_pos,
                 xref="paper",
                 yref="paper",
@@ -918,11 +1108,11 @@ class ThreeDOFInspectionFigure(PlotlyFigure):
                 # Check if value is an array and format appropriately
                 # if isinstance(value, np.ndarray) and value.size == 1:
                 value = value.item()  # Convert single-value array/tensor to scalar
-                
+
                 color = next(color_iter)
                 annotations.append(
                     dict(
-                        x=0.90,
+                        x=x_pos,
                         y=y_pos,
                         xref="paper",
                         yref="paper",
@@ -937,7 +1127,7 @@ class ThreeDOFInspectionFigure(PlotlyFigure):
             color = next(color_iter)
             annotations.append(
                 dict(
-                    x=0.90,
+                    x=x_pos,
                     y=y_pos,
                     xref="paper",
                     yref="paper",
@@ -952,7 +1142,7 @@ class ThreeDOFInspectionFigure(PlotlyFigure):
             color = next(color_iter)
             annotations.append(
                 dict(
-                    x=0.90,
+                    x=x_pos,
                     y=y_pos,
                     xref="paper",
                     yref="paper",
@@ -978,31 +1168,43 @@ class ThreeDOFInspectionFigure(PlotlyFigure):
 
         # Add VFD annotations
 
-        # Collect data
-        actions = self.episode_data[0][0]["actions"]
-        rewards = self.episode_data[0][0]["rewards"]
-        values = self.episode_data[0][0]["values"]
-        num_points_inspected = self.episode_data[0][0]["num_points_inspected"]
+        # # Collect data
+        # actions = self.episode_data[0][0]["actions"]
+        # rewards = self.episode_data[0][0]["rewards"]
+        # values = self.episode_data[0][0]["values"]
+        # num_points_inspected = self.episode_data[0][0]["num_points_inspected"]
 
-        # Initialize position and color cycle
-        color_cycle = ['red', 'green', 'blue', 'orange', 'purple']
-        color_iter = itertools.cycle(color_cycle)
+        # # Initialize position and color cycle
+        # color_cycle = ['red', 'green', 'blue', 'orange', 'purple']
+        # color_iter = itertools.cycle(color_cycle)
 
-        # Add annotations
-        for i in range(len(actions) - 1):
-            y_pos = 0.95  # Start at the top of the annotation panel
-            
-            y_pos, action_annotations = self.get_annotation(actions[i], y_pos, color_iter, "ACTIONS")
-            y_pos, reward_annotations = self.get_annotation(rewards[i], y_pos, color_iter, "REWARDS")
-            y_pos, value_annotations = self.get_annotation(values[i], y_pos, color_iter, "VALUES")
-            y_pos, num_points_annotations = self.get_annotation(num_points_inspected[i], y_pos, color_iter, "INSPECTED POINTS")
-            annotations = num_points_annotations + action_annotations + reward_annotations + value_annotations
-            frames[i]["layout"]["annotations"] = annotations
+        # # Add annotations
+        # for i in range(len(actions)):
+        #     y_pos = 0.95  # Start at the top of the annotation panel
+
+        #     y_pos, action_annotations = self.get_annotation(actions[i], y_pos, color_iter, "ACTIONS")
+        #     y_pos, reward_annotations = self.get_annotation(rewards[i], y_pos, color_iter, "REWARDS")
+        #     y_pos, value_annotations = self.get_annotation(values[i], y_pos, color_iter, "VALUES")
+        #     y_pos, num_points_annotations = self.get_annotation(num_points_inspected[i], y_pos, color_iter, "INSPECTED POINTS")
+        #     annotations = num_points_annotations + action_annotations + reward_annotations + value_annotations
+        #     frames[i]["layout"]["annotations"] = annotations
+
+        #     # Log VFD
+        #     with open("vfd.txt", "a") as file:
+        #         file.write(f"Step: {i}\n")
+        #         file.write(f"Actions: {actions[i]}\n")
+        #         for k,v in rewards[i].items():
+        #             file.write(f"{k} Reward: {v}\n")
+        #         for k,v in values[i].items():
+        #             file.write(f"{k} Value: {v}\n")
+        #         file.write(f"Inspected Points: {num_points_inspected[i]}\n")
+        #         file.write(f"\n\n")
+
 
         initial_frame = self.episode_steps[0] - 1
         fig = go.Figure(
             data=frames[initial_frame].data,
-            layout=frames[initial_frame].layout,
+            layout=frames[0].layout,
             frames=frames
         )
         self.multi_episode_figure = fig
