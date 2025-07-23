@@ -1,0 +1,37 @@
+defaults:
+  - default_scalar_mo_gym
+  - _self_
+
+# Override from default config
+id: MODocking-v0
+# capture_video: False
+
+# Wrapper to be instantiated
+wrapper:
+  # _target_: dreamer_vfd.envs.mo_gym.MOGymWrapper
+  _target_: dreamer_vfd.envs.mo_gym.ScalarMOGymWrapper
+  id: ${env.id}
+  # reward_config: ${env.component_reward_config}
+
+component_reward_config:
+  distance_pivot_reward:
+    index: 0
+    scale: 1
+  delta_v_reward:
+    index: 1
+    scale: 1
+  velocity_constraint_reward:
+    index: 2
+    scale: 1
+  docking_success_reward:
+    index: 3
+    scale: 1
+  timeout_reward:
+    index: 4
+    scale: 1
+  crash_reward:
+    index: 5
+    scale: 1
+  out_of_bounds_reward:
+    index: 6
+    scale: 1
