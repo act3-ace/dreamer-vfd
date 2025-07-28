@@ -32,6 +32,9 @@ from dreamer_vfd.dreamer_v3_eval.metrics import (
     GymInspectedPoints,
     InspectionGymSuccess,
     InspectionGymDoneStatus,
+    DV3ComponentRewards,
+    DV3Losses,
+    DV3PredictionAccuracy
 )
 from dreamer_vfd.dreamer_v3_eval.step_metrics import (
     StepMetric,

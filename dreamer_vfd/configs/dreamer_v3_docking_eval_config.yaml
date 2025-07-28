@@ -1,0 +1,59 @@
+# @package _global_
+
+# specify here default training configuration
+defaults:
+  - custom_eval_config
+  - _self_
+
+num_episodes: 10
+# num_episodes: 1
+env_seed: 627
+all_checkpoints: True
+log_level: 1
+rerun: False
+name: docking_dv3
+checkpoint_path: none
+experiment_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/eval/docking/docking_dv3
+output_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/eval/docking/docking_dv3/eval_data_test.pkl
+ckpts_seed: 12
+reverse_ckpts: False
+ckpts:
+  - 10000
+  - 50000
+  - 100000
+  - 150000
+  - 200000
+  - 250000
+  - 300000
+  - 350000
+  - 400000
+  - 450000
+  - 500000
+
+
+env:
+  capture_video: False
+
+episode_metrics:
+  - name: "Done Status"
+    class: "InspectionGymDoneStatus"
+  - name: "Scalar Reward"
+    class: "ScalarReward"
+  - name: "Losses"
+    class: "DV3Losses"
+  - name: "Success"
+    class: "InspectionGymSuccess"
+  - name: "DeltaV"
+    class: "DeltaV"
+  - name: "Prediction Accuracy"
+    class: DV3PredictionAccuracy
+  # - name: "Plan"
+  #   class: "VisualizePlan"
+  # - name: "Trajectory"
+  #   class: "VisualizeTrajectory"
+  - name: "Component Rewards"
+    class: "DV3ComponentRewards"
+  # - name: "Plan Accuracy"
+  #   class: "PlanAccuracy"
+  #   kwargs:
+  #     horizon: 16

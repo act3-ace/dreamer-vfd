@@ -8,7 +8,7 @@ defaults:
 # Experiment
 exp_name: "docking_dv3"
 run_name: ${exp_name}/seed_${seed}
-seed: 212
+seed: 47
 per_rank_batch_size: 16
 per_rank_sequence_length: 64
 total_steps: 500000
