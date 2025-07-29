@@ -35,7 +35,7 @@ if __name__ == "__main__":
     config_path = "dreamer_vfd/configs"
     # config_name = "dreamer_vfd_eval_config"
     # config_name = "dreamer_vfd_inspection_eval_config"
-    config_name = "dreamer_vfd_6dof_inspection_eval_config"
+    config_name = "dreamer_v3_docking_eval_config"
 
     # get our dreamer_vfd dir where our configs dir is
     sheeprl_dir = pathlib.Path(sheeprl.__file__).parent.resolve()
@@ -113,7 +113,13 @@ if __name__ == "__main__":
             for item in ckpt_data:
                 if item[0] == ckpts_seed and item[1] in ckpts:
                     new_ckpts.append(item)
-            ckpt_data = new_ckpts
+            # ckpt_data = new_ckpts
+            reverse = cfg.get('reverse_ckpts', False)
+            if reverse:
+                ckpt_data = list(reversed(new_ckpts))
+            else:
+                ckpt_data = new_ckpts
+
 
         for _, ckpt in enumerate(ckpt_data):
             # if we only want the last checkpoint, skip if it isn't last one
