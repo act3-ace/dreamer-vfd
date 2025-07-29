@@ -5,7 +5,7 @@ defaults:
   - custom_eval_config
   - _self_
 
-num_episodes: 10
+num_episodes: 100
 # num_episodes: 1
 env_seed: 627
 all_checkpoints: True
@@ -14,20 +14,10 @@ rerun: False
 name: docking_dv3
 checkpoint_path: none
 experiment_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/eval/docking/docking_dv3
-output_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/eval/docking/docking_dv3/eval_data_test.pkl
-ckpts_seed: 12
+output_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_dv3/eval_data
+ckpts_seed: 47
 reverse_ckpts: False
 ckpts:
-  - 10000
-  - 50000
-  - 100000
-  - 150000
-  - 200000
-  - 250000
-  - 300000
-  - 350000
-  - 400000
-  - 450000
   - 500000
 
 
