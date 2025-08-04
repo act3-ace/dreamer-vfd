@@ -166,9 +166,9 @@ class DefaultExplorationActionStrategy(BaseActionStrategy):
                 )
             player.actions = torch.cat(expl_actions, -1)
 
-        # for 6dof
-        expl_actions[0][0,0,3:6] = expl_actions[0][0,0,3:6] * 0.001
-        player.actions = torch.cat(expl_actions, -1)
+        # # for 6dof
+        # expl_actions[0][0,0,3:6] = expl_actions[0][0,0,3:6] * 0.001
+        # player.actions = torch.cat(expl_actions, -1)
 
         return tuple(expl_actions)
 
@@ -614,9 +614,9 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
             is_training,
             mask,
         )
-        # for 6dof
-        actions[0][0,0,3:6] = actions[0][0,0,3:6] * 0.001
-        player.actions = torch.cat(actions, -1)
+        # # for 6dof
+        # actions[0][0,0,3:6] = actions[0][0,0,3:6] * 0.001
+        # player.actions = torch.cat(actions, -1)
 
         # Naive plan
         # Store visualization data from a single imagined trajectory using actions returned from actor
@@ -654,7 +654,7 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
                 imagined_latent_state = torch.cat((viz_imagined_prior, viz_recurrent_state), -1).detach()
                 if i > 0:
                     imagined_action, _ = player.actor(imagined_latent_state, is_training=False, mask=mask)
-                    imagined_action[0][0,0,3:6] = imagined_action[0][0,0,3:6] * 0.001
+                    # imagined_action[0][0,0,3:6] = imagined_action[0][0,0,3:6] * 0.001
                     imagined_action = imagined_action[0]
                 else:
                     imagined_action = player.actions
@@ -793,8 +793,8 @@ class CEM(BaseActionStrategy):
             else:
                 bounded_candidate_action_sequences = torch.clamp(candidate_action_sequences, min=action_space_lower_bound, max=action_space_upper_bound)
 
-            # for 6dof
-            bounded_candidate_action_sequences[:,:,3:6] = bounded_candidate_action_sequences[:,:,3:6] *0.001
+            # # for 6dof
+            # bounded_candidate_action_sequences[:,:,3:6] = bounded_candidate_action_sequences[:,:,3:6] *0.001
 
             # Evaluate sequences with model
             with torch.no_grad():
