@@ -50,3 +50,6 @@ component_reward_config:
   crash_reward:
     index: 3
     scale: 1
+  max_dist_reward:
+    index: 4
+    scale: 1
