@@ -64,6 +64,16 @@ class MOInspectionEnv(InspectionEnv):
         self.reward_components["crash"] = crash_reward
         reward.append(crash_reward)
 
+        # adding OOB
+        scale = 1.0
+        max_dist = scale * r.max_distance_reward(
+            chief=self.chief,
+            deputy=self.deputy,
+            max_distance=800,
+        )
+        self.reward_components["max_dist"] = max_dist
+        reward.append(max_dist)
+
         return reward
 
 

@@ -856,7 +856,8 @@ class CEM(BaseActionStrategy):
                     start_index = env_index * self.num_trajectories
                     end_index = (env_index+1) * self.num_trajectories
                     values, indices = torch.topk(sum_tensor[start_index:end_index].squeeze(), self.k)
-                    top_action_sequences = torch.index_select(bounded_candidate_action_sequences, 1, indices)
+                    # top_action_sequences = torch.index_select(bounded_candidate_action_sequences, 1, indices)
+                    top_action_sequences = torch.index_select(candidate_action_sequences, 1, indices)
                     # refit gaussians (belief) based on top k sequences mean + stds
                     means[env_index] = torch.mean(top_action_sequences, dim=1)
                     # Calculate covariance matrices using torch.cov (which does not support batch processing)
@@ -866,11 +867,11 @@ class CEM(BaseActionStrategy):
                     centered_data = top_action_sequences - means[env_index].view(self.plan_horizon, -1, action_dims)
                     covariance_matricies[env_index] = torch.matmul(centered_data.transpose(1, 2), centered_data) / (self.k - 1)
 
-        # # Bound actions
-        # if self.use_tanh:
-        #     actions = torch.tanh(means)
-        # else:
-        #     actions = torch.clamp(means, min=action_space_lower_bound, max=action_space_upper_bound)
+        # Bound actions
+        if self.use_tanh:
+            actions = torch.tanh(means)
+        else:
+            actions = torch.clamp(means, min=action_space_lower_bound, max=action_space_upper_bound)
 
         # take mean of first action belief and return it as the selected action*
         curr_actions = actions[:,0].unsqueeze(dim=0)   # adding dimensions for batch
