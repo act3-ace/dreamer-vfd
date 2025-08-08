@@ -616,7 +616,7 @@ class NaiveDeterministicPlanning(BaseActionStrategy):
         )
         # # for 6dof
         # actions[0][0,0,3:6] = actions[0][0,0,3:6] * 0.001
-        # player.actions = torch.cat(actions, -1)
+        player.actions = torch.cat(actions, -1)
 
         # Naive plan
         # Store visualization data from a single imagined trajectory using actions returned from actor
