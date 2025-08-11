@@ -196,6 +196,7 @@ if __name__ == "__main__":
             # REWARD SCALE EXPERIMENT
             # Load and loop through reward scale configurations
             import csv
+            import copy
 
             reward_config_path = "/opt/project/dreamer_vfd/configs/reward/inspection_oob_negatives.csv"
             # Open and read the CSV
@@ -206,27 +207,28 @@ if __name__ == "__main__":
                 row_num = 0
                 for row in reader:
                     row_num += 1
+                    ckpt_cfg_copy = copy.deepcopy(ckpt_cfg)
 
                     # INSPECTION OOB
-                    ckpt_cfg['env']['component_reward_config']['points_reward']['scale'] = row['inspection']
-                    ckpt_cfg['env']['component_reward_config']['deltav_reward']['scale'] = row['fuel']
-                    ckpt_cfg['env']['component_reward_config']['success_reward']['scale'] = row['success']
-                    ckpt_cfg['env']['component_reward_config']['crash_reward']['scale'] = row['crash']
-                    ckpt_cfg['env']['component_reward_config']['max_dist_reward']['scale'] = row['max_dist']
+                    ckpt_cfg_copy['env']['component_reward_config']['points_reward']['scale'] = row['inspection']
+                    ckpt_cfg_copy['env']['component_reward_config']['deltav_reward']['scale'] = row['fuel']
+                    ckpt_cfg_copy['env']['component_reward_config']['success_reward']['scale'] = row['success']
+                    ckpt_cfg_copy['env']['component_reward_config']['crash_reward']['scale'] = row['crash']
+                    ckpt_cfg_copy['env']['component_reward_config']['max_dist_reward']['scale'] = row['max_dist']
 
                     # # DOCKING
-                    # ckpt_cfg['env']['component_reward_config']['distance_pivot_reward']['scale'] = row['distance_pivot']
-                    # ckpt_cfg['env']['component_reward_config']['delta_v_reward']['scale'] = row['delta_v']
-                    # ckpt_cfg['env']['component_reward_config']['velocity_constraint_reward']['scale'] = row['velocity_constraint']
-                    # ckpt_cfg['env']['component_reward_config']['docking_success_reward']['scale'] = row['docking_success']
-                    # ckpt_cfg['env']['component_reward_config']['timeout_reward']['scale'] = row['timeout']
-                    # ckpt_cfg['env']['component_reward_config']['crash_reward']['scale'] = row['crash']
-                    # ckpt_cfg['env']['component_reward_config']['out_of_bounds_reward']['scale'] = row['out_of_bounds']
+                    # ckpt_cfg_copy['env']['component_reward_config']['distance_pivot_reward']['scale'] = row['distance_pivot']
+                    # ckpt_cfg_copy['env']['component_reward_config']['delta_v_reward']['scale'] = row['delta_v']
+                    # ckpt_cfg_copy['env']['component_reward_config']['velocity_constraint_reward']['scale'] = row['velocity_constraint']
+                    # ckpt_cfg_copy['env']['component_reward_config']['docking_success_reward']['scale'] = row['docking_success']
+                    # ckpt_cfg_copy['env']['component_reward_config']['timeout_reward']['scale'] = row['timeout']
+                    # ckpt_cfg_copy['env']['component_reward_config']['crash_reward']['scale'] = row['crash']
+                    # ckpt_cfg_copy['env']['component_reward_config']['out_of_bounds_reward']['scale'] = row['out_of_bounds']
 
 
                     task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
                     command = task.__dict__["evaluate"]
-                    checkpoint_dataframe, step_dataframe = fabric.launch(command, ckpt_cfg, state)
+                    checkpoint_dataframe, step_dataframe = fabric.launch(command, ckpt_cfg_copy, state)
                     # dataframes.append(checkpoint_dataframe)
                     # step_dataframes.append(step_dataframe)
 
