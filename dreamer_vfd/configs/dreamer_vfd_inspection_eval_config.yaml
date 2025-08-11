@@ -6,41 +6,55 @@ defaults:
   - _self_
 
 num_episodes: 100
-# num_episodes: 1
-env_seed: 759
-all_checkpoints: False
+env_seed: 627
+all_checkpoints: True
 log_level: 1
 rerun: False
-name: inspection_vfd_mppi_no_pi_sampling
+name: inspection_cem
 checkpoint_path: none
-experiment_path: /home/john/AFRL/vfd/dreamer-vfd/logs/runs/dreamer_vfd/MOInspection-v0/mppi_no_pi_sampling
-output_path: /home/john/AFRL/vfd/dreamer-vfd/logs/runs/dreamer_vfd/MOInspection-v0/mppi_no_pi_sampling/eval_data_test.pkl
+experiment_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem
+output_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem/eval_data
+ckpts_seed: 47
+reverse_ckpts: False
+ckpts:
+  # - 10000
+  # - 50000
+  # - 100000
+  # - 150000
+  # - 200000
+  # - 250000
+  # - 300000
+  # - 350000
+  # - 400000
+  # - 450000
+  - 500000
+
 
 env:
   capture_video: False
 
 episode_metrics:
-  - name: "DoneStatus"
+  - name: "Done Status"
     class: "InspectionGymDoneStatus"
-  - name: "scalar reward"
+  - name: "Scalar Reward"
     class: "ScalarReward"
-  # - name: "losses"
-  #   class: "Losses"
-  - name: "success"
+  - name: "Losses"
+    class: "Losses"
+  - name: "Success"
     class: "InspectionGymSuccess"
+  - name: "Inspected Points"
+    class: "GymInspectedPoints"
   - name: "DeltaV"
     class: "DeltaV"
-  - name: "InspectedPoints"
-    class: "GymInspectedPoints"
-  # - name: "PredictionAccuracy"
-  #   class: PredictionAccuracy
-  # - name: "plan"
-  #   class: "VisualizePlan"
-  # - name: "trajectory"
-  #   class: "VisualizeTrajectory"
-  - name: "reward_components"
+  - name: "Prediction Accuracy"
+    class: PredictionAccuracy
+  - name: "Plan"
+    class: "VisualizePlan"
+  - name: "Trajectory"
+    class: "VisualizeTrajectory"
+  - name: "Component Rewards"
     class: "ComponentRewards"
-  - name: "plan"
+  - name: "Plan Accuracy"
     class: "PlanAccuracy"
     kwargs:
-      horizon: 5
+      horizon: 16

@@ -6,12 +6,12 @@ defaults:
   - _self_
 
 # Experiment
-exp_name: "baseline"
+exp_name: "inspection_cem"
 run_name: ${exp_name}/seed_${seed}
-seed: 123
+seed: 47
 per_rank_batch_size: 16
 per_rank_sequence_length: 64
-total_steps: 1000000
+total_steps: 500000
 mlp_keys:
   encoder:
     - obs
@@ -23,7 +23,7 @@ fabric:
 
 # Environment
 env:
-  num_envs: 4
+  num_envs: 1
 
 # Checkpoint
 checkpoint:

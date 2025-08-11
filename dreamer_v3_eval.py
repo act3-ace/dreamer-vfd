@@ -34,8 +34,8 @@ if __name__ == "__main__":
     # TODO: get values from cmd line args
     config_path = "dreamer_vfd/configs"
     # config_name = "dreamer_vfd_eval_config"
-    # config_name = "dreamer_vfd_inspection_eval_config"
-    config_name = "dreamer_v3_docking_eval_config"
+    config_name = "dreamer_v3_inspection_eval_config2"
+    # config_name = "dreamer_v3_docking_eval_config"
 
     # get our dreamer_vfd dir where our configs dir is
     sheeprl_dir = pathlib.Path(sheeprl.__file__).parent.resolve()

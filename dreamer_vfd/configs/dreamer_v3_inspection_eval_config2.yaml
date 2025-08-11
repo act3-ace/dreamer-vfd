@@ -5,29 +5,29 @@ defaults:
   - custom_eval_config
   - _self_
 
-num_episodes: 10
-# num_episodes: 100
+# num_episodes: 10
+num_episodes: 100
 env_seed: 627
 all_checkpoints: True
 log_level: 1
 rerun: False
 name: inspection_dv3
 checkpoint_path: none
-experiment_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/eval/3dof_inspection/inspection_dv3
-output_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/eval/3dof_inspection/inspection_dv3/eval_data
+experiment_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dv3
+output_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dv3/eval_data
 ckpts_seed: 47
 reverse_ckpts: False
 ckpts:
-  - 10000
-  - 50000
-  - 100000
-  - 150000
-  - 200000
-  - 250000
-  - 300000
-  - 350000
-  - 400000
-  - 450000
+  # - 10000
+  # - 50000
+  # - 100000
+  # - 150000
+  # - 200000
+  # - 250000
+  # - 300000
+  # - 350000
+  # - 400000
+  # - 450000
   - 500000
 
 env:
@@ -42,6 +42,8 @@ episode_metrics:
     class: "DV3Losses"
   - name: "Success"
     class: "InspectionGymSuccess"
+  - name: "Inspected Points"
+    class: "GymInspectedPoints"
   - name: "DeltaV"
     class: "DeltaV"
   - name: "Prediction Accuracy"

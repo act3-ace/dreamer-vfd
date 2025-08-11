@@ -18,6 +18,12 @@ action_strategy:
   config:
     visualize: True
 
+# action_strategy:
+#   class_name: CEM
+#   config:
+#     component_reward_config: ${env.component_reward_config}
+#     visualize: True
+
 num_episodes: 100
 env_seed: 5
 all_checkpoints: False
