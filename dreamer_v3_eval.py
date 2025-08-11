@@ -192,17 +192,49 @@ if __name__ == "__main__":
             # Load the checkpoint
             state = fabric.load(ckpt_cfg.checkpoint_path)
 
-            task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
-            command = task.__dict__["evaluate"]
-            checkpoint_dataframe, step_dataframe = fabric.launch(command, ckpt_cfg, state)
-            # dataframes.append(checkpoint_dataframe)
-            # step_dataframes.append(step_dataframe)
 
-            dataframe = pd.concat([checkpoint_dataframe], ignore_index=True)
-            # step_dataframe = pd.concat(step_dataframes, ignore_index=True)
-            # dataframe.to_pickle(output_path)
-            dataframe.to_pickle(output_path + '_' + str(ckpts_seed) + '_' + str(ckpt[1]) + '.pkl')
-            # step_dataframe.to_pickle(step_output_path)
+            # REWARD SCALE EXPERIMENT
+            # Load and loop through reward scale configurations
+            import csv
+
+            reward_config_path = "/opt/project/dreamer_vfd/configs/reward/inspection_oob_negatives.csv"
+            # Open and read the CSV
+            with open(reward_config_path, mode="r", newline="", encoding="utf-8") as csvfile:
+                reader = csv.DictReader(csvfile)  # Reads rows as dictionaries keyed by column names
+
+                # Loop through each row
+                row_num = 0
+                for row in reader:
+                    row_num += 1
+
+                    # INSPECTION OOB
+                    ckpt_cfg['env']['component_reward_config']['points_reward']['scale'] = row['inspection']
+                    ckpt_cfg['env']['component_reward_config']['deltav_reward']['scale'] = row['fuel']
+                    ckpt_cfg['env']['component_reward_config']['success_reward']['scale'] = row['success']
+                    ckpt_cfg['env']['component_reward_config']['crash_reward']['scale'] = row['crash']
+                    ckpt_cfg['env']['component_reward_config']['max_dist_reward']['scale'] = row['max_dist']
+
+                    # # DOCKING
+                    # ckpt_cfg['env']['component_reward_config']['distance_pivot_reward']['scale'] = row['distance_pivot']
+                    # ckpt_cfg['env']['component_reward_config']['delta_v_reward']['scale'] = row['delta_v']
+                    # ckpt_cfg['env']['component_reward_config']['velocity_constraint_reward']['scale'] = row['velocity_constraint']
+                    # ckpt_cfg['env']['component_reward_config']['docking_success_reward']['scale'] = row['docking_success']
+                    # ckpt_cfg['env']['component_reward_config']['timeout_reward']['scale'] = row['timeout']
+                    # ckpt_cfg['env']['component_reward_config']['crash_reward']['scale'] = row['crash']
+                    # ckpt_cfg['env']['component_reward_config']['out_of_bounds_reward']['scale'] = row['out_of_bounds']
+
+
+                    task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
+                    command = task.__dict__["evaluate"]
+                    checkpoint_dataframe, step_dataframe = fabric.launch(command, ckpt_cfg, state)
+                    # dataframes.append(checkpoint_dataframe)
+                    # step_dataframes.append(step_dataframe)
+
+                    dataframe = pd.concat([checkpoint_dataframe], ignore_index=True)
+                    # step_dataframe = pd.concat(step_dataframes, ignore_index=True)
+                    # dataframe.to_pickle(output_path)
+                    dataframe.to_pickle(output_path + '_' + str(ckpts_seed) + '_' + str(ckpt[1]) + '_' + str(row_num) + '.pkl')
+                    # step_dataframe.to_pickle(step_output_path)
 
     # Call high level evaluation function
     evaluation()  # pylint: disable=E1120
