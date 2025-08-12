@@ -4,6 +4,7 @@ from typing import Any, Dict, SupportsFloat, Tuple
 
 import mo_gymnasium as mo_gym
 import gymnasium as gym
+import numpy as np
 
 from dreamer_vfd.utils.imports import _IS_MO_GYM_AVAILABLE
 
@@ -60,7 +61,8 @@ class MOGymWrapper(gym.Wrapper):
         # some envs scale some rewards to zero if the episode is done (like lunar lander)
         # this is on the person running the env to figure out and add the necessary scale
         # and scale_if_done keys
-        scale_key = "scale_if_done" if terminated else "scale"
+        # scale_key = "scale_if_done" if terminated else "scale"
+        scale_key = 'scale'
         for k, v in self.reward_config.items():
             info[k] = reward[v["index"]] * v.get(scale_key, 1.0)
 
@@ -86,10 +88,15 @@ class ScalarMOGymWrapper(gym.Wrapper):
     See sheeprl.configs.env.mo_lundar_lander.yaml as an example.
     """
 
-    def __init__(self, id: str, seed: int | None = None, **kwargs) -> None:
+    def __init__(self, id: str, reward_config: Dict[str, Any], seed: int | None = None, **kwargs) -> None:
 
         env = mo_gym.make(env_name=id, **kwargs)
-        env = mo_gym.LinearReward(env)
+        # env = mo_gym.LinearReward(env)
+        scales = [0] * len(reward_config)
+        for key, r in reward_config.items():
+            scales[r['index']] = r['scale']
+        weight = np.array(scales)
+        env = mo_gym.LinearReward(env, weight=weight)
 
         super().__init__(env)
 
