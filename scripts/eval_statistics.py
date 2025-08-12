@@ -116,13 +116,33 @@ def find_files_with_suffix(directory_path, suffix):
     return matching_files
 
 
-exp_path = "/data/petabyte/dreamer_vfd/6dof_trials7/cem_alt-obs_h=0.2_fr=1_no-illum"
-suffixes = ["_" + str(x) + ".pkl" for x in range(10000, 610000, 10000)]
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem"
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dv3"
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dvfd"
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_cem"
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_dv3"
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_dvfd"
+
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection_cem"
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dv3"
+exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dvfd"
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_cem"
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_dv3"
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_dvfd"
+
+# # final ckpt suffixes
+# suffixes = ["_500000.pkl"]
+
+
+# sample complexity suffixes
+suffixes = ["_" + str(x) + ".pkl" for x in range(0, 510000, 50000)]
+suffixes[0] = "_10000.pkl"
+
 
 for suffix in suffixes:
     filenames = find_files_with_suffix(exp_path, suffix)
 
-    expr_name = "baseline_6dof_fr=0.5_h=0.2_pivot=200_50k"
+    expr_name = "inspection-3dof_dvfd_sc"
 
     dataframes = []
 
@@ -135,7 +155,7 @@ for suffix in suffixes:
         df1 = pd.read_pickle(filename)
 
         # Parse PlanAccuracy columns
-        df1 = separate_dict_columns(df1, "PlanAccuracy")
+        df1 = separate_dict_columns(df1, "Plan Accuracy")
 
         dataframes.append(df1)
 
