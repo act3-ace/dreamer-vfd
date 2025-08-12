@@ -63,13 +63,18 @@ class MOGymWrapper(gym.Wrapper):
         # and scale_if_done keys
         # scale_key = "scale_if_done" if terminated else "scale"
         scale_key = 'scale'
+        scaled_reward = 0.0
         for k, v in self.reward_config.items():
-            info[k] = reward[v["index"]] * v.get(scale_key, 1.0)
+            scaled_comp_reward = reward[v["index"]] * v.get(scale_key, 1.0)
+            info[k] = scaled_comp_reward
+            scaled_reward += scaled_comp_reward
 
-        # set reward to actual reward
-        reward = info.get("original_reward", sum(reward))
+        # # set reward to actual reward
+        # reward = info.get("original_reward", sum(reward))
+        # REWARD SCALING EXPERIMENT
+        # Get and return scaled reward
 
-        return obs, reward, terminated, truncated, info
+        return obs, scaled_reward, terminated, truncated, info
 
 
 class ScalarMOGymWrapper(gym.Wrapper):
