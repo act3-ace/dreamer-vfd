@@ -228,6 +228,8 @@ if __name__ == "__main__":
                     # ckpt_cfg_copy['env']['component_reward_config']['crash_reward']['scale'] = row['crash']
                     # ckpt_cfg_copy['env']['component_reward_config']['out_of_bounds_reward']['scale'] = row['out_of_bounds']
 
+                    # ckpt_cfg_copy['env']['wrapper']['reward_config'] = ckpt_cfg_copy['env']['component_reward_config']
+
 
                     task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
                     command = task.__dict__["evaluate"]
