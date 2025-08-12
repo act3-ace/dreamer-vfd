@@ -217,8 +217,6 @@ if __name__ == "__main__":
                     ckpt_cfg_copy['env']['component_reward_config']['crash_reward']['scale'] = float(row['crash'])
                     ckpt_cfg_copy['env']['component_reward_config']['max_dist_reward']['scale'] = float(row['max_dist'])
 
-                    ckpt_cfg_copy['env']['wrapper']['reward_config'] = ckpt_cfg_copy['env']['component_reward_config']
-
                     # # DOCKING
                     # ckpt_cfg_copy['env']['component_reward_config']['distance_pivot_reward']['scale'] = row['distance_pivot']
                     # ckpt_cfg_copy['env']['component_reward_config']['delta_v_reward']['scale'] = row['delta_v']
@@ -228,7 +226,10 @@ if __name__ == "__main__":
                     # ckpt_cfg_copy['env']['component_reward_config']['crash_reward']['scale'] = row['crash']
                     # ckpt_cfg_copy['env']['component_reward_config']['out_of_bounds_reward']['scale'] = row['out_of_bounds']
 
-                    # ckpt_cfg_copy['env']['wrapper']['reward_config'] = ckpt_cfg_copy['env']['component_reward_config']
+                    ckpt_cfg_copy['env']['wrapper']['reward_config'] = ckpt_cfg_copy['env']['component_reward_config']
+                    if ckpt_cfg_copy['algo']['player']['action_strategy']['class_name'] == 'CEM':
+                        ckpt_cfg_copy['algo']['player']['action_strategy']['config']['component_reward_config'] = ckpt_cfg_copy['env']['component_reward_config']
+                        ckpt_cfg_copy['action_strategy']['config']['component_reward_config'] = ckpt_cfg_copy['env']['component_reward_config']
 
 
                     task = importlib.import_module("dreamer_vfd.dreamer_v3_eval.evaluate")
