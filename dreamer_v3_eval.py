@@ -35,7 +35,8 @@ if __name__ == "__main__":
     config_path = "dreamer_vfd/configs"
     # config_name = "dreamer_vfd_eval_config"
     # config_name = "dreamer_v3_inspection_eval_config2"
-    config_name = "dreamer_vfd_inspection_eval_config"
+    # config_name = "dreamer_vfd_inspection_eval_config"
+    config_name = "dreamer_vfd_docking_eval_config"
 
     # get our dreamer_vfd dir where our configs dir is
     sheeprl_dir = pathlib.Path(sheeprl.__file__).parent.resolve()
@@ -199,7 +200,13 @@ if __name__ == "__main__":
             import csv
             import copy
 
-            reward_config_path = "/opt/project/dreamer_vfd/configs/reward/inspection_oob_negatives.csv"
+            if ckpt_cfg['env']['id'] == 'MODocking-v0':
+                # reward_config_path = "/opt/project/dreamer_vfd/configs/reward/docking.csv"
+                reward_config_path = "/opt/project/dreamer_vfd/configs/reward/docking_negatives.csv"
+            else:
+                # reward_config_path = "/opt/project/dreamer_vfd/configs/reward/inspection_oob.csv"
+                reward_config_path = "/opt/project/dreamer_vfd/configs/reward/inspection_oob_negatives.csv"
+
             # Open and read the CSV
             with open(reward_config_path, mode="r", newline="", encoding="utf-8") as csvfile:
                 reader = csv.DictReader(csvfile)  # Reads rows as dictionaries keyed by column names
@@ -210,21 +217,22 @@ if __name__ == "__main__":
                     row_num += 1
                     ckpt_cfg_copy = copy.deepcopy(ckpt_cfg)
 
-                    # INSPECTION OOB
-                    ckpt_cfg_copy['env']['component_reward_config']['points_reward']['scale'] = float(row['inspection'])
-                    ckpt_cfg_copy['env']['component_reward_config']['deltav_reward']['scale'] = float(row['fuel'])
-                    ckpt_cfg_copy['env']['component_reward_config']['success_reward']['scale'] = float(row['success'])
-                    ckpt_cfg_copy['env']['component_reward_config']['crash_reward']['scale'] = float(row['crash'])
-                    ckpt_cfg_copy['env']['component_reward_config']['max_dist_reward']['scale'] = float(row['max_dist'])
-
-                    # # DOCKING
-                    # ckpt_cfg_copy['env']['component_reward_config']['distance_pivot_reward']['scale'] = row['distance_pivot']
-                    # ckpt_cfg_copy['env']['component_reward_config']['delta_v_reward']['scale'] = row['delta_v']
-                    # ckpt_cfg_copy['env']['component_reward_config']['velocity_constraint_reward']['scale'] = row['velocity_constraint']
-                    # ckpt_cfg_copy['env']['component_reward_config']['docking_success_reward']['scale'] = row['docking_success']
-                    # ckpt_cfg_copy['env']['component_reward_config']['timeout_reward']['scale'] = row['timeout']
-                    # ckpt_cfg_copy['env']['component_reward_config']['crash_reward']['scale'] = row['crash']
-                    # ckpt_cfg_copy['env']['component_reward_config']['out_of_bounds_reward']['scale'] = row['out_of_bounds']
+                    if ckpt_cfg['env']['id'] == 'MODocking-v0':
+                        # DOCKING
+                        ckpt_cfg_copy['env']['component_reward_config']['distance_pivot_reward']['scale'] = float(row['distance_pivot'])
+                        ckpt_cfg_copy['env']['component_reward_config']['delta_v_reward']['scale'] = float(row['delta_v'])
+                        ckpt_cfg_copy['env']['component_reward_config']['velocity_constraint_reward']['scale'] = float(row['velocity_constraint'])
+                        ckpt_cfg_copy['env']['component_reward_config']['docking_success_reward']['scale'] = float(row['docking_success'])
+                        ckpt_cfg_copy['env']['component_reward_config']['timeout_reward']['scale'] = float(row['timeout'])
+                        ckpt_cfg_copy['env']['component_reward_config']['crash_reward']['scale'] = float(row['crash'])
+                        ckpt_cfg_copy['env']['component_reward_config']['out_of_bounds_reward']['scale'] = float(row['out_of_bounds'])
+                    else:
+                        # INSPECTION OOB
+                        ckpt_cfg_copy['env']['component_reward_config']['points_reward']['scale'] = float(row['inspection'])
+                        ckpt_cfg_copy['env']['component_reward_config']['deltav_reward']['scale'] = float(row['fuel'])
+                        ckpt_cfg_copy['env']['component_reward_config']['success_reward']['scale'] = float(row['success'])
+                        ckpt_cfg_copy['env']['component_reward_config']['crash_reward']['scale'] = float(row['crash'])
+                        ckpt_cfg_copy['env']['component_reward_config']['max_dist_reward']['scale'] = float(row['max_dist'])
 
                     ckpt_cfg_copy['env']['wrapper']['reward_config'] = ckpt_cfg_copy['env']['component_reward_config']
                     if ckpt_cfg_copy['algo']['player']['action_strategy']['class_name'] == 'CEM':
