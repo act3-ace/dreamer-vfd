@@ -105,11 +105,13 @@ def calculate_stats(df, df_name):
 ### Multiple eval data files parse
 
 import os
+import re
 
 def find_files_with_suffix(directory_path, suffix):
+    regex = re.compile(suffix)
     matching_files = []
     for filename in os.listdir(directory_path):
-        if filename.endswith(suffix):
+        if regex.search(filename):
             full_path = os.path.join(directory_path, filename)
             if os.path.isfile(full_path):
                 matching_files.append(full_path)
@@ -125,24 +127,28 @@ def find_files_with_suffix(directory_path, suffix):
 
 # exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection_cem"
 # exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dv3"
-exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dvfd"
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dvfd"
 # exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_cem"
 # exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_dv3"
 # exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_dvfd"
 
-# # final ckpt suffixes
-# suffixes = ["_500000.pkl"]
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem"
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dv3"
+exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dvfd"
+
+# final ckpt suffixes
+suffixes = ["reward_scale_test_\d+_500000.pkl"]
 
 
 # sample complexity suffixes
-suffixes = ["_" + str(x) + ".pkl" for x in range(0, 510000, 50000)]
-suffixes[0] = "_10000.pkl"
+# suffixes = ["_" + str(x) + ".pkl" for x in range(0, 510000, 50000)]
+# suffixes[0] = "_10000.pkl"
 
 
 for suffix in suffixes:
     filenames = find_files_with_suffix(exp_path, suffix)
 
-    expr_name = "inspection-3dof_dvfd_sc"
+    expr_name = "inspection-3dof_dvfd_reward_scale"
 
     dataframes = []
 
@@ -154,8 +160,8 @@ for suffix in suffixes:
         # Load the DataFrame from the pickle file
         df1 = pd.read_pickle(filename)
 
-        # Parse PlanAccuracy columns
-        df1 = separate_dict_columns(df1, "Plan Accuracy")
+        # # Parse PlanAccuracy columns
+        # df1 = separate_dict_columns(df1, "Plan Accuracy")
 
         dataframes.append(df1)
 

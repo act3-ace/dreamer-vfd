@@ -83,9 +83,10 @@ def plot_experiments(experiment_dirs, columns_to_plot, output_dir="plots"):
             timesteps = grouped.index
 
             plt.plot(timesteps, means, label=f"{exp_name} (Mean)")
-            plt.fill_between(timesteps, lowers, uppers, alpha=0.3)
+            # plt.fill_between(timesteps, lowers, uppers, alpha=0.3)
 
-        plt.title(f"{col} over time (Mean ± 95% CI)")
+        # plt.title(f"{col} over time (Mean ± 95% CI)")
+        plt.title(f"{col} over time (%)")
         plt.xlabel("Timestep")
         plt.ylabel(col)
         plt.legend()
@@ -127,17 +128,17 @@ def plot_experiments(experiment_dirs, columns_to_plot, output_dir="plots"):
 # CONFIG
 # -------------------
 experiment_dirs = [
-        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_cem",
-        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_dv3",
-        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_dvfd",
-        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection_cem",
-        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dv3",
-        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dvfd",
+        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_cem",
+        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_dv3",
+        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_dvfd",
+        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection_cem",
+        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dv3",
+        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dvfd",
 ]
 
 plot_columns = [
-    "Scalar Reward",
-    "DeltaV",
+    # "Scalar Reward",
+    # "DeltaV",
     "Success",
 
     # "Inspected Points"

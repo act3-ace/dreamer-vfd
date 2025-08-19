@@ -116,8 +116,8 @@ experiment_dirs = [
 ]
 
 plot_columns = [
-    "Scalar Reward",
-    "DeltaV",
+    # "Scalar Reward",
+    # "DeltaV",
     "Success",
 
     "Inspected Points"
