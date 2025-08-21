@@ -3,7 +3,131 @@ import pickle
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from scipy.stats import bootstrap
+from scipy import stats
+
+# --- Utility functions ---
+def interquartile_mean(data):
+    """Compute interquartile mean, ignoring NaNs."""
+    data = np.asarray(data)
+    data = data[~np.isnan(data)]
+    if len(data) == 0:
+        return np.nan
+    q25, q75 = np.percentile(data, [25, 75])
+    mask = (data >= q25) & (data <= q75)
+    return data[mask].mean()
+
+def mean_ci(data, confidence=0.95):
+    """Compute mean and CI for numeric or boolean data."""
+    data = np.asarray(data)
+    data = data[~pd.isna(data)]
+    if len(data) == 0:
+        return np.nan, (np.nan, np.nan)
+
+    # Boolean → treat as Bernoulli
+    if data.dtype == bool or set(np.unique(data)).issubset({0, 1}):
+        p = np.mean(data.astype(float))
+        n = len(data)
+        if n == 0:
+            return np.nan, (np.nan, np.nan)
+        # Wilson score interval
+        z = stats.norm.ppf(0.5 + confidence / 2.0)
+        denom = 1 + z**2 / n
+        center = (p + z**2 / (2 * n)) / denom
+        halfwidth = z * np.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / denom
+        return p, (center - halfwidth, center + halfwidth)
+
+    # Numeric
+    mean = np.mean(data)
+    sem = stats.sem(data)
+    h = sem * stats.t.ppf((1 + confidence) / 2., len(data) - 1) if len(data) > 1 else 0
+    return mean, (mean - h, mean + h)
+
+# --- Main plotting function ---
+def plot_experiments(experiment_dirs, columns_to_plot, output_dir="plots"):
+    os.makedirs(output_dir, exist_ok=True)
+
+    # Load all data once
+    experiment_data = {}
+    for exp_dir in experiment_dirs:
+        exp_name = os.path.basename(exp_dir)
+        all_data = []
+        for file in os.listdir(exp_dir):
+            if file.endswith(".pkl"):
+                try:
+                    with open(os.path.join(exp_dir, file), "rb") as f:
+                        df = pickle.load(f)
+                    if isinstance(df, pd.DataFrame):
+                        all_data.append(df)
+                except Exception as e:
+                    print(f"Failed to load {file} in {exp_name}: {e}")
+        if all_data:
+            experiment_data[exp_name] = pd.concat(all_data, ignore_index=True)
+
+    # Aggregate and plot
+    for col in columns_to_plot:
+        plt.figure(figsize=(8, 6))
+        for exp_name, df in experiment_data.items():
+            if col not in df.columns:
+                print(f"Column '{col}' not found in {exp_name}, skipping.")
+                continue
+
+            grouped = df.groupby("Checkpoint")[col].apply(list)
+
+            # Mean + 95% CI
+            means, lowers, uppers = [], [], []
+            for _, values in grouped.items():
+                mean, (lo, hi) = mean_ci(values)
+                means.append(mean)
+                lowers.append(lo)
+                uppers.append(hi)
+            timesteps = grouped.index
+
+            plt.plot(timesteps, means, label=f"{exp_name} (Mean)")
+            if col != "Success":
+                plt.fill_between(timesteps, lowers, uppers, alpha=0.3)
+
+        if col != "Success":
+            plt.title(f"{col} over time (Mean ± 95% CI)")
+        else:
+            plt.title(f"{col} over time (%)")
+        plt.xlabel("Timestep")
+        plt.ylabel(col)
+        plt.legend()
+        plt.grid(True)
+        plt.savefig(os.path.join(output_dir, f"{col}_mean_ci.png"))
+        plt.close()
+
+        # --- Second plot: IQM with IQR band (skip if boolean) ---
+        is_boolean = df[col].dropna().map(lambda x: x in [0,1,True,False]).all()
+        if is_boolean:
+            print(f"Skipping IQM/IQR plot for boolean column '{col}'.")
+            continue
+
+        plt.figure(figsize=(8, 6))
+        for exp_name, df in experiment_data.items():
+            if col not in df.columns:
+                continue
+
+            grouped = df.groupby("Checkpoint")[col].apply(list)
+
+            iqms, p25s, p75s = [], [], []
+            for _, values in grouped.items():
+                iqms.append(interquartile_mean(values))
+                p25s.append(np.nanpercentile(values, 25))
+                p75s.append(np.nanpercentile(values, 75))
+            timesteps = grouped.index
+
+            plt.plot(timesteps, iqms, label=f"{exp_name} (IQM)")
+            plt.fill_between(timesteps, p25s, p75s, alpha=0.3)
+
+        plt.title(f"{col} over time (IQM ± IQR)")
+        plt.xlabel("Timestep")
+        plt.ylabel(col)
+        plt.legend()
+        plt.grid(True)
+        plt.savefig(os.path.join(output_dir, f"{col}_iqm_iqr.png"))
+        plt.close()
+
 
 # -------------------
 # CONFIG
@@ -39,173 +163,5 @@ plot_columns = [
     # "Component Rewards.success",
 ]  # only these will be processed
 
-output_dir = "plots"
-os.makedirs(output_dir, exist_ok=True)
 
-
-# -------------------
-# HELPERS
-# -------------------
-
-def interquartile_mean(data):
-    """Compute the interquartile mean of a 1D array."""
-    data = np.sort(data)
-    q1, q3 = np.percentile(data, [25, 75])
-    trimmed = data[(data >= q1) & (data <= q3)]
-    if len(trimmed) == 0:
-        return np.nan
-    return trimmed.mean()
-
-
-def bootstrap_ci(data, n_resamples=1000, alpha=0.05):
-    """Return 95% bootstrap confidence interval of the mean."""
-    if len(data) < 2:
-        return (np.nan, np.nan)
-    res = bootstrap((data,), np.mean, n_resamples=n_resamples, method="basic", confidence_level=1-alpha)
-    return res.confidence_interval.low, res.confidence_interval.high
-
-
-# -------------------
-# DATA COLLECTION
-# -------------------
-print("Starting data collection...")
-
-data = {}  # experiment -> column -> timestep -> list of values
-
-for exp_dir in experiment_dirs:
-    exp_name = os.path.basename(exp_dir.rstrip("/"))
-    data[exp_name] = {col: {} for col in plot_columns}
-
-    for fname in sorted(os.listdir(exp_dir)):
-        if not fname.endswith(".pkl"):
-            continue
-
-        filepath = os.path.join(exp_dir, fname)
-        try:
-            with open(filepath, "rb") as f:
-                df = pickle.load(f)
-        except Exception as e:
-            print(f"[WARN] Failed to load {filepath}: {e}")
-            continue
-
-        # Parse timestep from filename
-        try:
-            timestep = int(fname.split("_")[-1].split(".")[0])
-        except ValueError:
-            print(f"[WARN] Could not parse timestep from {fname}, skipping")
-            continue
-
-        for col in plot_columns:
-            if col not in df.columns:
-                print(f"[INFO] Column '{col}' not found in {fname} (experiment {exp_name}), skipping for this file.")
-                continue
-
-            values = df[col].dropna().values
-            if len(values) == 0:
-                continue
-
-            if timestep not in data[exp_name][col]:
-                data[exp_name][col][timestep] = []
-
-            data[exp_name][col][timestep].extend(values)
-
-print("Data collection complete.")
-
-
-# -------------------
-# PLOTTING
-# -------------------
-print("Starting plotting...")
-
-for col in plot_columns:
-    is_bool = False
-    for exp_name in data:
-        # If any experiment has booleans, treat as boolean plot
-        if any(isinstance(v, (bool, np.bool_)) for vs in data[exp_name][col].values() for v in vs):
-            is_bool = True
-            break
-
-    plt.figure(figsize=(8, 6))
-
-    for exp_name, exp_data in data.items():
-        if col not in exp_data or len(exp_data[col]) == 0:
-            print(f"[INFO] No data for column '{col}' in experiment {exp_name}, skipping.")
-            continue
-
-        timesteps = sorted(exp_data[col].keys())
-        if is_bool:
-            # % success per timestep
-            means = []
-            for t in timesteps:
-                vals = exp_data[col][t]
-                pct_true = np.mean(vals) * 100.0
-                means.append(pct_true)
-
-            plt.plot(timesteps, means, label=exp_name)
-
-        else:
-            # Numeric columns -> IQM plots
-            iqm_vals = []
-            ci_low, ci_high = [], []
-            q25, q75 = [], []
-
-            for t in timesteps:
-                vals = np.array(exp_data[col][t], dtype=float)
-                iqm_vals.append(interquartile_mean(vals))
-                lo, hi = bootstrap_ci(vals)
-                ci_low.append(lo)
-                ci_high.append(hi)
-                q25.append(np.percentile(vals, 25))
-                q75.append(np.percentile(vals, 75))
-
-            # Plot IQM + CI
-            plt.plot(timesteps, iqm_vals, label=f"{exp_name} (IQM)")
-            plt.fill_between(timesteps, ci_low, ci_high, alpha=0.2)
-
-    plt.title(f"{col} over time")
-    plt.xlabel("Timestep")
-    ylabel = "Success % (True)" if is_bool else col
-    plt.ylabel(ylabel)
-    plt.legend()
-    plt.grid(True)
-    plt.tight_layout()
-
-    # Save figure
-    suffix = "bool" if is_bool else "iqm_ci"
-    out_path = os.path.join(output_dir, f"{col}_{suffix}.png")
-    plt.savefig(out_path)
-    plt.close()
-    print(f"Saved {out_path}")
-
-    # For numeric: also make IQM + quartiles plot
-    if not is_bool:
-        plt.figure(figsize=(8, 6))
-        for exp_name, exp_data in data.items():
-            if col not in exp_data or len(exp_data[col]) == 0:
-                continue
-
-            timesteps = sorted(exp_data[col].keys())
-            iqm_vals, q25, q75 = [], [], []
-
-            for t in timesteps:
-                vals = np.array(exp_data[col][t], dtype=float)
-                iqm_vals.append(interquartile_mean(vals))
-                q25.append(np.percentile(vals, 25))
-                q75.append(np.percentile(vals, 75))
-
-            plt.plot(timesteps, iqm_vals, label=f"{exp_name} (IQM)")
-            plt.fill_between(timesteps, q25, q75, alpha=0.2)
-
-        plt.title(f"{col} over time (Quartile bounds)")
-        plt.xlabel("Timestep")
-        plt.ylabel(col)
-        plt.legend()
-        plt.grid(True)
-        plt.tight_layout()
-
-        out_path = os.path.join(output_dir, f"{col}_iqm_quartiles.png")
-        plt.savefig(out_path)
-        plt.close()
-        print(f"Saved {out_path}")
-
-print("All plots complete.")
+plot_experiments(experiment_dirs, plot_columns)
