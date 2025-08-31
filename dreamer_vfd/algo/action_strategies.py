@@ -3805,7 +3805,8 @@ class UpdatedMPPI(BaseActionStrategy):
         # scale by task
         if task:
             for rew_key, rew in rewards.items():
-                rewards[rew_key] = task[rew_key] * rew
+                rewards[rew_key] = task[rew_key]['scale'] * rew
+
         # sum and return rewards
         sums = torch.zeros_like(list(rewards.values())[0])
         for rew in rewards.values():
