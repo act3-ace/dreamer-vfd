@@ -164,11 +164,11 @@ plot_columns = [
     "Component Rewards.delta_v_reward",
     # "Component Rewards.success",
 
-    # inspection
+    # # inspection
     # "Scalar Reward",
     # "DeltaV",
     # "Success",
-    # "Inspected Points"
+    # "Inspected Points",
     # "Component Rewards.points_reward",
     # "Component Rewards.deltav_reward",
     # "Component Rewards.success_reward",
