@@ -145,29 +145,30 @@ experiment_dirs = [
 ]
 
 plot_columns = [
+    # docking
     "Scalar Reward",
     "DeltaV",
     "Success",
-
-    # "Inspected Points"
-
-    # # docking
-    # "Component Rewards.distance_pivot_reward",
-    # "Component Rewards.docking_success_reward",
-    # # "Component Rewards.velocity_constraint",
-    # "Component Rewards.timeout_reward",
-    # # "Component Rewards.timeout",
-    # # "Component Rewards.out_of_bounds",
-    # "Component Rewards.out_of_bounds_reward",
-    # "Component Rewards.velocity_constraint_reward",
-    # # "Component Rewards.delta_v",
-    # # "Component Rewards.crash",
-    # "Component Rewards.crash_reward",
-    # # "Component Rewards.distance_pivot",
-    # "Component Rewards.delta_v_reward",
-    # # "Component Rewards.success",
+    "Component Rewards.distance_pivot_reward",
+    "Component Rewards.docking_success_reward",
+    # "Component Rewards.velocity_constraint",
+    "Component Rewards.timeout_reward",
+    # "Component Rewards.timeout",
+    # "Component Rewards.out_of_bounds",
+    "Component Rewards.out_of_bounds_reward",
+    "Component Rewards.velocity_constraint_reward",
+    # "Component Rewards.delta_v",
+    # "Component Rewards.crash",
+    "Component Rewards.crash_reward",
+    # "Component Rewards.distance_pivot",
+    "Component Rewards.delta_v_reward",
+    # "Component Rewards.success",
 
     # inspection
+    # "Scalar Reward",
+    # "DeltaV",
+    # "Success",
+    # "Inspected Points"
     # "Component Rewards.points_reward",
     # "Component Rewards.deltav_reward",
     # "Component Rewards.success_reward",
