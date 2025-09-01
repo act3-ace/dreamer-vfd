@@ -133,12 +133,15 @@ def plot_experiments(experiment_dirs, columns_to_plot, output_dir="plots"):
 # CONFIG
 # -------------------
 experiment_dirs = [
-        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_cem",
-        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_dv3",
-        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_dvfd",
-        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection_cem",
-        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dv3",
-        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dvfd",
+        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_cem",
+        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_dv3",
+        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_dvfd",
+        "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/docking/docking_mppi",
+
+        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection_cem",
+        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dv3",
+        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection-3dof_dvfd",
+        # "/data/petabyte/dreamer_vfd/dvfd_paper_data/sc/3dof_inspection/inspection_mppi",
 ]
 
 plot_columns = [
@@ -146,21 +149,31 @@ plot_columns = [
     "DeltaV",
     "Success",
 
-    "Inspected Points"
+    # "Inspected Points"
 
+    # # docking
     # "Component Rewards.distance_pivot_reward",
     # "Component Rewards.docking_success_reward",
-    # "Component Rewards.velocity_constraint",
+    # # "Component Rewards.velocity_constraint",
     # "Component Rewards.timeout_reward",
-    # "Component Rewards.timeout",
-    # "Component Rewards.out_of_bounds",
+    # # "Component Rewards.timeout",
+    # # "Component Rewards.out_of_bounds",
     # "Component Rewards.out_of_bounds_reward",
     # "Component Rewards.velocity_constraint_reward",
-    # "Component Rewards.delta_v",
-    # "Component Rewards.crash",
-    # "Component Rewards.distance_pivot",
+    # # "Component Rewards.delta_v",
+    # # "Component Rewards.crash",
+    # "Component Rewards.crash_reward",
+    # # "Component Rewards.distance_pivot",
     # "Component Rewards.delta_v_reward",
-    # "Component Rewards.success",
+    # # "Component Rewards.success",
+
+    # inspection
+    # "Component Rewards.points_reward",
+    # "Component Rewards.deltav_reward",
+    # "Component Rewards.success_reward",
+    # "Component Rewards.crash_reward",
+    # "Component Rewards.max_dist_reward",
+
 ]  # only these will be processed
 
 

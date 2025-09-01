@@ -134,10 +134,13 @@ def find_files_with_suffix(directory_path, suffix):
 
 # exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem"
 # exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dv3"
-exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dvfd"
+
+# exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_mppi"
+exp_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_mppi"
+
 
 # final ckpt suffixes
-suffixes = ["reward_scale_test_\d+_500000.pkl"]
+suffixes = ["eval_data_\d+_500000.pkl"]
 
 
 # sample complexity suffixes
@@ -148,10 +151,9 @@ suffixes = ["reward_scale_test_\d+_500000.pkl"]
 for suffix in suffixes:
     filenames = find_files_with_suffix(exp_path, suffix)
 
-    expr_name = "inspection-3dof_dvfd_reward_scale"
+    expr_name = "docking_mppi"
 
     dataframes = []
-
 
     for filename in filenames:
 
@@ -160,8 +162,8 @@ for suffix in suffixes:
         # Load the DataFrame from the pickle file
         df1 = pd.read_pickle(filename)
 
-        # # Parse PlanAccuracy columns
-        # df1 = separate_dict_columns(df1, "Plan Accuracy")
+        # Parse PlanAccuracy columns
+        df1 = separate_dict_columns(df1, "Plan Accuracy")
 
         dataframes.append(df1)
 
