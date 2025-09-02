@@ -87,9 +87,9 @@ def plot_experiments(experiment_dirs, columns_to_plot, output_dir="plots"):
                 plt.fill_between(timesteps, lowers, uppers, alpha=0.3)
 
         if col != "Success":
-            plt.title(f"{col} over time (Mean ± 95% CI)")
+            plt.title(f"{col} (Mean ± 95% CI)")
         else:
-            plt.title(f"{col} over time (%)")
+            plt.title(f"{col} (%)")
         plt.xlabel("Timestep")
         plt.ylabel(col)
         plt.legend()
@@ -120,7 +120,7 @@ def plot_experiments(experiment_dirs, columns_to_plot, output_dir="plots"):
             plt.plot(timesteps, iqms, label=f"{exp_name} (IQM)")
             plt.fill_between(timesteps, p25s, p75s, alpha=0.3)
 
-        plt.title(f"{col} over time (IQM ± IQR)")
+        plt.title(f"{col} (IQM ± IQR)")
         plt.xlabel("Timestep")
         plt.ylabel(col)
         plt.legend()
@@ -164,11 +164,11 @@ plot_columns = [
     "Component Rewards.delta_v_reward",
     # "Component Rewards.success",
 
-    # inspection
+    # # inspection
     # "Scalar Reward",
     # "DeltaV",
     # "Success",
-    # "Inspected Points"
+    # "Inspected Points",
     # "Component Rewards.points_reward",
     # "Component Rewards.deltav_reward",
     # "Component Rewards.success_reward",
