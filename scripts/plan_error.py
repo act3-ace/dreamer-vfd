@@ -268,6 +268,12 @@ import torch
 import os
 import re
 import pandas as pd
+from sheeprl.utils.distribution import (
+    MSEDistribution,
+    OneHotCategoricalValidateArgs,
+    SymlogDistribution,
+    TwoHotEncodingDistribution,
+)
 
 
 # ---------- Distance helpers ----------
@@ -360,7 +366,7 @@ def calculate_plan_error(eval_data, stats, norm="zscore", episode: int = 0, step
     cumulative_plan_errors = {}
     final_plan_errors = {}
 
-    plan_depth = min(1, plan['imagined_actions'].shape[-2])
+    plan_depth = max(1, plan['imagined_actions'].shape[-2])
 
     # def normalize(x, mean, std, minv, maxv):
     #     if norm == "zscore":
@@ -393,7 +399,9 @@ def calculate_plan_error(eval_data, stats, norm="zscore", episode: int = 0, step
         cumulative_plan_errors["actions_dist"] = cumulative_plan_errors.get("actions_dist", 0) + dist
 
         # ---- Observations ----
-        img_obs = plan['imagined_obs'].squeeze()[plan_timestep+1].cpu().numpy() # need to ensure these are ALIGNED
+        img_obs = plan['imagined_obs'].squeeze()[plan_timestep+1].cpu()#.numpy() # need to ensure these are ALIGNED
+        # need to decode img obs logits
+        img_obs = SymlogDistribution(img_obs, dims=1).mean.numpy()
         obs = trajectory[step+plan_timestep]['obs'].cpu().squeeze().numpy()
 
         # -- parse obs into segments --
