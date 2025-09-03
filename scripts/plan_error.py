@@ -548,7 +548,15 @@ def errors_to_dataframe(errors_list):
 # ---------- Main ----------
 if __name__ == "__main__":
     suffix = r"eval_data_\d+_500000.pkl"
-    eval_data_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_cem/"
+    paths = {
+        "docking_cem": "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_cem/",
+        "docking_dvfd": "data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_dvfd/",
+        "docking_mppi": "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_mppi/",
+        "inspection_cem": "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem/",
+        "inspection_dvfd": "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_mppi/",
+        "inspection_mppi": "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dvfd/",
+    }
+    # eval_data_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_cem/"
     # eval_data_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_dvfd/eval_data_\d+_500000.pkl"
     # eval_data_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_mppi/eval_data_\d+_500000.pkl"
     # eval_data_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem/eval_data_\d+_500000.pkl"
@@ -556,38 +564,39 @@ if __name__ == "__main__":
     # eval_data_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dvfd/eval_data_\d+_500000.pkl"
 
 
-    # DEBUGGING
-    eval_data_path = "/opt/project/test_data"
+    # # DEBUGGING
+    # eval_data_path = "/opt/project/test_data"
+    for name, eval_data_path in paths.items():
 
-    paths = find_files_with_suffix(eval_data_path, suffix)
+        paths = find_files_with_suffix(eval_data_path, suffix)
 
-    print(f"Found {len(paths)} files")
+        print(f"Found {len(paths)} files")
 
-    # # 1. Collect global stats across ALL files
-    # stats = collect_global_stats(paths)
+        # # 1. Collect global stats across ALL files
+        # stats = collect_global_stats(paths)
 
-    # 2. Compute errors with normalization
-    all_errors_z = []
-    # all_errors_range = []
-    for path in paths:
-        with open(path, "rb") as f:
-            eval_data = pickle.load(f)
+        # 2. Compute errors with normalization
+        all_errors_z = []
+        # all_errors_range = []
+        for path in paths:
+            with open(path, "rb") as f:
+                eval_data = pickle.load(f)
 
-        eval_data = eval_data.reset_index(drop=True)
-        for episode in range(0,len(eval_data)):
+            eval_data = eval_data.reset_index(drop=True)
+            for episode in range(0,len(eval_data)):
 
-            for step in range(0,len(eval_data['Trajectory'][episode])):
+                for step in range(0,len(eval_data['Trajectory'][episode])):
 
-                cum_err, final_err = calculate_plan_error(eval_data, None, norm="zscore", episode=episode, step=step, docking=True)
-                all_errors_z.append((cum_err, final_err, path, episode, step))
+                    cum_err, final_err = calculate_plan_error(eval_data, None, norm="zscore", episode=episode, step=step, docking=True)
+                    all_errors_z.append((cum_err, final_err, path, episode, step))
 
-                # cum_err, final_err = calculate_plan_error(eval_data, None, norm="range", episode=episode, step=step)
-                # all_errors_range.append((cum_err, final_err, path, episode, step))
+                    # cum_err, final_err = calculate_plan_error(eval_data, None, norm="range", episode=episode, step=step)
+                    # all_errors_range.append((cum_err, final_err, path, episode, step))
 
-    # 3. Save DataFrame
-    dfz = errors_to_dataframe(all_errors_z)
-    dfz.to_pickle("plan_errors.pkl")
+        # 3. Save DataFrame
+        dfz = errors_to_dataframe(all_errors_z)
+        dfz.to_pickle(f"{name}_plan_errors.pkl")
 
-    # dfrange = errors_to_dataframe(all_errors_range)
-    # dfrange.to_pickle("plan_errors_range.pkl")
-    print("Saved errors to plan_errors.pkl")
+        # dfrange = errors_to_dataframe(all_errors_range)
+        # dfrange.to_pickle("plan_errors_range.pkl")
+        print(f"Saved errors for {name}")
