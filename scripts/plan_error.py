@@ -206,12 +206,14 @@ def errors_to_dataframe(errors_list):
 if __name__ == "__main__":
     suffix = r"eval_data_\d+_500000.pkl"
     paths = {
-        "docking_cem": "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_cem/",
-        "docking_dvfd": "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_dvfd/",
+        # "inspection_cem": "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem/",
+        # "inspection_dvfd": "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_mppi/",
+        # "inspection_mppi": "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dvfd/",
+
+
         "docking_mppi": "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_mppi/",
-        "inspection_cem": "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem/",
-        "inspection_dvfd": "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_mppi/",
-        "inspection_mppi": "/data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dvfd/",
+        "docking_dvfd": "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_dvfd/",
+        "docking_cem": "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_cem/",
     }
     # eval_data_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_cem/"
     # eval_data_path = "/data/petabyte/dreamer_vfd/dvfd_paper_data/docking/docking_dvfd/eval_data_\d+_500000.pkl"
