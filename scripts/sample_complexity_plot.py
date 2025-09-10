@@ -46,6 +46,8 @@ def mean_ci(data, confidence=0.95):
 def plot_experiments(experiment_dirs, columns_to_plot, output_dir="plots"):
     os.makedirs(output_dir, exist_ok=True)
 
+    raw_data = {}
+
     # Load all data once
     experiment_data = {}
     for exp_dir in experiment_dirs:
@@ -86,6 +88,13 @@ def plot_experiments(experiment_dirs, columns_to_plot, output_dir="plots"):
             if col != "Success":
                 plt.fill_between(timesteps, lowers, uppers, alpha=0.3)
 
+            raw_data[f"{col}-{exp_name}-mean"] = {
+                "timesteps": timesteps,
+                "means": means,
+                "uppers": uppers,
+                "lowers": lowers
+            }
+
         if col != "Success":
             plt.title(f"{col} (Mean ± 95% CI)")
         else:
@@ -120,6 +129,13 @@ def plot_experiments(experiment_dirs, columns_to_plot, output_dir="plots"):
             plt.plot(timesteps, iqms, label=f"{exp_name} (IQM)")
             plt.fill_between(timesteps, p25s, p75s, alpha=0.3)
 
+            raw_data[f"{col}-{exp_name}-iqm"] = {
+                "timesteps": timesteps,
+                "iqms": iqms,
+                "p25s": p25s,
+                "p75s": p75s
+            }
+
         plt.title(f"{col} (IQM ± IQR)")
         plt.xlabel("Timestep")
         plt.ylabel(col)
@@ -127,6 +143,10 @@ def plot_experiments(experiment_dirs, columns_to_plot, output_dir="plots"):
         plt.grid(True)
         plt.savefig(os.path.join(output_dir, f"{col}_iqm_iqr.png"))
         plt.close()
+
+        # save data
+        filename = "raw_data.pkl"
+        pickle.dump(data, open(filename, 'wb'))
 
 
 # -------------------
