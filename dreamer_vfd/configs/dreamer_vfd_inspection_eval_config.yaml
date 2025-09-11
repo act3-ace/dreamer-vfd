@@ -5,17 +5,15 @@ defaults:
   - custom_eval_config
   - _self_
 
-num_episodes: 10
+num_episodes: 100
 env_seed: 627
 all_checkpoints: True
 log_level: 1
 rerun: False
-name: inspection_dvfd_reward_scale
+name: inspection_cem
 checkpoint_path: none
-# experiment_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dvfd
 experiment_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem
-# output_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem/eval_data
-output_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/old_bugged_data/inspection_cem_test_eval_data
+output_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem/eval_data
 ckpts_seed: 47
 reverse_ckpts: False
 ckpts:
@@ -30,6 +28,7 @@ ckpts:
   # - 400000
   # - 450000
   - 500000
+
 
 env:
   capture_video: False
@@ -49,13 +48,13 @@ episode_metrics:
     class: "DeltaV"
   - name: "Prediction Accuracy"
     class: PredictionAccuracy
-  # - name: "Plan"
-  #   class: "VisualizePlan"
-  # - name: "Trajectory"
-  #   class: "VisualizeTrajectory"
+  - name: "Plan"
+    class: "VisualizePlan"
+  - name: "Trajectory"
+    class: "VisualizeTrajectory"
   - name: "Component Rewards"
     class: "ComponentRewards"
-  # - name: "Plan Accuracy"
-  #   class: "PlanAccuracy"
-  #   kwargs:
-  #     horizon: 16
+  - name: "Plan Accuracy"
+    class: "PlanAccuracy"
+    kwargs:
+      horizon: 16

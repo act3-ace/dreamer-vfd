@@ -228,7 +228,7 @@ def test(
             start = time.time()
             if isinstance(player, dreamer_vfd.algo.agent.PlayerDV3):
                 real_actions = actions = player.get_action(
-                    preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}, is_continuous=player.actor.is_continuous, task=cfg['env']['component_reward_config']
+                    preprocessed_obs, sample_actions, {k: v for k, v in preprocessed_obs.items() if k.startswith("mask")}, is_continuous=player.actor.is_continuous
                 )
             else:
                 real_actions = actions = player.get_greedy_action(

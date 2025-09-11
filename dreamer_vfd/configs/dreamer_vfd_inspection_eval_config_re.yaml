@@ -1,0 +1,61 @@
+# @package _global_
+
+# specify here default training configuration
+defaults:
+  - custom_eval_config
+  - _self_
+
+num_episodes: 10
+env_seed: 627
+all_checkpoints: True
+log_level: 1
+rerun: False
+name: inspection_dvfd_reward_scale
+checkpoint_path: none
+# experiment_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection-3dof_dvfd
+experiment_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem
+# output_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/3dof_inspection/inspection_cem/eval_data
+output_path: /data/petabyte/dreamer_vfd/dvfd_paper_data/old_bugged_data/inspection_cem_test_eval_data
+ckpts_seed: 47
+reverse_ckpts: False
+ckpts:
+  # - 10000
+  # - 50000
+  # - 100000
+  # - 150000
+  # - 200000
+  # - 250000
+  # - 300000
+  # - 350000
+  # - 400000
+  # - 450000
+  - 500000
+
+env:
+  capture_video: False
+
+episode_metrics:
+  - name: "Done Status"
+    class: "InspectionGymDoneStatus"
+  - name: "Scalar Reward"
+    class: "ScalarReward"
+  - name: "Losses"
+    class: "Losses"
+  - name: "Success"
+    class: "InspectionGymSuccess"
+  - name: "Inspected Points"
+    class: "GymInspectedPoints"
+  - name: "DeltaV"
+    class: "DeltaV"
+  - name: "Prediction Accuracy"
+    class: PredictionAccuracy
+  # - name: "Plan"
+  #   class: "VisualizePlan"
+  # - name: "Trajectory"
+  #   class: "VisualizeTrajectory"
+  - name: "Component Rewards"
+    class: "ComponentRewards"
+  # - name: "Plan Accuracy"
+  #   class: "PlanAccuracy"
+  #   kwargs:
+  #     horizon: 16
